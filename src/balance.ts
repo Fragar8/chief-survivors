@@ -48,7 +48,7 @@ export const BALANCE = {
         displayH: 40,
         color: 0x76ff3b,
         gemDropChance: 0.7, // probabilità drop gemma XP
-        pickupDropChance: 0.007, // probabilità drop pickup
+        pickupDropChance: 0.015, // probabilità drop pickup
       },
       elite: {
         hp: 42,
@@ -59,7 +59,7 @@ export const BALANCE = {
         displayH: 56,
         color: 0xb85cff,
         gemDropChance: 0.75,
-        pickupDropChance: 0.025,
+        pickupDropChance: 0.05,
       },
       brute: {
         hp: 95,
@@ -70,7 +70,7 @@ export const BALANCE = {
         displayH: 78,
         color: 0xff6a3d,
         gemDropChance: 0.9,
-        pickupDropChance: 0.06,
+        pickupDropChance: 0.11,
         chestDropChance: 0.28, // probabilità drop Cassa Rifornimenti (28%)
       },
     },
@@ -111,15 +111,15 @@ export const BALANCE = {
   drops: {
     maxCrates: 6, // massimo casse distruttibili sulla mappa
     initialCrates: 1, // casse spawnate vicino al player all'inizio
-    crateSpawnIntervalMs: 22000, // intervallo spawn casse (ms)
+    crateSpawnIntervalMs: 17000, // intervallo spawn casse (ms)
     crateOpenRadius: 32, // distanza di apertura cassa camminandoci sopra (px)
-    cratePickupChance: 0.16, // probabilità pickup all'apertura (altrimenti gemme XP)
+    cratePickupChance: 0.26, // probabilità pickup all'apertura (altrimenti gemme XP)
     crateFallbackGems: 2, // gemme XP droppate se la cassa non rilascia un pickup
     maxChests: 3, // massimo casse rifornimenti dorate attive sulla mappa
     pickupMagnetRadius: 75, // distanza di attrazione magnetica dei pickup (px)
-    medkitHealRatio: 0.25, // cura Bio-Gel (% di maxHp)
-    pickupWeights: { medkit: 0.2, shieldCell: 0.65, xpMagnet: 0.15 }, // pesi pickup quando HP >= 60%
-    pickupWeightsInjured: { medkit: 0.3, shieldCell: 0.58, xpMagnet: 0.12 }, // pesi pickup quando HP < 60%
+    medkitHealRatio: 0.3, // cura Bio-Gel (% di maxHp)
+    pickupWeights: { medkit: 0.45, shieldCell: 0.47, xpMagnet: 0.08 }, // pesi pickup quando HP >= 60%
+    pickupWeightsInjured: { medkit: 0.62, shieldCell: 0.32, xpMagnet: 0.06 }, // pesi pickup quando HP < 60%
     chestEvolutionHealRatio: 0.2, // cura extra quando una cassa attiva un'evoluzione (% maxHp)
     chestFallbackHealRatio: 0.35, // cura quando non ci sono evoluzioni né upgrade (% maxHp)
     chestFallbackXpRatio: 0.5, // bonus XP quando non ci sono evoluzioni né upgrade (% xpToNext)
