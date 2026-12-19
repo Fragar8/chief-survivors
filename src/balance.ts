@@ -13,10 +13,10 @@ export const BALANCE = {
   player: {
     maxHp: 100, // salute iniziale massima
     maxShield: 100, // scudo energetico iniziale massimo
-    shieldRegen: 45, // punti scudo ricaricati al secondo
-    shieldDelayMs: 3000, // ms senza subire danni prima della ricarica scudo
+    shieldRegen: 50, // punti scudo ricaricati al secondo
+    shieldDelayMs: 2700, // ms senza subire danni prima della ricarica scudo
     touchCooldownMs: 850, // ms minimi tra due colpi subiti dallo stesso nemico
-    speed: 230, // velocità movimento (px/s)
+    speed: 240, // velocità movimento (px/s)
     accelRate: 14, // morbidezza accelerazione (più basso = più morbido)
     decelRate: 12, // morbidezza frenata al rilascio dei tasti
     cameraLerp: 0.14, // morbidezza inseguimento camera (0..1)
@@ -34,15 +34,15 @@ export const BALANCE = {
     maxActive: 680, // numero massimo di nemici attivi contemporaneamente
     spawnRadius: 790, // distanza media di spawn fuori dallo schermo (px)
     despawnRadius: 1500, // distanza oltre la quale nemici/casse vengono riposizionati (px)
-    hpScaleSeconds: 115, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
+    hpScaleSeconds: 130, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
     speedScaleSeconds: 600, // denominatore scaling velocità nel tempo
-    speedScaleMaxBonus: 0.35, // bonus massimo velocità (+35%)
-    damageScaleSeconds: 420, // secondi per raddoppiare il danno da contatto
+    speedScaleMaxBonus: 0.28, // bonus massimo velocità (+28%)
+    damageScaleSeconds: 480, // secondi per raddoppiare il danno da contatto
     types: {
       grunt: {
         hp: 14,
         speed: 110,
-        damage: 6,
+        damage: 5,
         xp: 1,
         radius: 13,
         displayH: 40,
@@ -53,7 +53,7 @@ export const BALANCE = {
       elite: {
         hp: 42,
         speed: 95,
-        damage: 11,
+        damage: 9,
         xp: 3,
         radius: 17,
         displayH: 56,
@@ -64,7 +64,7 @@ export const BALANCE = {
       brute: {
         hp: 95,
         speed: 58,
-        damage: 18,
+        damage: 15,
         xp: 6,
         radius: 26,
         displayH: 78,
@@ -80,23 +80,23 @@ export const BALANCE = {
   spawning: {
     initialDelayMs: 600, // attesa prima del primo spawn
     baseIntervalMs: 1050, // intervallo iniziale tra spawn continui (ms)
-    minIntervalMs: 75, // intervallo minimo a partita avanzata (ms)
+    minIntervalMs: 95, // intervallo minimo a partita avanzata (ms)
     intervalDecayPerSec: 3.5, // riduzione intervallo base per ogni secondo trascorso (ms)
     batchGrowthSeconds: 40, // +1 nemico base ogni 40s
-    rampStartSec: 90, // prima accelerazione da 1:30
+    rampStartSec: 105, // prima accelerazione da 1:45
     rampIntervalBonusDecay: 2.2, // calo extra intervallo (ms/s) dopo rampStartSec
     rampExtraBatchEverySec: 40, // +1 nemico extra ogni 40s dopo rampStartSec
-    surgeStartSec: 270, // seconda ondata di escalation da 4:30 in poi
+    surgeStartSec: 300, // seconda ondata di escalation da 5:00 in poi
     surgeExtraBatchEverySec: 35, // +1 nemico extra ulteriore ogni 35s dopo surgeStartSec
-    maxBatchSize: 32, // limite massimo nemici per singolo tick
+    maxBatchSize: 26, // limite massimo nemici per singolo tick
     bruteStartSec: 90, // secondo di ingresso dei Brute nello spawn continuo
     eliteStartSec: 45, // secondo di ingresso degli Elite nello spawn continuo
     bruteMaxChance: 0.34, // probabilità massima Brute a partita avanzata
     eliteMaxChance: 0.45, // probabilità massima Elite a partita avanzata
     waveIntervalMs: 60000, // intervallo tra le ondate circolari (ms)
     waveBaseCount: 20, // numero base nemici nella prima ondata
-    waveCountPerMinute: 10, // nemici extra per ogni minuto di gioco
-    waveMaxCount: 140, // limite massimo nemici per singola ondata circolare
+    waveCountPerMinute: 8, // nemici extra per ogni minuto di gioco
+    waveMaxCount: 115, // limite massimo nemici per singola ondata circolare
     waveRingRadius: 720, // raggio dell'anello dell'ondata attorno al player (px)
   },
 
