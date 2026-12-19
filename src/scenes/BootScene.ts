@@ -1,0 +1,488 @@
+import Phaser from 'phaser';
+import { ICON_TEXTURE_KEYS, type UpgradeIcon } from '../upgrades';
+
+type G = Phaser.GameObjects.Graphics;
+
+/** Generates every texture procedurally: no external assets needed. */
+export class BootScene extends Phaser.Scene {
+  constructor() {
+    super('Boot');
+  }
+
+  preload(): void {
+    this.load.image('player', 'assets/player.png');
+    this.load.image('grunt', 'assets/grunt.png');
+    this.load.image('elite', 'assets/elite.png');
+    this.load.image('brute', 'assets/brute.png');
+  }
+
+  create(): void {
+    this.makeFloorTiles();
+    this.makeProjectiles();
+    this.makeMisc();
+    this.makeIcons();
+    this.scene.start('Game');
+  }
+
+  private tex(key: string, w: number, h: number, draw: (g: G) => void): void {
+    const g = this.make.graphics({ x: 0, y: 0 }, false);
+    draw(g);
+    g.generateTexture(key, w, h);
+    g.destroy();
+  }
+
+  private poly(g: G, pts: number[], stroke = false): void {
+    const v: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i < pts.length; i += 2) v.push(new Phaser.Math.Vector2(pts[i], pts[i + 1]));
+    if (stroke) g.strokePoints(v, true, true);
+    else g.fillPoints(v, true, true);
+  }
+
+  private makeFloorTiles(): void {
+    // Small metallic deck plate tile (128px)
+    this.tex('tile', 128, 128, (g) => {
+      g.fillStyle(0x070d13);
+      g.fillRect(0, 0, 128, 128);
+      const plates = [
+        [4, 4],
+        [68, 4],
+        [4, 68],
+        [68, 68],
+      ];
+      for (const [x, y] of plates) {
+        g.fillStyle(0x0d1720);
+        g.fillRect(x, y, 56, 56);
+        g.fillStyle(0x111e29);
+        g.fillRect(x + 4, y + 4, 48, 48);
+        g.lineStyle(1, 0x1b2c3b, 1);
+        g.strokeRect(x + 0.5, y + 0.5, 55, 55);
+        g.fillStyle(0x24394c);
+        g.fillCircle(x + 5, y + 5, 1.5);
+        g.fillCircle(x + 51, y + 5, 1.5);
+        g.fillCircle(x + 5, y + 51, 1.5);
+        g.fillCircle(x + 51, y + 51, 1.5);
+      }
+      // diagonal vent detail on one plate
+      g.lineStyle(2, 0x0a131b, 1);
+      for (let i = 0; i < 5; i++) g.lineBetween(80 + i * 8, 80, 72 + i * 8, 112);
+      // glowing light strips in the grooves
+      g.fillStyle(0x2fb8ff, 0.35);
+      g.fillRect(62, 22, 4, 14);
+      g.fillRect(22, 62, 14, 4);
+    });
+
+    // Large overlay tile (512px, transparent) with major panel seams and lights
+    this.tex('tileBig', 512, 512, (g) => {
+      g.fillStyle(0x16405a, 0.55);
+      g.fillRect(0, 0, 512, 2);
+      g.fillRect(0, 0, 2, 512);
+      g.fillRect(0, 510, 512, 2);
+      g.fillRect(510, 0, 2, 512);
+      const corners = [
+        [0, 0],
+        [512, 0],
+        [0, 512],
+        [512, 512],
+      ];
+      for (const [x, y] of corners) {
+        g.fillStyle(0x4fd8ff, 0.06);
+        g.fillCircle(x, y, 60);
+        g.fillStyle(0x4fd8ff, 0.12);
+        g.fillCircle(x, y, 26);
+        g.fillStyle(0x8fe9ff, 0.5);
+        g.fillCircle(x, y, 5);
+      }
+      // hazard stripes block
+      g.fillStyle(0xffb627, 0.07);
+      for (let i = 0; i < 6; i++) this.poly(g, [300 + i * 20, 200, 310 + i * 20, 200, 290 + i * 20, 240, 280 + i * 20, 240]);
+      g.lineStyle(1, 0x16405a, 0.4);
+      g.strokeRect(120, 120, 120, 80);
+    });
+  }
+
+  private makeProjectiles(): void {
+    this.tex('bullet', 16, 6, (g) => {
+      g.fillStyle(0xffd35a, 0.35);
+      g.fillRoundedRect(0, 0, 16, 6, 3);
+      g.fillStyle(0xfff3c0);
+      g.fillRect(3, 2, 12, 2);
+    });
+    this.tex('plasmaBullet', 22, 8, (g) => {
+      g.fillStyle(0x4fd8ff, 0.42);
+      g.fillRoundedRect(0, 0, 22, 8, 4);
+      g.fillStyle(0xffd35a, 0.7);
+      g.fillRoundedRect(3, 1.5, 16, 5, 2.5);
+      g.fillStyle(0xffffff, 1);
+      g.fillRoundedRect(6, 3, 12, 2, 1);
+    });
+    this.tex('grenade', 20, 20, (g) => {
+      g.fillStyle(0x4fa8ff, 0.3);
+      g.fillCircle(10, 10, 10);
+      g.fillStyle(0x7ec8ff);
+      g.fillCircle(10, 10, 6);
+      g.fillStyle(0xffffff);
+      g.fillCircle(10, 10, 3);
+    });
+    this.tex('blade', 64, 18, (g) => {
+      g.fillStyle(0x4fd8ff, 0.22);
+      g.fillEllipse(32, 9, 64, 18);
+      g.fillStyle(0x8fe9ff);
+      this.poly(g, [4, 9, 22, 2, 62, 5, 26, 9, 62, 13, 22, 16]);
+      g.fillStyle(0xffffff, 0.9);
+      this.poly(g, [10, 9, 22, 6, 46, 7, 24, 9, 46, 11, 22, 12]);
+      g.fillStyle(0x2a3540);
+      g.fillRect(0, 7, 7, 4);
+    });
+    this.tex('needle', 14, 6, (g) => {
+      g.fillStyle(0xff4ce6, 0.4);
+      g.fillEllipse(7, 3, 14, 6);
+      g.fillStyle(0xff6bf2, 1);
+      this.poly(g, [0, 3, 5, 0.8, 14, 3, 5, 5.2]);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(4, 2.2, 6, 1.6);
+    });
+  }
+
+  private makeMisc(): void {
+    this.tex('gem', 16, 16, (g) => {
+      g.fillStyle(0x1aa8d0);
+      this.poly(g, [8, 0, 16, 8, 8, 16, 0, 8]);
+      g.fillStyle(0x5ff6ff);
+      this.poly(g, [8, 2, 14, 8, 8, 14, 2, 8]);
+      g.fillStyle(0xe0ffff);
+      this.poly(g, [8, 4, 10, 7, 8, 10, 6, 7]);
+    });
+    this.tex('bubble', 72, 72, (g) => {
+      g.fillStyle(0x4fd8ff, 0.12);
+      g.fillCircle(36, 36, 34);
+      g.lineStyle(2, 0x8fe9ff, 0.85);
+      g.strokeCircle(36, 36, 34);
+      g.lineStyle(1, 0x8fe9ff, 0.35);
+      g.strokeCircle(36, 36, 29);
+    });
+    this.tex('spark', 8, 8, (g) => {
+      g.fillStyle(0xffffff);
+      g.fillCircle(4, 4, 4);
+    });
+    this.tex('shard', 14, 6, (g) => {
+      g.fillStyle(0xffffff, 0.35);
+      g.fillEllipse(7, 3, 14, 6);
+      g.fillStyle(0xffffff, 1);
+      this.poly(g, [0, 3, 5, 1, 14, 3, 5, 5]);
+    });
+    this.tex('hexPart', 12, 12, (g) => {
+      const hex = (r: number): number[] => {
+        const p: number[] = [];
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i;
+          p.push(6 + Math.cos(a) * r, 6 + Math.sin(a) * r);
+        }
+        return p;
+      };
+      g.lineStyle(1.5, 0xffffff, 0.9);
+      this.poly(g, hex(5), true);
+      g.fillStyle(0xffffff, 0.95);
+      this.poly(g, hex(3));
+    });
+    this.tex('ringPart', 24, 24, (g) => {
+      g.lineStyle(2.5, 0xffffff, 0.95);
+      g.strokeCircle(12, 12, 9);
+      g.lineStyle(1, 0xffffff, 0.45);
+      g.strokeCircle(12, 12, 6);
+    });
+    this.tex('scan', 4, 4, (g) => {
+      g.fillStyle(0x000000, 0.6);
+      g.fillRect(0, 0, 4, 1);
+    });
+    this.tex('playerHitbox', 32, 32, () => {});
+    this.tex('crate', 34, 34, (g) => {
+      g.fillStyle(0x000000, 0.4);
+      g.fillRoundedRect(3, 5, 30, 28, 4);
+      g.fillStyle(0x1f2d3a, 1);
+      g.fillRoundedRect(2, 2, 30, 30, 4);
+      g.lineStyle(2, 0x4b6a82, 1);
+      g.strokeRoundedRect(2, 2, 30, 30, 4);
+      // inner diagonal brace
+      g.fillStyle(0x16222d, 1);
+      g.fillRect(6, 6, 22, 22);
+      g.lineStyle(2, 0x32495c, 1);
+      g.lineBetween(6, 6, 28, 28);
+      g.lineBetween(28, 6, 6, 28);
+      // amber hazard strip
+      g.fillStyle(0xffb627, 0.9);
+      g.fillRect(6, 15, 22, 4);
+      g.fillStyle(0x16222d, 1);
+      for (let i = 0; i < 4; i++) this.poly(g, [7 + i * 6, 15, 10 + i * 6, 15, 8 + i * 6, 19, 5 + i * 6, 19]);
+      // cyan status LED
+      g.fillStyle(0x4fd8ff, 1);
+      g.fillCircle(26, 8, 2.2);
+      g.fillStyle(0xffffff, 0.85);
+      g.fillCircle(26, 8, 0.9);
+    });
+    this.tex('supplyChest', 38, 34, (g) => {
+      g.fillStyle(0xffd35a, 0.2);
+      g.fillEllipse(19, 18, 38, 32);
+      g.fillStyle(0x2a2414, 1);
+      g.fillRoundedRect(3, 6, 32, 24, 4);
+      g.fillStyle(0x3f3416, 1);
+      g.fillRoundedRect(4, 7, 30, 10, 3);
+      g.lineStyle(2, 0xffd35a, 1);
+      g.strokeRoundedRect(3, 6, 32, 24, 4);
+      g.lineBetween(3, 17, 35, 17);
+      // cyan lock core
+      g.fillStyle(0x4fd8ff, 1);
+      g.fillRoundedRect(14, 13, 10, 8, 2);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(19, 17, 2.2);
+    });
+    this.tex('pickup_medkit', 26, 26, (g) => {
+      g.fillStyle(0x28e86c, 0.28);
+      g.fillCircle(13, 13, 13);
+      g.fillStyle(0x0b2a19, 0.95);
+      g.fillRoundedRect(4, 4, 18, 18, 5);
+      g.lineStyle(1.8, 0x28e86c, 1);
+      g.strokeRoundedRect(4, 4, 18, 18, 5);
+      g.fillStyle(0x7dff9f, 1);
+      g.fillRect(11, 7, 4, 12);
+      g.fillRect(7, 11, 12, 4);
+    });
+    this.tex('pickup_shield', 26, 26, (g) => {
+      g.fillStyle(0x4fd8ff, 0.28);
+      g.fillCircle(13, 13, 13);
+      const pts: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        pts.push(13 + Math.cos(a) * 9, 13 + Math.sin(a) * 9);
+      }
+      g.fillStyle(0x092436, 0.95);
+      this.poly(g, pts);
+      g.lineStyle(2, 0x4fd8ff, 1);
+      this.poly(g, pts, true);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(13, 13, 3.2);
+    });
+    this.tex('pickup_magnet', 26, 26, (g) => {
+      g.fillStyle(0xb980ff, 0.28);
+      g.fillCircle(13, 13, 13);
+      g.lineStyle(3.5, 0x7fffff, 1);
+      g.beginPath();
+      g.arc(13, 14, 6, 0, Math.PI, false);
+      g.strokePath();
+      g.fillStyle(0x7fffff, 1);
+      g.fillRect(5.5, 7, 3.5, 7);
+      g.fillRect(17, 7, 3.5, 7);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(5.5, 5, 3.5, 2.5);
+      g.fillRect(17, 5, 3.5, 2.5);
+    });
+    this.tex('sentinelDrone', 24, 24, (g) => {
+      g.fillStyle(0x38f2b8, 0.2);
+      g.fillCircle(12, 12, 11);
+      // metallic side wings
+      g.fillStyle(0x5f7485, 1);
+      this.poly(g, [2, 12, 9, 5, 11, 12, 9, 19]);
+      this.poly(g, [22, 12, 15, 5, 13, 12, 15, 19]);
+      // forerunner diamond body
+      g.fillStyle(0xa8bcc9, 1);
+      this.poly(g, [12, 3, 18, 12, 12, 21, 6, 12]);
+      g.lineStyle(1, 0x243340, 1);
+      this.poly(g, [12, 3, 18, 12, 12, 21, 6, 12], true);
+      // glowing eye
+      g.fillStyle(0x38f2b8, 1);
+      g.fillCircle(12, 12, 3.8);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(12, 12, 1.8);
+    });
+    this.tex('sentinelDroneEvo', 26, 26, (g) => {
+      g.fillStyle(0xffd35a, 0.25);
+      g.fillCircle(13, 13, 12);
+      g.fillStyle(0xd4a437, 1);
+      this.poly(g, [2, 13, 10, 4, 12, 13, 10, 22]);
+      this.poly(g, [24, 13, 16, 4, 14, 13, 16, 22]);
+      g.fillStyle(0xffebb0, 1);
+      this.poly(g, [13, 2, 19, 13, 13, 24, 7, 13]);
+      g.lineStyle(1.2, 0x4fd8ff, 1);
+      this.poly(g, [13, 2, 19, 13, 13, 24, 7, 13], true);
+      g.fillStyle(0x4fd8ff, 1);
+      g.fillCircle(13, 13, 4.2);
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(13, 13, 2);
+    });
+  }
+
+  /** Procedural 48x48 icons. Skips any key already loaded from a PNG in public/assets/. */
+  private makeIcons(): void {
+    const drawIcon = (g: G, id: UpgradeIcon, color: number): void => {
+      g.fillStyle(color, 1);
+      g.lineStyle(3, color, 1);
+      switch (id) {
+        case 'ma5':
+          // Assault rifle silhouette with cyan ammo readout
+          g.fillStyle(0xd8e8f0, 1);
+          this.poly(g, [6, 20, 35, 19, 43, 22, 43, 25, 34, 25, 31, 29, 25, 29, 23, 26, 15, 26, 12, 32, 7, 32, 9, 25, 6, 25]);
+          g.fillStyle(color, 1);
+          g.fillRect(10, 17, 22, 3);
+          g.fillStyle(0x4fd8ff, 1);
+          g.fillRect(20, 20, 4, 2);
+          break;
+        case 'grenade':
+          g.fillStyle(color, 0.3);
+          g.fillCircle(24, 24, 17);
+          g.lineStyle(2, 0xbfe8ff, 0.9);
+          g.strokeCircle(24, 24, 16);
+          g.fillStyle(color, 1);
+          g.fillCircle(24, 24, 10);
+          g.fillStyle(0xffffff, 1);
+          g.fillCircle(24, 24, 4.5);
+          break;
+        case 'blade':
+          // Twin Energy Sword arc
+          g.fillStyle(color, 0.95);
+          this.poly(g, [8, 26, 40, 12, 24, 24]);
+          this.poly(g, [8, 22, 40, 36, 24, 24]);
+          g.fillStyle(0xffffff, 0.9);
+          this.poly(g, [14, 24, 34, 17, 23, 24, 34, 31]);
+          g.fillStyle(0x2a3540, 1);
+          g.fillRect(6, 21, 7, 6);
+          break;
+        case 'fireRate':
+          for (let i = -1; i <= 1; i++) {
+            const y = 24 + i * 9;
+            g.fillRect(9, y - 2.5, 22, 5);
+            g.fillTriangle(31, y - 2.5, 31, y + 2.5, 39, y);
+          }
+          break;
+        case 'damage': {
+          const pts: number[] = [];
+          for (let i = 0; i < 16; i++) {
+            const r = i % 2 === 0 ? 18 : 8;
+            const a = (i / 16) * Math.PI * 2;
+            pts.push(24 + Math.cos(a) * r, 24 + Math.sin(a) * r);
+          }
+          this.poly(g, pts);
+          g.fillStyle(0xfff0c0, 0.9);
+          g.fillCircle(24, 24, 4.5);
+          break;
+        }
+        case 'speed':
+          for (let i = -1; i <= 1; i++) {
+            const cx = 24 + i * 9;
+            g.beginPath();
+            g.moveTo(cx - 5, 13);
+            g.lineTo(cx + 4, 24);
+            g.lineTo(cx - 5, 35);
+            g.strokePath();
+          }
+          break;
+        case 'shield': {
+          const pts: number[] = [];
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 3) * i - Math.PI / 2;
+            pts.push(24 + Math.cos(a) * 16, 24 + Math.sin(a) * 16);
+          }
+          g.fillStyle(color, 0.35);
+          this.poly(g, pts);
+          g.lineStyle(2.5, color, 1);
+          this.poly(g, pts, true);
+          g.fillStyle(0xffffff, 0.7);
+          g.fillCircle(24, 24, 4);
+          break;
+        }
+        case 'health':
+        case 'medkit':
+          g.fillRect(19, 9, 10, 30);
+          g.fillRect(9, 19, 30, 10);
+          break;
+        case 'magnet':
+          g.lineStyle(5, color, 1);
+          g.beginPath();
+          g.arc(24, 25, 11, 0, Math.PI, false);
+          g.strokePath();
+          g.fillRect(10.5, 13, 5, 12);
+          g.fillRect(32.5, 13, 5, 12);
+          g.fillStyle(0xffffff, 1);
+          g.fillRect(10.5, 10, 5, 4);
+          g.fillRect(32.5, 10, 5, 4);
+          break;
+        case 'multishot':
+          g.lineStyle(2.5, color, 1);
+          for (let i = -2; i <= 2; i++) {
+            const a = -Math.PI / 2 + i * 0.34;
+            g.lineBetween(24, 37, 24 + Math.cos(a) * 24, 37 + Math.sin(a) * 28);
+          }
+          g.fillStyle(0xfff0c0, 1);
+          g.fillCircle(24, 37, 3);
+          break;
+        case 'area':
+          g.lineStyle(2.2, color, 0.55);
+          g.strokeCircle(24, 24, 16);
+          g.lineStyle(2, color, 1);
+          g.strokeCircle(24, 24, 8);
+          for (let i = 0; i < 4; i++) {
+            const a = (Math.PI / 2) * i + Math.PI / 4;
+            g.lineBetween(24 + Math.cos(a) * 8, 24 + Math.sin(a) * 8, 24 + Math.cos(a) * 16, 24 + Math.sin(a) * 16);
+          }
+          g.fillStyle(0xffffff, 0.9);
+          g.fillCircle(24, 24, 2.8);
+          break;
+        case 'needler':
+          g.fillStyle(color, 1);
+          this.poly(g, [8, 29, 18, 12, 23, 16, 13, 33]);
+          this.poly(g, [17, 34, 28, 9, 34, 13, 23, 38]);
+          this.poly(g, [27, 32, 37, 16, 41, 20, 32, 36]);
+          g.fillStyle(0xffffff, 0.9);
+          g.fillCircle(29, 14, 2.2);
+          g.fillCircle(19, 16, 1.8);
+          break;
+        case 'spartanLaser':
+          g.fillStyle(0xff3b3b, 0.25);
+          g.fillRect(18, 19, 26, 10);
+          g.fillStyle(0xd8e8f0, 1);
+          g.fillRect(6, 17, 14, 14);
+          g.fillStyle(0xff3b3b, 1);
+          g.fillRect(18, 21, 25, 6);
+          g.fillStyle(0xffffff, 1);
+          g.fillRect(19, 22.8, 23, 2.4);
+          g.fillCircle(17, 24, 4);
+          break;
+        case 'drone':
+          g.fillStyle(color, 0.25);
+          g.fillCircle(24, 24, 17);
+          g.fillStyle(0x9fb8c9, 1);
+          this.poly(g, [7, 24, 17, 13, 19, 24, 17, 35]);
+          this.poly(g, [41, 24, 31, 13, 29, 24, 31, 35]);
+          g.fillStyle(0xd8e8f0, 1);
+          this.poly(g, [24, 9, 32, 24, 24, 39, 16, 24]);
+          g.fillStyle(color, 1);
+          g.fillCircle(24, 24, 5.5);
+          g.fillStyle(0xffffff, 1);
+          g.fillCircle(24, 24, 2.4);
+          break;
+      }
+    };
+
+    const colors: Record<UpgradeIcon, number> = {
+      ma5: 0xffd35a,
+      grenade: 0x5aa8ff,
+      blade: 0x8fe9ff,
+      needler: 0xff5ce6,
+      spartanLaser: 0xff3b3b,
+      drone: 0x38f2b8,
+      fireRate: 0xffd35a,
+      damage: 0xff7a4f,
+      speed: 0x9dff6a,
+      shield: 0x4fd8ff,
+      health: 0x5dff7a,
+      magnet: 0x7fffff,
+      multishot: 0xffb347,
+      area: 0xb980ff,
+      medkit: 0xff5a6a,
+    };
+
+    for (const id of Object.keys(ICON_TEXTURE_KEYS) as UpgradeIcon[]) {
+      const key = ICON_TEXTURE_KEYS[id];
+      if (this.textures.exists(key)) continue;
+      this.tex(key, 48, 48, (g) => drawIcon(g, id, colors[id]));
+    }
+  }
+}

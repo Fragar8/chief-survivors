@@ -1,0 +1,1410 @@
+import Phaser from 'phaser';
+import {
+  UPGRADES,
+  MEDKIT,
+  EVOLUTIONS,
+  getItemColor,
+  getItemName,
+  type EvolutionRecipe,
+  type InventoryItemId,
+  type PassiveId,
+  type UpgradeChoice,
+  type UpgradeId,
+  type WeaponId,
+} from '../upgrades';
+import { BALANCE } from '../balance';
+import { getMoveVector } from '../input';
+import { t } from '../i18n';
+import { sfx } from '../sfx';
+import { WorldDrops } from '../systems/WorldDrops';
+import { ExtraWeapons } from '../systems/ExtraWeapons';
+import type { HudScene } from './HudScene';
+
+export interface InventorySlotData {
+  id: InventoryItemId;
+  level: number;
+  evolved: boolean;
+  color: number;
+}
+
+export const GAME_W = 1280;
+export const GAME_H = 720;
+
+type Sprite = Phaser.Physics.Arcade.Sprite;
+type Body = Phaser.Physics.Arcade.Body;
+type Image = Phaser.GameObjects.Image;
+
+export type EnemyKind = 'grunt' | 'elite' | 'brute';
+export type DamageSource = 'bullet' | 'plasma' | 'blade' | 'needler' | 'laser' | 'drone';
+
+interface GravityWell {
+  x: number;
+  y: number;
+  pullRadius: number;
+  explodeRadius: number;
+  dmg: number;
+  age: number;
+  duration: number;
+  gfx: Phaser.GameObjects.Graphics;
+}
+
+interface DamagePopup {
+  text: Phaser.GameObjects.Text;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  peakScale: number;
+  active: boolean;
+}
+
+interface EnemyDef {
+  kind: EnemyKind;
+  tex: string;
+  hp: number;
+  speed: number;
+  damage: number;
+  xp: number;
+  radius: number;
+  displayH: number;
+  color: number;
+}
+
+const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = {
+  grunt: { kind: 'grunt', tex: 'grunt', ...BALANCE.enemies.types.grunt },
+  elite: { kind: 'elite', tex: 'elite', ...BALANCE.enemies.types.elite },
+  brute: { kind: 'brute', tex: 'brute', ...BALANCE.enemies.types.brute },
+};
+
+const SHIELD_DELAY = BALANCE.player.shieldDelayMs;
+const BULLET_DAMAGE = BALANCE.weapons.ma5.bulletDamage;
+const BULLET_SPEED = BALANCE.weapons.ma5.bulletSpeed;
+const BULLET_LIFE = BALANCE.weapons.ma5.bulletLifeMs;
+const FIRE_RANGE = BALANCE.weapons.ma5.fireRange;
+const MAX_ENEMIES = BALANCE.enemies.maxActive;
+const SPAWN_RADIUS = BALANCE.enemies.spawnRadius;
+const DESPAWN_RADIUS = BALANCE.enemies.despawnRadius;
+const PLAYER_DISPLAY_H = BALANCE.player.displayHeight;
+
+export class GameScene extends Phaser.Scene {
+  player!: Sprite;
+  playerVisual!: Image;
+  enemies!: Phaser.Physics.Arcade.Group;
+  gems!: Phaser.GameObjects.Group;
+  worldDrops!: WorldDrops;
+  extraWeapons!: ExtraWeapons;
+  supernovaRing?: Phaser.GameObjects.Graphics;
+  gravityWells: GravityWell[] = [];
+  private playerShadow!: Phaser.GameObjects.Ellipse;
+  private playerBaseScale = 1;
+  private walkPhase = 0;
+  private walkBlend = 0;
+  private bullets!: Phaser.Physics.Arcade.Group;
+  private bg!: Phaser.GameObjects.TileSprite;
+  private bgBig!: Phaser.GameObjects.TileSprite;
+  private shieldBubble!: Image;
+  private blades: Image[] = [];
+  private deathFx!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private hitFx!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private shardFx!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private ringFx!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private trailFx!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private damagePopups: DamagePopup[] = [];
+  private damagePopupCursor = 0;
+  private static deployedOnce = false;
+
+  // Player state (read by the HUD)
+  hp = 0;
+  maxHp = 0;
+  shield = 0;
+  maxShield = 0;
+  shieldRegen = 0;
+  lastDamageAt = 0;
+  elapsed = 0;
+  xp = 0;
+  xpToNext = 0;
+  level = 1;
+  kills = 0;
+  isGameOver = false;
+  bossPhaseTriggered = false;
+  upgradeLevels: Partial<Record<UpgradeId, number>> = {};
+  weaponOrder: WeaponId[] = ['ma5'];
+  passiveOrder: PassiveId[] = [];
+  evolvedWeapons: Partial<Record<WeaponId, boolean>> = {};
+  inventoryVersion = 0;
+  lastChangedItemId: InventoryItemId | null = null;
+  stats = { speed: 0, fireRate: 0, damageMul: 0, projectiles: 0, magnet: 0, areaMul: 1 };
+
+  private fireCd = 0;
+  private spawnCd = 0;
+  private grenadeCd = 0;
+  private bladeAngle = 0;
+  private supernovaTick = 0;
+  private pendingLevelUps = 0;
+  private nextWave = 0;
+  private bubbleFlash = 0;
+  private moveVx = 0;
+  private moveVy = 0;
+  private wasRecharging = false;
+  private lowShieldBeepCd = 0;
+
+  constructor() {
+    super('Game');
+  }
+
+  /** Called on every (re)start: class field initialisers only run once. */
+  init(): void {
+    this.maxHp = BALANCE.player.maxHp;
+    this.hp = BALANCE.player.maxHp;
+    this.maxShield = BALANCE.player.maxShield;
+    this.shield = BALANCE.player.maxShield;
+    this.shieldRegen = BALANCE.player.shieldRegen;
+    this.lastDamageAt = -SHIELD_DELAY;
+    this.elapsed = 0;
+    this.xp = 0;
+    this.level = 1;
+    this.xpToNext = this.xpForLevel(1);
+    this.kills = 0;
+    this.isGameOver = false;
+    this.bossPhaseTriggered = false;
+    this.moveVx = 0;
+    this.moveVy = 0;
+    this.upgradeLevels = { ma5: 1 };
+    this.weaponOrder = ['ma5'];
+    this.passiveOrder = [];
+    this.evolvedWeapons = {};
+    this.lastChangedItemId = null;
+    this.inventoryVersion++;
+    this.stats = {
+      speed: BALANCE.player.speed,
+      fireRate: BALANCE.player.fireRate,
+      damageMul: BALANCE.player.damageMul,
+      projectiles: BALANCE.player.projectiles,
+      magnet: BALANCE.player.magnet,
+      areaMul: BALANCE.player.areaMul,
+    };
+    this.fireCd = 0;
+    this.spawnCd = BALANCE.spawning.initialDelayMs;
+    this.grenadeCd = 0;
+    this.bladeAngle = 0;
+    this.supernovaTick = 0;
+    this.supernovaRing = undefined;
+    this.gravityWells = [];
+    this.pendingLevelUps = 0;
+    this.nextWave = BALANCE.spawning.waveIntervalMs;
+    this.bubbleFlash = 0;
+    this.walkPhase = 0;
+    this.walkBlend = 0;
+    this.blades = [];
+    this.damagePopups = [];
+    this.damagePopupCursor = 0;
+    this.wasRecharging = false;
+    this.lowShieldBeepCd = 0;
+    sfx.stopShieldRecharge();
+  }
+
+  create(): void {
+    this.physics.resume();
+
+    // Infinite scrolling floor: screen-fixed tile sprites whose texture offset follows the camera
+    this.bg = this.add.tileSprite(0, 0, GAME_W, GAME_H, 'tile').setOrigin(0).setScrollFactor(0).setDepth(-10);
+    this.bgBig = this.add.tileSprite(0, 0, GAME_W, GAME_H, 'tileBig').setOrigin(0).setScrollFactor(0).setDepth(-9);
+
+    this.player = this.physics.add.sprite(0, 0, 'playerHitbox').setDepth(10);
+    this.player.setCircle(BALANCE.player.hitboxRadius, 16 - BALANCE.player.hitboxRadius, 16 - BALANCE.player.hitboxRadius);
+
+    const srcImg = this.textures.get('player').getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    this.playerBaseScale = PLAYER_DISPLAY_H / srcImg.height;
+    this.playerShadow = this.add.ellipse(0, 24, 34, 12, 0x000000, 0.42).setDepth(9);
+    this.playerVisual = this.add.image(0, -4, 'player').setDepth(10).setScale(this.playerBaseScale);
+
+    this.shieldBubble = this.add.image(0, 0, 'bubble').setDepth(11).setAlpha(0).setScale(1.12).setBlendMode(Phaser.BlendModes.ADD);
+
+    this.enemies = this.physics.add.group();
+    this.bullets = this.physics.add.group({ defaultKey: 'bullet', maxSize: 250 });
+    this.gems = this.add.group({ classType: Phaser.GameObjects.Image, defaultKey: 'gem', maxSize: 600 });
+
+    this.deathFx = this.add.particles(0, 0, 'hexPart', {
+      speed: { min: 70, max: 240 },
+      lifespan: { min: 260, max: 520 },
+      scale: { start: 1.0, end: 0 },
+      rotate: { min: 0, max: 360 },
+      alpha: { start: 1, end: 0 },
+      blendMode: 'ADD',
+      emitting: false,
+    });
+    this.deathFx.setDepth(8);
+    this.hitFx = this.add.particles(0, 0, 'spark', {
+      speed: { min: 40, max: 120 },
+      lifespan: 180,
+      scale: { start: 0.5, end: 0 },
+      tint: 0xffe9a0,
+      blendMode: 'ADD',
+      emitting: false,
+    });
+    this.hitFx.setDepth(8);
+    this.shardFx = this.add.particles(0, 0, 'shard', {
+      speed: { min: 110, max: 310 },
+      lifespan: { min: 160, max: 340 },
+      scale: { start: 1.0, end: 0.1 },
+      alpha: { start: 1, end: 0 },
+      rotate: {
+        onEmit: (p) => (p ? Phaser.Math.RadToDeg(Math.atan2(p.velocityY, p.velocityX)) : 0),
+      },
+      blendMode: 'ADD',
+      emitting: false,
+    });
+    this.shardFx.setDepth(9);
+    this.ringFx = this.add.particles(0, 0, 'ringPart', {
+      speed: 0,
+      lifespan: 300,
+      scale: { start: 0.35, end: 2.8 },
+      alpha: { start: 0.9, end: 0 },
+      blendMode: 'ADD',
+      emitting: false,
+    });
+    this.ringFx.setDepth(9);
+    this.trailFx = this.add.particles(0, 0, 'hexPart', {
+      speed: { min: 15, max: 75 },
+      lifespan: { min: 140, max: 260 },
+      scale: { start: 0.65, end: 0 },
+      alpha: { start: 0.9, end: 0 },
+      blendMode: 'ADD',
+      emitting: false,
+    });
+    this.trailFx.setDepth(7);
+    this.initDamagePopups();
+    this.worldDrops = new WorldDrops(this);
+    this.extraWeapons = new ExtraWeapons(this);
+
+    this.physics.add.overlap(this.bullets, this.enemies, (b, e) =>
+      this.onBulletHit(b as unknown as Sprite, e as unknown as Sprite),
+    );
+    this.physics.add.overlap(this.player, this.enemies, (_p, e) => this.onPlayerTouch(e as unknown as Sprite));
+    this.physics.add.collider(this.enemies, this.enemies);
+
+    const cam = this.cameras.main;
+    cam.startFollow(this.player, true, BALANCE.player.cameraLerp, BALANCE.player.cameraLerp);
+    cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.syncBackground());
+    this.syncBackground();
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sfx.stopShieldRecharge());
+
+    const showStart = !GameScene.deployedOnce;
+    this.scene.launch('Hud', { showStart });
+    if (showStart) {
+      this.scene.pause();
+    } else {
+      this.time.delayedCall(300, () => this.hud().showMessage(t().messages.survive));
+    }
+  }
+
+  beginMission(): void {
+    GameScene.deployedOnce = true;
+    this.scene.resume();
+    this.time.delayedCall(200, () => this.hud().showMessage(t().messages.survive));
+  }
+
+  private hud(): HudScene {
+    return this.scene.get('Hud') as HudScene;
+  }
+
+  private syncBackground(): void {
+    const cam = this.cameras.main;
+    this.bg.tilePositionX = cam.scrollX;
+    this.bg.tilePositionY = cam.scrollY;
+    this.bgBig.tilePositionX = cam.scrollX;
+    this.bgBig.tilePositionY = cam.scrollY;
+  }
+
+  update(_time: number, delta: number): void {
+    if (this.isGameOver) return;
+    const dt = Math.min(delta, 50) / 1000;
+    const dms = dt * 1000;
+    this.elapsed += dms;
+
+    this.updatePlayer(dt);
+    this.updateShield(dt);
+    this.updateEnemies();
+    if (!this.bossPhaseTriggered && this.elapsed >= BALANCE.match.durationMs) {
+      this.triggerBossPhase();
+    }
+    this.updateSpawning(dms);
+    this.updateWeapon(dms);
+    this.updateGrenades(dms);
+    this.updateGravityWells(dt);
+    this.updateBlades(dt);
+    this.extraWeapons.update(dt, dms);
+    this.updateBullets(dms);
+    this.updateGems(dt);
+    this.worldDrops.update(dt, dms);
+    this.updateDamagePopups(dt);
+
+    if (this.pendingLevelUps > 0 && !this.isGameOver) this.openLevelUp();
+  }
+
+  // ---------------------------------------------------------------- player
+  private updatePlayer(dt: number): void {
+    const { vx, vy, len } = getMoveVector();
+    const targetVx = vx * this.stats.speed;
+    const targetVy = vy * this.stats.speed;
+    const rate = len > 0 ? BALANCE.player.accelRate : BALANCE.player.decelRate;
+    const k = 1 - Math.exp(-rate * dt);
+    this.moveVx = Phaser.Math.Linear(this.moveVx, targetVx, k);
+    this.moveVy = Phaser.Math.Linear(this.moveVy, targetVy, k);
+    if (len === 0 && Math.hypot(this.moveVx, this.moveVy) < 4) {
+      this.moveVx = 0;
+      this.moveVy = 0;
+    }
+    this.player.setVelocity(this.moveVx, this.moveVy);
+
+    if (vx < -0.01) this.playerVisual.setFlipX(true);
+    else if (vx > 0.01) this.playerVisual.setFlipX(false);
+
+    const moving = len > 0 || Math.hypot(this.moveVx, this.moveVy) > 25;
+    this.walkBlend = Phaser.Math.Linear(this.walkBlend, moving ? 1 : 0, Math.min(1, dt * 14));
+    if (moving) this.walkPhase += dt * 13;
+
+    const step = Math.abs(Math.sin(this.walkPhase));
+    const bobY = -step * 4.5 * this.walkBlend;
+    const tilt = Math.sin(this.walkPhase) * 0.075 * this.walkBlend;
+    const idleBreath = Math.sin(this.elapsed / 420) * 0.015 * (1 - this.walkBlend);
+    const scaleX = this.playerBaseScale * (1 - step * 0.03 * this.walkBlend);
+    const scaleY = this.playerBaseScale * (1 + step * 0.045 * this.walkBlend + idleBreath);
+
+    this.playerVisual
+      .setPosition(this.player.x, this.player.y + bobY - 4)
+      .setRotation(tilt)
+      .setScale(scaleX, scaleY);
+
+    const shadowScale = 1 - step * 0.16 * this.walkBlend;
+    this.playerShadow.setPosition(this.player.x, this.player.y + 24).setScale(shadowScale, shadowScale);
+    this.shieldBubble.setPosition(this.player.x, this.player.y);
+  }
+
+  private updateShield(dt: number): void {
+    const recharging = this.isShieldRecharging();
+    if (recharging) {
+      this.shield = Math.min(this.maxShield, this.shield + this.shieldRegen * dt);
+      if (this.shield >= this.maxShield) {
+        sfx.stopShieldRecharge();
+        sfx.playShieldFull();
+        this.wasRecharging = false;
+      } else {
+        sfx.updateShieldRecharge(this.shield / this.maxShield);
+        this.wasRecharging = true;
+      }
+      this.lowShieldBeepCd = 0;
+    } else {
+      if (this.wasRecharging) {
+        sfx.stopShieldRecharge();
+        this.wasRecharging = false;
+      }
+      if (this.shield <= 0) {
+        this.lowShieldBeepCd -= dt * 1000;
+        if (this.lowShieldBeepCd <= 0) {
+          this.lowShieldBeepCd = 460;
+          sfx.playShieldLowBeep();
+        }
+      } else {
+        this.lowShieldBeepCd = 0;
+      }
+    }
+    this.bubbleFlash = Math.max(0, this.bubbleFlash - dt * 3);
+    const pulse = recharging ? 0.25 + 0.15 * Math.sin(this.elapsed / 90) : 0;
+    this.shieldBubble.setAlpha(Math.max(this.bubbleFlash, pulse));
+  }
+
+  isShieldRecharging(): boolean {
+    return this.shield < this.maxShield && this.elapsed - this.lastDamageAt >= SHIELD_DELAY;
+  }
+
+  private damagePlayer(dmg: number): void {
+    this.lastDamageAt = this.elapsed;
+    sfx.stopShieldRecharge();
+    this.wasRecharging = false;
+    let amount = dmg;
+    if (this.shield > 0) {
+      const absorbed = Math.min(this.shield, amount);
+      this.shield -= absorbed;
+      amount -= absorbed;
+      this.bubbleFlash = 1;
+      this.shardFx.setParticleTint([0x4fd8ff, 0xbef5ff]);
+      this.shardFx.explode(8, this.player.x, this.player.y);
+      if (this.shield <= 0) {
+        this.shield = 0;
+        this.lowShieldBeepCd = 380;
+        sfx.playShieldBreak();
+        this.ringFx.setParticleTint(0x4fd8ff);
+        this.ringFx.explode(2, this.player.x, this.player.y);
+        this.cameras.main.flash(120, 40, 120, 200);
+      }
+    }
+    if (amount > 0) {
+      this.hp -= amount;
+      this.playerVisual.setTintFill(0xff3030);
+      this.time.delayedCall(80, () => this.playerVisual.clearTint());
+      this.cameras.main.shake(100, 0.006);
+    }
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.gameOver();
+    }
+  }
+
+  private onPlayerTouch(e: Sprite): void {
+    if (this.isGameOver || !e.active) return;
+    if (this.elapsed - (e.getData('lastHit') as number) < BALANCE.player.touchCooldownMs) return;
+    e.setData('lastHit', this.elapsed);
+    const def = e.getData('def') as EnemyDef;
+    this.damagePlayer(def.damage * (1 + this.elapsed / 1000 / BALANCE.enemies.damageScaleSeconds));
+  }
+
+  // --------------------------------------------------------------- enemies
+  private ringPoint(dist = SPAWN_RADIUS + Math.random() * 120): Phaser.Math.Vector2 {
+    const a = Math.random() * Math.PI * 2;
+    return new Phaser.Math.Vector2(this.player.x + Math.cos(a) * dist, this.player.y + Math.sin(a) * dist);
+  }
+
+  private spawnEnemy(kind: EnemyKind, x?: number, y?: number): void {
+    if (this.enemies.countActive() >= MAX_ENEMIES) return;
+    const def = ENEMY_DEFS[kind];
+    if (x === undefined || y === undefined) {
+      const p = this.ringPoint();
+      x = p.x;
+      y = p.y;
+    }
+    const e = this.enemies.create(x, y, def.tex) as Sprite;
+    const src = this.textures.get(def.tex).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const baseScale = def.displayH / src.height;
+    e.setScale(baseScale);
+    const unscaledR = def.radius / baseScale;
+    e.setCircle(unscaledR, src.width / 2 - unscaledR, src.height / 2 - unscaledR);
+    e.setDepth(def.kind === 'brute' ? 6 : 5);
+    const t = this.elapsed / 1000;
+    e.setData({
+      def,
+      baseScale,
+      wobblePhase: Math.random() * Math.PI * 2,
+      hp: def.hp * (1 + t / BALANCE.enemies.hpScaleSeconds),
+      speed:
+        def.speed *
+        (1 + Math.min(BALANCE.enemies.speedScaleMaxBonus, t / BALANCE.enemies.speedScaleSeconds)) *
+        Phaser.Math.FloatBetween(0.9, 1.1),
+      lastHit: -9999,
+      bladeHit: -9999,
+      flashUntil: 0,
+    });
+  }
+
+  private updateEnemies(): void {
+    const px = this.player.x;
+    const py = this.player.y;
+    for (const obj of this.enemies.getChildren()) {
+      const e = obj as Sprite;
+      if (!e.active) continue;
+      const dx = px - e.x;
+      const dy = py - e.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > DESPAWN_RADIUS) {
+        // Too far behind: relocate on the spawn ring instead of despawning
+        const p = this.ringPoint();
+        e.setPosition(p.x, p.y);
+        continue;
+      }
+      const def = e.getData('def') as EnemyDef;
+      const sp = e.getData('speed') as number;
+      e.setVelocity((dx / d) * sp, (dy / d) * sp);
+      if (dx < -4) e.setFlipX(true);
+      else if (dx > 4) e.setFlipX(false);
+      const wobbleFreq = def.kind === 'brute' ? 0.007 : 0.012;
+      const phase = e.getData('wobblePhase') as number;
+      e.setRotation(Math.sin(this.elapsed * wobbleFreq + phase) * 0.055);
+      if (e.isTinted && this.elapsed >= (e.getData('flashUntil') as number)) {
+        e.clearTint();
+        e.setScale(e.getData('baseScale') as number);
+      }
+    }
+  }
+
+  private triggerBossPhase(): void {
+    this.bossPhaseTriggered = true;
+    sfx.playExplosion();
+    sfx.playLaserBeam();
+    this.cameras.main.flash(320, 140, 220, 255);
+    this.cameras.main.shake(420, 0.011);
+
+    const wave = this.add
+      .circle(this.player.x, this.player.y, 40, 0x4fd8ff, 0.25)
+      .setStrokeStyle(5, 0xffd35a, 0.95)
+      .setDepth(12)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({
+      targets: wave,
+      scale: 32,
+      alpha: 0,
+      duration: 650,
+      ease: 'Cubic.easeOut',
+      onComplete: () => wave.destroy(),
+    });
+
+    const list = this.enemies.getChildren().slice() as Sprite[];
+    list.forEach((e, idx) => {
+      if (!e.active) return;
+      const def = e.getData('def') as EnemyDef;
+      this.deathFx.setParticleTint(def.color);
+      this.deathFx.explode(def.kind === 'brute' ? 18 : def.kind === 'elite' ? 12 : 8, e.x, e.y);
+      this.shardFx.setParticleTint([def.color, 0xffd35a, 0xffffff]);
+      this.shardFx.explode(def.kind === 'brute' ? 12 : 6, e.x, e.y);
+      if (def.kind === 'brute' || def.kind === 'elite') {
+        this.ringFx.setParticleTint(def.color);
+        this.ringFx.explode(1, e.x, e.y);
+      }
+      if (idx < 24) {
+        const blast = this.add
+          .circle(e.x, e.y, def.radius * 1.8, 0xffd35a, 0.45)
+          .setDepth(10)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        this.tweens.add({
+          targets: blast,
+          scale: 1.5,
+          alpha: 0,
+          duration: 280,
+          ease: 'Cubic.easeOut',
+          onComplete: () => blast.destroy(),
+        });
+      }
+      this.kills++;
+      e.destroy();
+    });
+
+    this.refillShieldFull();
+    this.hud().showMessage(t().messages.bossIncoming, 0xff5a4a);
+    this.events.emit('bossPhaseReady');
+  }
+
+  private updateSpawning(dms: number): void {
+    if (this.bossPhaseTriggered) return;
+    const sp = BALANCE.spawning;
+    const sec = this.elapsed / 1000;
+    const rampSec = Math.max(0, sec - sp.rampStartSec);
+    this.spawnCd -= dms;
+    if (this.spawnCd <= 0) {
+      this.spawnCd = Math.max(
+        sp.minIntervalMs,
+        sp.baseIntervalMs - sec * sp.intervalDecayPerSec - rampSec * sp.rampIntervalBonusDecay,
+      );
+      const baseBatch = 1 + Math.floor(sec / sp.batchGrowthSeconds);
+      const rampBatch = Math.floor(rampSec / sp.rampExtraBatchEverySec);
+      const batch = Math.min(sp.maxBatchSize, baseBatch + rampBatch);
+      for (let i = 0; i < batch; i++) {
+        const roll = Math.random();
+        let kind: EnemyKind = 'grunt';
+        const bruteChance =
+          sec >= sp.bruteStartSec ? Math.min(sp.bruteMaxChance, 0.08 + (sec - sp.bruteStartSec) / 700) : 0;
+        const eliteChance =
+          sec >= sp.eliteStartSec ? Math.min(sp.eliteMaxChance, 0.14 + (sec - sp.eliteStartSec) / 450) : 0;
+        if (roll < bruteChance) kind = 'brute';
+        else if (roll < bruteChance + eliteChance) kind = 'elite';
+        this.spawnEnemy(kind);
+      }
+    }
+    if (this.elapsed >= this.nextWave) {
+      // Periodic encircling horde
+      const minute = Math.round(this.nextWave / sp.waveIntervalMs);
+      this.nextWave += sp.waveIntervalMs;
+      const n = Math.min(sp.waveMaxCount, sp.waveBaseCount + minute * sp.waveCountPerMinute);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        let kind: EnemyKind = 'grunt';
+        if (minute === 1) {
+          kind = i % 5 === 0 ? 'elite' : 'grunt';
+        } else if (minute >= 5) {
+          if (i % 6 === 0) kind = 'brute';
+          else if (i % 3 === 0) kind = 'elite';
+        } else if (i % 8 === 0) {
+          kind = 'brute';
+        } else if (i % 4 === 0) {
+          kind = 'elite';
+        }
+        this.spawnEnemy(kind, this.player.x + Math.cos(a) * sp.waveRingRadius, this.player.y + Math.sin(a) * sp.waveRingRadius);
+      }
+      this.hud().showMessage(
+        minute === 1 ? t().messages.waveElite : t().messages.waveIncoming,
+        0xff6a5a,
+      );
+    }
+  }
+
+  damageEnemy(e: Sprite, dmg: number, source: DamageSource = 'bullet'): void {
+    if (!e.active) return;
+    const hp = (e.getData('hp') as number) - dmg;
+    e.setData('hp', hp);
+    e.setTintFill(0xffffff);
+    e.setScale((e.getData('baseScale') as number) * 1.09);
+    e.setData('flashUntil', this.elapsed + 85);
+    const def = e.getData('def') as EnemyDef;
+    this.spawnDamageNumber(e.x, e.y - def.displayH * 0.45, dmg, source, hp <= 0);
+    if (hp <= 0) this.killEnemy(e);
+  }
+
+  private killEnemy(e: Sprite): void {
+    const def = e.getData('def') as EnemyDef;
+    this.deathFx.setParticleTint(def.color);
+    const hexCount = def.kind === 'brute' ? 20 : def.kind === 'elite' ? 14 : 10;
+    const shardCount = def.kind === 'brute' ? 16 : def.kind === 'elite' ? 11 : 7;
+    this.deathFx.explode(hexCount, e.x, e.y);
+    this.shardFx.setParticleTint([def.color, 0xffffff]);
+    this.shardFx.explode(shardCount, e.x, e.y);
+    if (def.kind === 'brute' || def.kind === 'elite') {
+      this.ringFx.setParticleTint(def.color);
+      this.ringFx.explode(1, e.x, e.y);
+    }
+    const gemChance = BALANCE.enemies.types[def.kind].gemDropChance;
+    if (Math.random() < gemChance) this.spawnGem(e.x, e.y, def.xp);
+    this.worldDrops.maybeDropFromEnemy(e.x, e.y, def.kind);
+    this.kills++;
+    e.destroy();
+  }
+
+  nearestEnemy(range: number): Sprite | null {
+    let best: Sprite | null = null;
+    let bestD = range * range;
+    const px = this.player.x;
+    const py = this.player.y;
+    for (const obj of this.enemies.getChildren()) {
+      const e = obj as Sprite;
+      if (!e.active) continue;
+      const d = (e.x - px) ** 2 + (e.y - py) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  randomEnemyNear(range: number): Sprite | null {
+    const r2 = range * range;
+    const list = (this.enemies.getChildren() as Sprite[]).filter(
+      (e) => e.active && (e.x - this.player.x) ** 2 + (e.y - this.player.y) ** 2 < r2,
+    );
+    return list.length ? Phaser.Utils.Array.GetRandom(list) : null;
+  }
+
+  // --------------------------------------------------------------- weapons
+  private updateWeapon(dms: number): void {
+    this.fireCd -= dms;
+    if (this.fireCd > 0) return;
+    const target = this.nearestEnemy(FIRE_RANGE);
+    if (!target) {
+      this.fireCd = 0;
+      return;
+    }
+    this.fireCd = 1000 / this.stats.fireRate;
+    const base = Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y);
+    this.trailFx.setParticleTint(this.evolvedWeapons.ma5 ? 0x6be8ff : 0xffe082);
+    this.trailFx.explode(3, this.player.x + Math.cos(base) * 24, this.player.y + Math.sin(base) * 24);
+    sfx.playShoot(this.stats.projectiles);
+    const n = this.stats.projectiles;
+    for (let i = 0; i < n; i++) {
+      this.fireBullet(base + (i - (n - 1) / 2) * 0.14 + Phaser.Math.FloatBetween(-0.03, 0.03));
+    }
+  }
+
+  private fireBullet(a: number): void {
+    const cfg = BALANCE.weapons.ma5;
+    const sx = this.player.x + Math.cos(a) * 22;
+    const sy = this.player.y + Math.sin(a) * 22;
+    const evolved = Boolean(this.evolvedWeapons.ma5);
+    const tex = evolved ? 'plasmaBullet' : 'bullet';
+    const b = this.bullets.get(sx, sy, tex) as Sprite | null;
+    if (!b) return;
+    b.setTexture(tex);
+    b.enableBody(true, sx, sy, true, true);
+    b.setCircle(evolved ? 6 : 5, evolved ? 5 : 3, -2);
+    b.setRotation(a).setDepth(6);
+    this.physics.velocityFromRotation(a, evolved ? cfg.evolvedBulletSpeed : BULLET_SPEED, (b.body as Body).velocity);
+    b.setData({
+      life: evolved ? cfg.evolvedBulletLifeMs : BULLET_LIFE,
+      pierce: evolved ? cfg.evolvedPierce : 1,
+      hitSet: new Set<object>(),
+      evolved,
+    });
+  }
+
+  private updateBullets(dms: number): void {
+    for (const obj of this.bullets.getChildren()) {
+      const b = obj as Sprite;
+      if (!b.active) continue;
+      const life = (b.getData('life') as number) - dms;
+      b.setData('life', life);
+      if (life <= 0) b.disableBody(true, true);
+    }
+  }
+
+  private onBulletHit(b: Sprite, e: Sprite): void {
+    if (!b.active || !e.active) return;
+    const hitSet = b.getData('hitSet') as Set<object> | undefined;
+    if (hitSet?.has(e)) return;
+    hitSet?.add(e);
+    const evolved = Boolean(b.getData('evolved'));
+    this.shardFx.setParticleTint(evolved ? [0x4fd8ff, 0xffd35a, 0xffffff] : [0xffd35a, 0xfff3c0]);
+    this.shardFx.explode(evolved ? 6 : 4, b.x, b.y);
+    this.hitFx.setParticleTint(evolved ? 0x6be8ff : 0xffe9a0);
+    this.hitFx.explode(3, b.x, b.y);
+    const dmgMul = evolved ? BALANCE.weapons.ma5.evolvedBulletDamageMul : 1;
+    this.damageEnemy(e, BULLET_DAMAGE * this.stats.damageMul * dmgMul, evolved ? 'plasma' : 'bullet');
+    const pierce = ((b.getData('pierce') as number) ?? 1) - 1;
+    b.setData('pierce', pierce);
+    if (pierce <= 0) b.disableBody(true, true);
+  }
+
+  private updateGrenades(dms: number): void {
+    const cfg = BALANCE.weapons.grenade;
+    const lvl = this.upgradeLevels.grenade ?? 0;
+    if (!lvl) return;
+    this.grenadeCd -= dms;
+    if (this.grenadeCd > 0) return;
+    const first = this.randomEnemyNear(cfg.range);
+    if (!first) {
+      this.grenadeCd = 200;
+      return;
+    }
+    this.grenadeCd = this.evolvedWeapons.grenade
+      ? Math.max(cfg.evolvedCooldownMinMs, cfg.evolvedCooldownBaseMs - lvl * cfg.evolvedCooldownPerLvlMs)
+      : Math.max(cfg.cooldownMinMs, cfg.cooldownBaseMs - lvl * cfg.cooldownPerLvlMs);
+    const targets = [first];
+    if (lvl >= cfg.doubleThrowLevel) targets.push(this.randomEnemyNear(cfg.range) ?? first);
+    for (const t of targets) this.throwGrenade(t.x, t.y, lvl);
+  }
+
+  private throwGrenade(tx: number, ty: number, lvl: number): void {
+    const cfg = BALANCE.weapons.grenade;
+    const g = this.add.image(this.player.x, this.player.y, 'grenade').setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
+    const dur = cfg.flightMs;
+    this.tweens.add({
+      targets: g,
+      x: tx,
+      y: ty,
+      angle: 540,
+      duration: dur,
+      ease: 'Sine.easeOut',
+      onUpdate: () => {
+        if (Math.random() < 0.45) {
+          this.trailFx.setParticleTint(this.evolvedWeapons.grenade ? 0xffd35a : 0x6be2ff);
+          this.trailFx.explode(1, g.x, g.y);
+        }
+      },
+    });
+    this.tweens.add({ targets: g, scale: 1.7, duration: dur / 2, yoyo: true, ease: 'Sine.easeOut' });
+    this.time.delayedCall(dur, () => {
+      g.destroy();
+      const evolved = Boolean(this.evolvedWeapons.grenade);
+      const radius = (cfg.radiusBase + lvl * cfg.radiusPerLvl) * this.stats.areaMul;
+      const dmg = (cfg.damageBase + lvl * cfg.damagePerLvl) * this.stats.damageMul;
+      if (evolved) {
+        this.spawnGravityWell(
+          tx,
+          ty,
+          radius * cfg.gravityPullRadiusMul,
+          radius * cfg.gravityExplodeRadiusMul,
+          dmg * cfg.gravityDamageMul,
+        );
+      } else {
+        this.explode(tx, ty, radius, dmg, 0x4fa8ff);
+      }
+    });
+  }
+
+  spawnGravityWell(x: number, y: number, pullRadius: number, explodeRadius: number, dmg: number): void {
+    sfx.playGravityPull();
+    const gfx = this.add.graphics().setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+    this.gravityWells.push({
+      x,
+      y,
+      pullRadius,
+      explodeRadius,
+      dmg,
+      age: 0,
+      duration: BALANCE.weapons.grenade.gravityDurationSec,
+      gfx,
+    });
+  }
+
+  private updateGravityWells(dt: number): void {
+    for (let i = this.gravityWells.length - 1; i >= 0; i--) {
+      const w = this.gravityWells[i];
+      w.age += dt;
+      const progress = Math.min(1, w.age / w.duration);
+      const g = w.gfx;
+      g.clear();
+      const swirlR = w.pullRadius * (1 - progress * 0.55);
+      g.fillStyle(0x7c3aed, 0.14 + progress * 0.18);
+      g.fillCircle(w.x, w.y, swirlR * 0.55);
+      g.lineStyle(2, 0xaa66ff, 0.7);
+      g.strokeCircle(w.x, w.y, swirlR);
+      g.lineStyle(1.5, 0x4fd8ff, 0.65);
+      g.strokeCircle(w.x, w.y, w.pullRadius * (0.28 + 0.12 * Math.sin(this.elapsed / 70)));
+      // inner spiral arcs
+      for (let k = 0; k < 4; k++) {
+        const a = this.elapsed / 120 + (k * Math.PI) / 2;
+        g.lineStyle(2, 0x6be8ff, 0.75);
+        g.lineBetween(
+          w.x + Math.cos(a) * 10,
+          w.y + Math.sin(a) * 10,
+          w.x + Math.cos(a + 0.7) * (swirlR * 0.65),
+          w.y + Math.sin(a + 0.7) * (swirlR * 0.65),
+        );
+      }
+
+      // Pull enemies toward the singularity
+      const pr2 = w.pullRadius * w.pullRadius;
+      for (const obj of this.enemies.getChildren()) {
+        const e = obj as Sprite;
+        if (!e.active) continue;
+        const dx = w.x - e.x;
+        const dy = w.y - e.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < pr2 && d2 > 64) {
+          const d = Math.sqrt(d2);
+          const pull = BALANCE.weapons.grenade.gravityPullSpeed * (1 + (1 - d / w.pullRadius) * 0.6);
+          e.x += (dx / d) * pull * dt;
+          e.y += (dy / d) * pull * dt;
+        }
+      }
+
+      if (w.age >= w.duration) {
+        w.gfx.destroy();
+        this.gravityWells.splice(i, 1);
+        this.explode(w.x, w.y, w.explodeRadius, w.dmg, 0xaa66ff);
+      }
+    }
+  }
+
+  private explode(x: number, y: number, radius: number, dmg: number, color = 0x4fa8ff): void {
+    sfx.playExplosion();
+    this.cameras.main.shake(150, 0.0055);
+    const core = this.add.circle(x, y, radius * 0.45, 0xe8fbff, 0.85).setDepth(10).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({
+      targets: core,
+      scale: 0.2,
+      alpha: 0,
+      duration: 180,
+      ease: 'Cubic.easeOut',
+      onComplete: () => core.destroy(),
+    });
+    const ring = this.add.circle(x, y, radius, color, 0.35).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
+    ring.setStrokeStyle(3, color === 0x4fa8ff ? 0xbfe6ff : 0xf0d8ff, 0.9);
+    ring.setScale(0.2);
+    this.tweens.add({ targets: ring, scale: 1.05, alpha: 0, duration: 340, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+    this.ringFx.setParticleTint(color);
+    this.ringFx.explode(2, x, y);
+    this.shardFx.setParticleTint([color, 0x8fe9ff, 0xffffff]);
+    this.shardFx.explode(18, x, y);
+    this.deathFx.setParticleTint([color, 0x7ef2ff]);
+    this.deathFx.explode(14, x, y);
+
+    for (const obj of this.enemies.getChildren().slice()) {
+      const e = obj as Sprite;
+      if (!e.active) continue;
+      const r = radius + (e.getData('def') as EnemyDef).radius;
+      if ((e.x - x) ** 2 + (e.y - y) ** 2 < r * r) this.damageEnemy(e, dmg, 'plasma');
+    }
+  }
+
+  private updateBlades(dt: number): void {
+    const cfg = BALANCE.weapons.blade;
+    const lvl = this.upgradeLevels.blade ?? 0;
+    if (!lvl) return;
+    const evolved = Boolean(this.evolvedWeapons.blade);
+    const count = evolved ? cfg.evolvedCount : Math.min(lvl, BALANCE.upgrades.maxLevels.blade);
+    while (this.blades.length < count) {
+      this.blades.push(this.add.image(0, 0, 'blade').setDepth(9).setBlendMode(Phaser.BlendModes.ADD));
+    }
+    const radius = (evolved ? cfg.evolvedRadius : cfg.radiusBase + lvl * cfg.radiusPerLvl) * this.stats.areaMul;
+    const speed = evolved ? cfg.evolvedSpeed : cfg.speedBase + lvl * cfg.speedPerLvl;
+    const dmg = (cfg.damageBase + lvl * cfg.damagePerLvl) * this.stats.damageMul * (evolved ? cfg.evolvedDamageMul : 1);
+    this.bladeAngle += speed * dt;
+
+    if (evolved) {
+      if (!this.supernovaRing) {
+        this.supernovaRing = this.add.graphics().setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+      }
+      const rg = this.supernovaRing;
+      rg.clear();
+      const pulse = 1 + Math.sin(this.elapsed / 120) * 0.04;
+      const px = this.player.x;
+      const py = this.player.y;
+      rg.fillStyle(0x4fd8ff, 0.09);
+      rg.fillCircle(px, py, radius * pulse);
+      rg.lineStyle(4, 0xffd35a, 0.72);
+      rg.strokeCircle(px, py, radius * pulse);
+      rg.lineStyle(2, 0x8fe9ff, 0.9);
+      rg.strokeCircle(px, py, radius * 0.88 * pulse);
+
+      this.supernovaTick -= dt * 1000;
+      if (this.supernovaTick <= 0) {
+        this.supernovaTick = cfg.supernovaTickMs;
+        const ringDmg = dmg * cfg.supernovaRingDamageMul;
+        for (const obj of this.enemies.getChildren().slice()) {
+          const e = obj as Sprite;
+          if (!e.active) continue;
+          const r = radius + (e.getData('def') as EnemyDef).radius;
+          if ((e.x - px) ** 2 + (e.y - py) ** 2 <= r * r) {
+            this.damageEnemy(e, ringDmg, 'blade');
+          }
+        }
+      }
+    }
+
+    const enemies = this.enemies.getChildren().slice() as Sprite[];
+    for (let i = 0; i < count; i++) {
+      const a = this.bladeAngle + (i * Math.PI * 2) / count;
+      const bx = this.player.x + Math.cos(a) * radius;
+      const by = this.player.y + Math.sin(a) * radius;
+      this.blades[i].setPosition(bx, by).setRotation(a + Math.PI / 2);
+      for (const e of enemies) {
+        if (!e.active) continue;
+        const r = cfg.hitRadius + (e.getData('def') as EnemyDef).radius;
+        if ((e.x - bx) ** 2 + (e.y - by) ** 2 > r * r) continue;
+        if (this.elapsed - (e.getData('bladeHit') as number) < cfg.hitCooldownMs) continue;
+        e.setData('bladeHit', this.elapsed);
+        this.shardFx.setParticleTint([0x6be8ff, 0xffffff]);
+        this.shardFx.explode(6, e.x, e.y);
+        this.hitFx.setParticleTint(0x9ff6ff);
+        this.hitFx.explode(3, e.x, e.y);
+        this.damageEnemy(e, dmg, 'blade');
+      }
+    }
+  }
+
+  // ------------------------------------------------------- damage numbers
+  private initDamagePopups(): void {
+    for (let i = 0; i < 80; i++) {
+      const text = this.add
+        .text(0, 0, '', {
+          fontFamily: "Consolas, 'Lucida Console', 'Courier New', monospace",
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#fff5cc',
+          stroke: '#060c14',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5)
+        .setDepth(15)
+        .setVisible(false)
+        .setActive(false);
+      this.damagePopups.push({ text, vx: 0, vy: 0, age: 0, life: 0.52, peakScale: 1.05, active: false });
+    }
+  }
+
+  private spawnDamageNumber(x: number, y: number, dmg: number, source: DamageSource, isKill: boolean): void {
+    if (!this.damagePopups.length) return;
+    let slot = this.damagePopups.find((p) => !p.active);
+    if (!slot) {
+      slot = this.damagePopups[this.damagePopupCursor];
+      this.damagePopupCursor = (this.damagePopupCursor + 1) % this.damagePopups.length;
+    }
+    const color =
+      source === 'plasma'
+        ? '#6be2ff'
+        : source === 'blade'
+          ? '#b8ffff'
+          : source === 'needler'
+            ? '#ff7bf2'
+            : source === 'laser'
+              ? '#ff5a5a'
+              : source === 'drone'
+                ? '#58ffd2'
+                : isKill
+                  ? '#ffd35a'
+                  : '#fff5cc';
+    const label = String(Math.max(1, Math.round(dmg)));
+    const sx = x + Phaser.Math.FloatBetween(-12, 12);
+    const sy = y + Phaser.Math.FloatBetween(-6, 4);
+    slot.vx = Phaser.Math.FloatBetween(-24, 24);
+    slot.vy = source === 'plasma' || source === 'laser' ? -78 : -62;
+    slot.age = 0;
+    slot.life = source === 'plasma' || source === 'laser' ? 0.65 : 0.52;
+    slot.peakScale = source === 'plasma' || source === 'laser' ? 1.38 : isKill ? 1.2 : 1.05;
+    slot.active = true;
+    slot.text.setText(label).setColor(color).setPosition(sx, sy).setAlpha(1).setScale(0.6).setVisible(true).setActive(true);
+  }
+
+  private updateDamagePopups(dt: number): void {
+    for (const p of this.damagePopups) {
+      if (!p.active) continue;
+      p.age += dt;
+      if (p.age >= p.life) {
+        p.active = false;
+        p.text.setVisible(false).setActive(false);
+        continue;
+      }
+      p.text.x += p.vx * dt;
+      p.text.y += p.vy * dt;
+      p.vy *= Math.pow(0.25, dt);
+      const t = p.age / p.life;
+      const scale = t < 0.18
+        ? Phaser.Math.Linear(0.6, p.peakScale, t / 0.18)
+        : Phaser.Math.Linear(p.peakScale, 0.85, (t - 0.18) / 0.82);
+      const alpha = t <= 0.55 ? 1 : Phaser.Math.Linear(1, 0, (t - 0.55) / 0.45);
+      p.text.setScale(scale).setAlpha(alpha);
+    }
+  }
+
+  // ------------------------------------------------------------- helpers (FX / pickups)
+  spawnFloatingText(x: number, y: number, label: string, color: string): void {
+    if (!this.damagePopups.length) return;
+    let slot = this.damagePopups.find((p) => !p.active);
+    if (!slot) {
+      slot = this.damagePopups[this.damagePopupCursor];
+      this.damagePopupCursor = (this.damagePopupCursor + 1) % this.damagePopups.length;
+    }
+    slot.vx = Phaser.Math.FloatBetween(-16, 16);
+    slot.vy = -58;
+    slot.age = 0;
+    slot.life = 0.65;
+    slot.peakScale = 1.25;
+    slot.active = true;
+    slot.text.setText(label).setColor(color).setPosition(x, y).setAlpha(1).setScale(0.6).setVisible(true).setActive(true);
+  }
+
+  spawnDeathBurst(x: number, y: number, color: number, count: number): void {
+    this.deathFx.setParticleTint(color);
+    this.deathFx.explode(count, x, y);
+  }
+
+  spawnShardBurst(x: number, y: number, tint: number | number[], count: number): void {
+    this.shardFx.setParticleTint(tint);
+    this.shardFx.explode(count, x, y);
+  }
+
+  spawnRingBurst(x: number, y: number, color: number, count: number): void {
+    this.ringFx.setParticleTint(color);
+    this.ringFx.explode(count, x, y);
+  }
+
+  refillShieldFull(): void {
+    this.shield = this.maxShield;
+    this.lowShieldBeepCd = 0;
+    this.wasRecharging = false;
+    sfx.stopShieldRecharge();
+    this.bubbleFlash = 1;
+  }
+
+  showHudMessage(text: string, color: number): void {
+    this.hud().showMessage(text, color);
+  }
+
+  // ------------------------------------------------------------- XP / gems
+  spawnGem(x: number, y: number, value: number): void {
+    const g = this.gems.get(x, y, 'gem') as Image | null;
+    if (!g) {
+      this.addXp(value);
+      return;
+    }
+    g.setActive(true).setVisible(true).setPosition(x, y).setDepth(3);
+    g.setScale(value >= 5 ? 1.5 : value >= 3 ? 1.25 : 1);
+    g.setData({ value, magnet: false, speed: 0 });
+  }
+
+  private updateGems(dt: number): void {
+    const px = this.player.x;
+    const py = this.player.y;
+    const mr2 = this.stats.magnet * this.stats.magnet;
+    for (const obj of this.gems.getChildren()) {
+      const g = obj as Image;
+      if (!g.active) continue;
+      const dx = px - g.x;
+      const dy = py - g.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 20 * 20) {
+        this.trailFx.setParticleTint(0x5ff6ff);
+        this.trailFx.explode(4, g.x, g.y);
+        this.addXp(g.getData('value') as number);
+        this.gems.killAndHide(g);
+        continue;
+      }
+      let magnet = g.getData('magnet') as boolean;
+      if (!magnet && d2 < mr2) {
+        magnet = true;
+        g.setData('magnet', true);
+      }
+      if (magnet) {
+        const sp = Math.min(950, (g.getData('speed') as number) + 1500 * dt);
+        g.setData('speed', sp);
+        const d = Math.sqrt(d2);
+        g.x += (dx / d) * sp * dt;
+        g.y += (dy / d) * sp * dt;
+      }
+    }
+  }
+
+  private xpForLevel(l: number): number {
+    return Math.floor(BALANCE.xp.base + (l - 1) * BALANCE.xp.perLevelLinear + Math.pow(l - 1, BALANCE.xp.exponent));
+  }
+
+  private addXp(v: number): void {
+    this.xp += v;
+    while (this.xp >= this.xpToNext) {
+      this.xp -= this.xpToNext;
+      this.level++;
+      this.xpToNext = this.xpForLevel(this.level);
+      this.pendingLevelUps++;
+    }
+  }
+
+  // ------------------------------------------------------------- inventory
+  getInventoryState(): { weapons: InventorySlotData[]; passives: InventorySlotData[] } {
+    const weapons: InventorySlotData[] = this.weaponOrder.slice(0, 6).map((id) => ({
+      id,
+      level: this.upgradeLevels[id] ?? 1,
+      evolved: Boolean(this.evolvedWeapons[id]),
+      color: getItemColor(id),
+    }));
+    const passives: InventorySlotData[] = this.passiveOrder.slice(0, 6).map((id) => ({
+      id,
+      level: this.upgradeLevels[id] ?? 1,
+      evolved: false,
+      color: getItemColor(id),
+    }));
+    return { weapons, passives };
+  }
+
+  private getWeaponLevel(id: WeaponId): number {
+    return this.upgradeLevels[id] ?? 0;
+  }
+
+  private getReadyEvolution(): EvolutionRecipe | null {
+    for (const r of EVOLUTIONS) {
+      if (this.evolvedWeapons[r.weaponId]) continue;
+      if (!this.weaponOrder.includes(r.weaponId)) continue;
+      const wLvl = this.getWeaponLevel(r.weaponId);
+      const pLvl = this.upgradeLevels[r.passiveId] ?? 0;
+      if (wLvl >= r.requiredWeaponLevel && pLvl >= r.requiredPassiveLevel) return r;
+    }
+    return null;
+  }
+
+  openSupplyChest(x: number, y: number): void {
+    sfx.playChestOpen();
+    this.spawnRingBurst(x, y, 0xffd35a, 2);
+    this.spawnShardBurst(x, y, [0xffd35a, 0x4fd8ff, 0xffffff], 18);
+    const evo = this.getReadyEvolution();
+    if (evo) {
+      this.evolveWeapon(evo);
+      const heal = Math.round(this.maxHp * BALANCE.drops.chestEvolutionHealRatio);
+      this.hp = Math.min(this.maxHp, this.hp + heal);
+      this.hud().showMessage(t().messages.chestEvo(evo.evolvedName), 0xffd35a);
+      return;
+    }
+    // Otherwise upgrade a random owned weapon or passive not yet at max level
+    const ownedPool = UPGRADES.filter((u) => {
+      const lvl = this.upgradeLevels[u.id] ?? 0;
+      if (lvl <= 0 || lvl >= u.maxLevel) return false;
+      if (u.category === 'weapon' && this.evolvedWeapons[u.id as WeaponId]) return false;
+      return true;
+    });
+    if (ownedPool.length) {
+      const def = Phaser.Utils.Array.GetRandom(ownedPool);
+      this.applyUpgrade({ def, nextLevel: (this.upgradeLevels[def.id] ?? 0) + 1 });
+      this.hud().showMessage(t().messages.chestUpgrade(def.name, this.upgradeLevels[def.id] ?? 1), 0xffd35a);
+    } else {
+      const heal = Math.round(this.maxHp * BALANCE.drops.chestFallbackHealRatio);
+      this.hp = Math.min(this.maxHp, this.hp + heal);
+      this.addXp(Math.max(10, Math.round(this.xpToNext * BALANCE.drops.chestFallbackXpRatio)));
+      this.hud().showMessage(t().messages.chestBonus(heal), 0xffd35a);
+    }
+  }
+
+  private evolveWeapon(evo: EvolutionRecipe): void {
+    const w = evo.weaponId;
+    this.evolvedWeapons[w] = true;
+    if (w === 'ma5') {
+      this.stats.fireRate *= BALANCE.weapons.ma5.evolvedFireRateMul;
+      this.stats.projectiles += BALANCE.weapons.ma5.evolvedProjectilesAdd;
+      this.stats.damageMul += BALANCE.weapons.ma5.evolvedDamageAdd;
+    } else if (w === 'grenade') {
+      this.grenadeCd = 0;
+    } else if (w === 'blade') {
+      this.supernovaTick = 0;
+    } else if (w === 'needler' || w === 'spartanLaser' || w === 'drone') {
+      this.extraWeapons.resetCooldowns(w);
+    }
+    this.lastChangedItemId = w;
+    this.inventoryVersion++;
+  }
+
+  // -------------------------------------------------------------- level up
+  private rollUpgrades(): UpgradeChoice[] {
+    const choices: UpgradeChoice[] = [];
+    const evo = this.getReadyEvolution();
+    if (evo) {
+      choices.push({
+        def: {
+          id: evo.weaponId,
+          name: evo.evolvedName,
+          color: 0xffd35a,
+          maxLevel: 1,
+          category: 'weapon',
+          desc: () => evo.evolvedDesc,
+        },
+        nextLevel: 1,
+        evolution: evo,
+        synergyReady: true,
+        synergyLabel: t().levelUp.evolveTag(getItemName(evo.weaponId)),
+      });
+    }
+
+    const pool = UPGRADES.filter((u) => {
+      if (evo && u.id === evo.weaponId) return false;
+      if ((this.upgradeLevels[u.id] ?? 0) >= u.maxLevel) return false;
+      if (u.category === 'weapon') {
+        if (this.evolvedWeapons[u.id as WeaponId]) return false;
+        if (!this.weaponOrder.includes(u.id as WeaponId) && this.weaponOrder.length >= BALANCE.upgrades.maxWeaponSlots) return false;
+      }
+      if (u.category === 'passive') {
+        if (!this.passiveOrder.includes(u.id as PassiveId) && this.passiveOrder.length >= BALANCE.upgrades.maxPassiveSlots) return false;
+      }
+      return true;
+    });
+    Phaser.Utils.Array.Shuffle(pool);
+
+    for (const def of pool) {
+      if (choices.length >= 3) break;
+      const nextLevel = (this.upgradeLevels[def.id] ?? 0) + 1;
+      let synergyLabel: string | undefined;
+      let synergyReady = false;
+      if (def.category === 'weapon') {
+        const recipe = EVOLUTIONS.find((r) => r.weaponId === def.id && !this.evolvedWeapons[r.weaponId]);
+        if (recipe) {
+          if ((this.upgradeLevels[recipe.passiveId] ?? 0) > 0) {
+            synergyReady = true;
+            synergyLabel = t().levelUp.readyEvo(getItemName(recipe.passiveId));
+          } else {
+            synergyLabel = t().levelUp.evoHint(getItemName(recipe.passiveId));
+          }
+        }
+      } else if (def.category === 'passive') {
+        const recipe = EVOLUTIONS.find(
+          (r) => r.passiveId === def.id && !this.evolvedWeapons[r.weaponId] && this.weaponOrder.includes(r.weaponId),
+        );
+        if (recipe) {
+          synergyReady = true;
+          synergyLabel = t().levelUp.synergyEvo(getItemName(recipe.weaponId));
+        }
+      }
+      choices.push({ def, nextLevel, synergyLabel, synergyReady });
+    }
+
+    while (choices.length < 3) choices.push({ def: MEDKIT, nextLevel: 1 });
+    return choices;
+  }
+
+  private openLevelUp(): void {
+    this.pendingLevelUps--;
+    const choices = this.rollUpgrades();
+    this.moveVx = 0;
+    this.moveVy = 0;
+    this.player.setVelocity(0, 0);
+    sfx.stopShieldRecharge();
+    this.wasRecharging = false;
+    sfx.playLevelUp();
+    this.scene.pause();
+    this.hud().showLevelUp(choices, (choice) => {
+      this.applyUpgrade(choice);
+      this.scene.resume();
+    });
+  }
+
+  private applyUpgrade(choice: UpgradeChoice): void {
+    if (choice.evolution) {
+      this.evolveWeapon(choice.evolution);
+      this.hud().showMessage(`★ ${choice.evolution.evolvedName} ★`, 0xffd35a);
+      return;
+    }
+
+    const id = choice.def.id;
+    if (id !== 'medkit') {
+      this.upgradeLevels[id] = (this.upgradeLevels[id] ?? 0) + 1;
+      if (choice.def.category === 'weapon') {
+        const wid = id as WeaponId;
+        if (!this.weaponOrder.includes(wid) && this.weaponOrder.length < 6) this.weaponOrder.push(wid);
+      } else if (choice.def.category === 'passive') {
+        const pid = id as PassiveId;
+        if (!this.passiveOrder.includes(pid) && this.passiveOrder.length < 6) this.passiveOrder.push(pid);
+      }
+      this.lastChangedItemId = id;
+      this.inventoryVersion++;
+    }
+    const b = BALANCE.upgrades.perLevelBonus;
+    switch (id) {
+      case 'ma5':
+        this.stats.damageMul += b.ma5DamageAdd;
+        this.stats.fireRate *= b.ma5FireRateMul;
+        break;
+      case 'fireRate':
+        this.stats.fireRate *= b.fireRateMul;
+        break;
+      case 'damage':
+        this.stats.damageMul += b.damageAdd;
+        break;
+      case 'speed':
+        this.stats.speed *= b.speedMul;
+        break;
+      case 'shield':
+        this.maxShield += b.shieldMaxAdd;
+        this.shieldRegen *= b.shieldRegenMul;
+        break;
+      case 'health':
+        this.maxHp += b.healthMaxAdd;
+        this.hp = this.maxHp;
+        break;
+      case 'magnet':
+        this.stats.magnet *= b.magnetMul;
+        break;
+      case 'multishot':
+        this.stats.projectiles += b.multishotAdd;
+        break;
+      case 'area':
+        this.stats.areaMul *= b.areaMul;
+        break;
+      case 'grenade':
+        this.grenadeCd = 0;
+        break;
+      case 'blade':
+        break;
+      case 'needler':
+      case 'spartanLaser':
+      case 'drone':
+        this.extraWeapons.resetCooldowns(id);
+        break;
+      case 'medkit':
+        this.hp = Math.min(this.maxHp, this.hp + b.medkitHealFlat);
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------- game over
+  private gameOver(): void {
+    if (this.isGameOver) return;
+    this.isGameOver = true;
+    sfx.stopShieldRecharge();
+    this.wasRecharging = false;
+    this.physics.pause();
+    this.player.setVisible(false);
+    this.playerVisual.setVisible(false);
+    this.playerShadow.setVisible(false);
+    this.shieldBubble.setVisible(false);
+    this.supernovaRing?.setVisible(false);
+    this.blades.forEach((b) => b.setVisible(false));
+    this.extraWeapons.hideOnGameOver();
+    this.deathFx.setParticleTint(0x9dff6a);
+    this.deathFx.explode(40, this.player.x, this.player.y);
+    this.cameras.main.shake(300, 0.012);
+    this.time.delayedCall(900, () =>
+      this.hud().showGameOver({ time: this.elapsed, level: this.level, kills: this.kills }),
+    );
+  }
+}
