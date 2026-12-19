@@ -13,7 +13,7 @@ import {
   type WeaponId,
 } from '../upgrades';
 import { BALANCE } from '../balance';
-import { getMoveVector } from '../input';
+import { getMoveVector, isTouchDevice } from '../input';
 import { t } from '../i18n';
 import { sfx } from '../sfx';
 import { WorldDrops } from '../systems/WorldDrops';
@@ -286,6 +286,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.enemies, this.enemies);
 
     const cam = this.cameras.main;
+    cam.setZoom(isTouchDevice() ? BALANCE.display.mobileCameraZoom : 1);
     cam.startFollow(this.player, true, BALANCE.player.cameraLerp, BALANCE.player.cameraLerp);
     cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.syncBackground());
     this.syncBackground();

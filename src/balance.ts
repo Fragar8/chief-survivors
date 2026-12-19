@@ -9,6 +9,11 @@ export const BALANCE = {
     durationMs: 12 * 60 * 1000, // durata partita prima della bossfight finale (12:00)
   },
 
+  // ------------------------------------------------------------------ Display
+  display: {
+    mobileCameraZoom: 1.35, // zoom camera su telefono (1 = desktop, >1 = più vicino/grande)
+  },
+
   // ------------------------------------------------------------------ Giocatore
   player: {
     maxHp: 100, // salute iniziale massima

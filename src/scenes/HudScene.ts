@@ -89,28 +89,45 @@ export class HudScene extends Phaser.Scene {
     this.drawVisorFrame();
     this.gfx = this.add.graphics();
 
+    const mobile = isTouchDevice();
     const label = (x: number, y: number, text: string) =>
-      this.add.text(x, y, text, { fontFamily: FONT, fontSize: '11px', color: '#8fd6f0' }).setAlpha(0.85);
-    label(30, 26, t().hud.shield);
-    label(30, 58, t().hud.health);
-    label(28, GAME_H - 44, t().hud.xp);
-    label(48, GAME_H - 228, t().hud.radar);
+      this.add.text(x, y, text, { fontFamily: FONT, fontSize: mobile ? '14px' : '11px', color: '#8fd6f0' }).setAlpha(0.85);
+    label(30, mobile ? 23 : 26, t().hud.shield);
+    label(30, mobile ? 56 : 58, t().hud.health);
+    label(28, mobile ? GAME_H - 46 : GAME_H - 44, t().hud.xp);
+    label(48, mobile ? GAME_H - 232 : GAME_H - 228, t().hud.radar);
 
     this.timerText = this.glow(
-      this.add.text(GAME_W / 2, 26, fmtTime(BALANCE.match.durationMs), { fontFamily: FONT, fontSize: '34px', color: '#dff8ff' }).setOrigin(0.5, 0),
+      this.add
+        .text(GAME_W / 2, 26, fmtTime(BALANCE.match.durationMs), {
+          fontFamily: FONT,
+          fontSize: mobile ? '42px' : '34px',
+          color: '#dff8ff',
+        })
+        .setOrigin(0.5, 0),
     );
     this.infoText = this.add
-      .text(GAME_W / 2, 66, '', { fontFamily: FONT, fontSize: '13px', color: '#8fd6f0' })
+      .text(GAME_W / 2, mobile ? 72 : 66, '', {
+        fontFamily: FONT,
+        fontSize: mobile ? '16px' : '13px',
+        color: '#8fd6f0',
+      })
       .setOrigin(0.5, 0);
     this.weaponText = this.add
-      .text(GAME_W - 30, 28, '', { fontFamily: FONT, fontSize: '13px', color: '#cfefff', align: 'right', lineSpacing: 6 })
+      .text(GAME_W - 30, 28, '', {
+        fontFamily: FONT,
+        fontSize: mobile ? '16px' : '13px',
+        color: '#cfefff',
+        align: 'right',
+        lineSpacing: 6,
+      })
       .setOrigin(1, 0);
     this.warnText = this.add
       .text(GAME_W / 2, 120, t().hud.shieldDepleted, { fontFamily: FONT, fontSize: '20px', color: '#ff5a4a' })
       .setOrigin(0.5)
       .setVisible(false);
     this.rechargeText = this.add
-      .text(30, 78, t().hud.shieldRecharging, { fontFamily: FONT, fontSize: '11px', color: CYAN_HEX })
+      .text(30, 78, t().hud.shieldRecharging, { fontFamily: FONT, fontSize: mobile ? '13px' : '11px', color: CYAN_HEX })
       .setVisible(false);
     this.msgText = this.glow(
       this.add
@@ -122,7 +139,11 @@ export class HudScene extends Phaser.Scene {
     if (rh) rh.textContent = t().hud.rotateHint;
 
     this.audioText = this.add
-      .text(GAME_W - 28, GAME_H - 54, '', { fontFamily: FONT, fontSize: '14px', color: '#8fd6f0' })
+      .text(GAME_W - 28, GAME_H - 54, '', {
+        fontFamily: FONT,
+        fontSize: mobile ? '18px' : '14px',
+        color: '#8fd6f0',
+      })
       .setOrigin(1, 1)
       .setPadding(10, 8, 10, 8)
       .setInteractive({ useHandCursor: true });
@@ -130,7 +151,11 @@ export class HudScene extends Phaser.Scene {
     this.refreshAudioLabel();
 
     this.autoMedkitText = this.add
-      .text(GAME_W - 28, GAME_H - 88, t().hud.autoMedkitOn, { fontFamily: FONT, fontSize: '13px', color: '#5dff7a' })
+      .text(GAME_W - 28, mobile ? GAME_H - 96 : GAME_H - 88, t().hud.autoMedkitOn, {
+        fontFamily: FONT,
+        fontSize: mobile ? '16px' : '13px',
+        color: '#5dff7a',
+      })
       .setOrigin(1, 1)
       .setPadding(10, 8, 10, 8)
       .setVisible(false)
@@ -265,6 +290,7 @@ export class HudScene extends Phaser.Scene {
     this.weaponSlots = [];
     this.passiveSlots = [];
     const c = this.add.container(INV_X, INV_Y).setDepth(20);
+    if (isTouchDevice()) c.setScale(1.2);
 
     const bg = this.add.graphics();
     bg.fillStyle(0x04101a, 0.64);
