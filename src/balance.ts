@@ -34,13 +34,13 @@ export const BALANCE = {
     maxActive: 680, // numero massimo di nemici attivi contemporaneamente
     spawnRadius: 790, // distanza media di spawn fuori dallo schermo (px)
     despawnRadius: 1500, // distanza oltre la quale nemici/casse vengono riposizionati (px)
-    hpScaleSeconds: 130, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
+    hpScaleSeconds: 180, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
     speedScaleSeconds: 600, // denominatore scaling velocità nel tempo
     speedScaleMaxBonus: 0.28, // bonus massimo velocità (+28%)
     damageScaleSeconds: 480, // secondi per raddoppiare il danno da contatto
     types: {
       grunt: {
-        hp: 14,
+        hp: 11,
         speed: 110,
         damage: 5,
         xp: 1,
@@ -51,7 +51,7 @@ export const BALANCE = {
         pickupDropChance: 0.015, // probabilità drop pickup
       },
       elite: {
-        hp: 42,
+        hp: 33,
         speed: 95,
         damage: 9,
         xp: 3,
@@ -62,7 +62,7 @@ export const BALANCE = {
         pickupDropChance: 0.05,
       },
       brute: {
-        hp: 95,
+        hp: 75,
         speed: 58,
         damage: 15,
         xp: 6,
