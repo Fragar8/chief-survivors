@@ -31,10 +31,10 @@ export const BALANCE = {
 
   // --------------------------------------------------------------------- Nemici
   enemies: {
-    maxActive: 520, // numero massimo di nemici attivi contemporaneamente
+    maxActive: 680, // numero massimo di nemici attivi contemporaneamente
     spawnRadius: 790, // distanza media di spawn fuori dallo schermo (px)
     despawnRadius: 1500, // distanza oltre la quale nemici/casse vengono riposizionati (px)
-    hpScaleSeconds: 140, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
+    hpScaleSeconds: 115, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
     speedScaleSeconds: 600, // denominatore scaling velocità nel tempo
     speedScaleMaxBonus: 0.35, // bonus massimo velocità (+35%)
     damageScaleSeconds: 420, // secondi per raddoppiare il danno da contatto
@@ -79,22 +79,24 @@ export const BALANCE = {
   // ---------------------------------------------------------------------- Spawn
   spawning: {
     initialDelayMs: 600, // attesa prima del primo spawn
-    baseIntervalMs: 1100, // intervallo iniziale tra spawn continui (ms)
-    minIntervalMs: 140, // intervallo minimo a partita avanzata (ms)
+    baseIntervalMs: 1050, // intervallo iniziale tra spawn continui (ms)
+    minIntervalMs: 75, // intervallo minimo a partita avanzata (ms)
     intervalDecayPerSec: 3.5, // riduzione intervallo base per ogni secondo trascorso (ms)
-    batchGrowthSeconds: 50, // ogni quanti secondi aumenta di +1 il lotto base di nemici
-    rampStartSec: 120, // secondo oltre il quale l'escalation di numero e frequenza accelera
-    rampIntervalBonusDecay: 1.5, // riduzione extra intervallo (ms/s) dopo rampStartSec
-    rampExtraBatchEverySec: 65, // ogni quanti secondi dopo rampStartSec aggiunge +1 nemico extra al lotto
-    maxBatchSize: 16, // limite massimo di nemici per singolo tick di spawn
+    batchGrowthSeconds: 40, // +1 nemico base ogni 40s
+    rampStartSec: 90, // prima accelerazione da 1:30
+    rampIntervalBonusDecay: 2.2, // calo extra intervallo (ms/s) dopo rampStartSec
+    rampExtraBatchEverySec: 40, // +1 nemico extra ogni 40s dopo rampStartSec
+    surgeStartSec: 270, // seconda ondata di escalation da 4:30 in poi
+    surgeExtraBatchEverySec: 35, // +1 nemico extra ulteriore ogni 35s dopo surgeStartSec
+    maxBatchSize: 32, // limite massimo nemici per singolo tick
     bruteStartSec: 90, // secondo di ingresso dei Brute nello spawn continuo
     eliteStartSec: 45, // secondo di ingresso degli Elite nello spawn continuo
-    bruteMaxChance: 0.28, // probabilità massima Brute a partita avanzata
-    eliteMaxChance: 0.4, // probabilità massima Elite a partita avanzata
+    bruteMaxChance: 0.34, // probabilità massima Brute a partita avanzata
+    eliteMaxChance: 0.45, // probabilità massima Elite a partita avanzata
     waveIntervalMs: 60000, // intervallo tra le ondate circolari (ms)
-    waveBaseCount: 16, // numero base nemici nella prima ondata
-    waveCountPerMinute: 7, // nemici extra per ogni minuto di gioco
-    waveMaxCount: 95, // limite massimo nemici per singola ondata circolare
+    waveBaseCount: 20, // numero base nemici nella prima ondata
+    waveCountPerMinute: 10, // nemici extra per ogni minuto di gioco
+    waveMaxCount: 140, // limite massimo nemici per singola ondata circolare
     waveRingRadius: 720, // raggio dell'anello dell'ondata attorno al player (px)
   },
 
@@ -170,13 +172,13 @@ export const BALANCE = {
       bulletSpeed: 760, // velocità proiettile base (px/s)
       bulletLifeMs: 800, // durata massima proiettile (ms)
       fireRange: 560, // raggio d'aggancio nemici (px)
-      evolvedFireRateMul: 1.25, // bonus rateo evoluzione Minigun al Plasma
+      evolvedFireRateMul: 1.15, // bonus rateo evoluzione Minigun al Plasma
       evolvedProjectilesAdd: 0, // proiettili extra evoluzione
       evolvedDamageAdd: 0, // bonus danno globale evoluzione
       evolvedBulletSpeed: 920, // velocità proiettile perforante al plasma (px/s)
       evolvedBulletLifeMs: 950, // durata proiettile al plasma (ms)
-      evolvedBulletDamageMul: 0.95, // moltiplicatore danno del singolo colpo al plasma
-      evolvedPierce: 3, // numero bersagli perforati da ogni colpo al plasma
+      evolvedBulletDamageMul: 0.85, // moltiplicatore danno del singolo colpo al plasma
+      evolvedPierce: 2, // numero bersagli perforati da ogni colpo al plasma
     },
     grenade: {
       range: 430, // raggio di lancio (px)
@@ -189,14 +191,15 @@ export const BALANCE = {
       radiusPerLvl: 10,
       damageBase: 24,
       damagePerLvl: 8,
-      evolvedCooldownBaseMs: 2500,
-      evolvedCooldownPerLvlMs: 200,
-      evolvedCooldownMinMs: 1250,
-      gravityDurationSec: 0.85, // durata della singolarità gravitazionale (s)
-      gravityPullRadiusMul: 1.4, // moltiplicatore raggio d'attrazione
-      gravityExplodeRadiusMul: 1.08, // moltiplicatore raggio esplosione finale
-      gravityDamageMul: 1.25, // moltiplicatore danno finale
-      gravityPullSpeed: 155, // forza d'attrazione base verso il centro (px/s)
+      evolvedThrowCount: 1, // bombe gravitazionali per lancio (evita doppia bomba da evoluta)
+      evolvedCooldownBaseMs: 3600,
+      evolvedCooldownPerLvlMs: 120,
+      evolvedCooldownMinMs: 2600,
+      gravityDurationSec: 0.7, // durata della singolarità gravitazionale (s)
+      gravityPullRadiusMul: 1.2, // moltiplicatore raggio d'attrazione
+      gravityExplodeRadiusMul: 0.95, // moltiplicatore raggio esplosione finale
+      gravityDamageMul: 1.05, // moltiplicatore danno finale
+      gravityPullSpeed: 125, // forza d'attrazione base verso il centro (px/s)
     },
     blade: {
       radiusBase: 85,
@@ -208,11 +211,11 @@ export const BALANCE = {
       hitCooldownMs: 300, // ms tra due colpi della stessa lama sul medesimo nemico
       hitRadius: 28,
       evolvedCount: 5, // numero lame Anello Supernova
-      evolvedRadius: 110,
-      evolvedSpeed: 4.3,
-      evolvedDamageMul: 1.12,
-      supernovaTickMs: 380, // intervallo tick danno continuo dell'anello (ms)
-      supernovaRingDamageMul: 0.28, // danno tick dell'anello rispetto alla lama
+      evolvedRadius: 102,
+      evolvedSpeed: 3.9,
+      evolvedDamageMul: 1.0,
+      supernovaTickMs: 480, // intervallo tick danno continuo dell'anello (ms)
+      supernovaRingDamageMul: 0.2, // danno tick dell'anello rispetto alla lama
     },
     needler: {
       range: 520,
@@ -228,15 +231,15 @@ export const BALANCE = {
       stacksToExplode: 4, // accumuli per innescare Supercombinazione
       supercombineRadius: 68,
       supercombineDamageMul: 3.2,
-      evolvedCooldownMs: 1300,
-      evolvedCount: 6, // aghi per salva (Tempesta di Aghi)
+      evolvedCooldownMs: 1550,
+      evolvedCount: 5, // aghi per salva (Tempesta di Aghi)
       evolvedSpeed: 460,
       evolvedHomingSpeed: 480,
       evolvedTurnRate: 8.0,
-      evolvedDamageMul: 1.0,
+      evolvedDamageMul: 0.9,
       evolvedStacksToExplode: 3,
-      evolvedSupercombineRadius: 78,
-      evolvedSupercombineDamageMul: 2.4,
+      evolvedSupercombineRadius: 68,
+      evolvedSupercombineDamageMul: 2.0,
     },
     spartanLaser: {
       range: 600,
@@ -251,9 +254,9 @@ export const BALANCE = {
       damagePerLvl: 16,
       doubleBeamLevel: 5, // livello da cui spara 2 raggi simultanei
       evolvedChargeSec: 0.3,
-      evolvedCooldownMs: 2900,
-      evolvedHalfWidth: 19,
-      evolvedDamageMul: 1.25,
+      evolvedCooldownMs: 3400,
+      evolvedHalfWidth: 16,
+      evolvedDamageMul: 1.1,
       evolvedSpreadRad: 0.16, // apertura angolare del triplo raggio evoluto
     },
     drone: {
@@ -268,12 +271,12 @@ export const BALANCE = {
       evolvedCount: 4, // droni dello Sciame Sentinella
       evolvedOrbitSpeed: 2.3,
       evolvedRange: 350,
-      evolvedCooldownMs: 580,
-      evolvedDamageMul: 1.08,
+      evolvedCooldownMs: 700,
+      evolvedDamageMul: 0.95,
       evolvedChainTargets: 1, // bersagli extra colpiti dal fulmine a catena
       evolvedChainRange: 105, // raggio di rimbalzo della catena (px)
-      evolvedChainDamageMul: 0.5, // danno dei rimbalzi rispetto al colpo iniziale
-      evolvedShieldRegenPerSec: 0.7, // rigenerazione passiva scudo/s da evoluto
+      evolvedChainDamageMul: 0.4, // danno dei rimbalzi rispetto al colpo iniziale
+      evolvedShieldRegenPerSec: 0.45, // rigenerazione passiva scudo/s da evoluto
     },
   },
 } as const;

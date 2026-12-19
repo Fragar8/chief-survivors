@@ -45,6 +45,7 @@ export interface Strings {
     rotateHint: string;
     fullscreen: string;
     exitFullscreen: string;
+    autoMedkitOn: string;
   };
   messages: {
     survive: string;
@@ -59,6 +60,8 @@ export interface Strings {
     magnetFloat: string;
     magnetHud: string;
     bossIncoming: string;
+    autoMedkitOn: string;
+    autoMedkitOff: string;
   };
   levelUp: {
     title: string;
@@ -72,6 +75,8 @@ export interface Strings {
     readyEvo: (partner: string) => string;
     evoHint: (partner: string) => string;
     synergyEvo: (weapon: string) => string;
+    autoMedkitBtn: string;
+    autoMedkitBtnTouch: string;
   };
   gameOver: {
     title: string;
@@ -105,6 +110,7 @@ const STRINGS: Record<Lang, Strings> = {
       rotateHint: '↻ Ruota in orizzontale per giocare a schermo pieno',
       fullscreen: '⛶ SCHERMO INTERO',
       exitFullscreen: '⛶ ESCI',
+      autoMedkitOn: 'AUTO KIT MEDICO: ON',
     },
     messages: {
       survive: "SOPRAVVIVI ALL'ASSALTO COVENANT",
@@ -119,6 +125,8 @@ const STRINGS: Record<Lang, Strings> = {
       magnetFloat: 'MAGNETE XP',
       magnetHud: 'MAGNETE XP ATTIVATO!',
       bossIncoming: '⚠ ANOMALIA RILEVATA — BOSS FINALE IN ARRIVO ⚠',
+      autoMedkitOn: 'AUTO KIT MEDICO ATTIVATO',
+      autoMedkitOff: 'AUTO KIT MEDICO DISATTIVATO',
     },
     levelUp: {
       title: 'POTENZIAMENTO DISPONIBILE',
@@ -132,6 +140,8 @@ const STRINGS: Record<Lang, Strings> = {
       readyEvo: (partner) => `★ PRONTO PER EVOLUZIONE (${partner})`,
       evoHint: (partner) => `EVO: + ${partner}`,
       synergyEvo: (weapon) => `★ SINERGIA EVOLUZIONE (${weapon})`,
+      autoMedkitBtn: '[A] ATTIVA SEMPRE KIT MEDICO AUTOMATICAMENTE',
+      autoMedkitBtnTouch: 'ATTIVA SEMPRE KIT MEDICO AUTOMATICAMENTE',
     },
     gameOver: {
       title: 'SPARTAN CADUTO',
@@ -238,11 +248,11 @@ const STRINGS: Record<Lang, Strings> = {
       },
       needler: {
         name: 'TEMPESTA DI AGHI',
-        desc: 'EVOLUZIONE: salve da 6 aghi a ricerca, Supercombinazione a 3 accumuli con raggio ampliato.',
+        desc: 'EVOLUZIONE: salve da 5 aghi a ricerca, Supercombinazione a 3 accumuli con raggio ampliato.',
       },
       spartanLaser: {
         name: 'CANNONE MAC ORBITALE',
-        desc: 'EVOLUZIONE: triplo raggio perforante ad ampia sezione con +25% danno.',
+        desc: 'EVOLUZIONE: triplo raggio perforante ad ampia sezione con +10% danno.',
       },
       drone: {
         name: 'SCIAME SENTINELLA',
@@ -271,6 +281,7 @@ const STRINGS: Record<Lang, Strings> = {
       rotateHint: '↻ Rotate to landscape for the best experience',
       fullscreen: '⛶ FULLSCREEN',
       exitFullscreen: '⛶ EXIT',
+      autoMedkitOn: 'AUTO MEDKIT: ON',
     },
     messages: {
       survive: 'SURVIVE THE COVENANT ASSAULT',
@@ -285,6 +296,8 @@ const STRINGS: Record<Lang, Strings> = {
       magnetFloat: 'XP MAGNET',
       magnetHud: 'XP MAGNET ACTIVATED!',
       bossIncoming: '⚠ ANOMALY DETECTED — FINAL BOSS INCOMING ⚠',
+      autoMedkitOn: 'AUTO MEDKIT ENABLED',
+      autoMedkitOff: 'AUTO MEDKIT DISABLED',
     },
     levelUp: {
       title: 'UPGRADE AVAILABLE',
@@ -298,6 +311,8 @@ const STRINGS: Record<Lang, Strings> = {
       readyEvo: (partner) => `★ READY TO EVOLVE (${partner})`,
       evoHint: (partner) => `EVO: + ${partner}`,
       synergyEvo: (weapon) => `★ EVOLUTION SYNERGY (${weapon})`,
+      autoMedkitBtn: '[A] ALWAYS AUTO-PICK MEDKIT',
+      autoMedkitBtnTouch: 'ALWAYS AUTO-PICK MEDKIT',
     },
     gameOver: {
       title: 'SPARTAN DOWN',
@@ -404,11 +419,11 @@ const STRINGS: Record<Lang, Strings> = {
       },
       needler: {
         name: 'NEEDLE STORM',
-        desc: 'EVOLUTION: 6 homing needles per volley, Supercombine at 3 stacks with wider blast.',
+        desc: 'EVOLUTION: 5 homing needles per volley, Supercombine at 3 stacks with wider blast.',
       },
       spartanLaser: {
         name: 'ORBITAL MAC CANNON',
-        desc: 'EVOLUTION: triple wide piercing beam with +25% damage.',
+        desc: 'EVOLUTION: triple wide piercing beam with +10% damage.',
       },
       drone: {
         name: 'SENTINEL SWARM',

@@ -127,6 +127,7 @@ export class GameScene extends Phaser.Scene {
   kills = 0;
   isGameOver = false;
   bossPhaseTriggered = false;
+  autoMedkit = false;
   upgradeLevels: Partial<Record<UpgradeId, number>> = {};
   weaponOrder: WeaponId[] = ['ma5'];
   passiveOrder: PassiveId[] = [];
@@ -167,6 +168,7 @@ export class GameScene extends Phaser.Scene {
     this.kills = 0;
     this.isGameOver = false;
     this.bossPhaseTriggered = false;
+    this.autoMedkit = false;
     this.moveVx = 0;
     this.moveVy = 0;
     this.upgradeLevels = { ma5: 1 };
@@ -588,6 +590,7 @@ export class GameScene extends Phaser.Scene {
     const sp = BALANCE.spawning;
     const sec = this.elapsed / 1000;
     const rampSec = Math.max(0, sec - sp.rampStartSec);
+    const surgeSec = Math.max(0, sec - sp.surgeStartSec);
     this.spawnCd -= dms;
     if (this.spawnCd <= 0) {
       this.spawnCd = Math.max(
@@ -596,7 +599,8 @@ export class GameScene extends Phaser.Scene {
       );
       const baseBatch = 1 + Math.floor(sec / sp.batchGrowthSeconds);
       const rampBatch = Math.floor(rampSec / sp.rampExtraBatchEverySec);
-      const batch = Math.min(sp.maxBatchSize, baseBatch + rampBatch);
+      const surgeBatch = Math.floor(surgeSec / sp.surgeExtraBatchEverySec);
+      const batch = Math.min(sp.maxBatchSize, baseBatch + rampBatch + surgeBatch);
       for (let i = 0; i < batch; i++) {
         const roll = Math.random();
         let kind: EnemyKind = 'grunt';
@@ -619,7 +623,10 @@ export class GameScene extends Phaser.Scene {
         let kind: EnemyKind = 'grunt';
         if (minute === 1) {
           kind = i % 5 === 0 ? 'elite' : 'grunt';
-        } else if (minute >= 5) {
+        } else if (minute >= 7) {
+          if (i % 4 === 0) kind = 'brute';
+          else if (i % 2 === 0) kind = 'elite';
+        } else if (minute >= 4) {
           if (i % 6 === 0) kind = 'brute';
           else if (i % 3 === 0) kind = 'elite';
         } else if (i % 8 === 0) {
@@ -774,9 +781,11 @@ export class GameScene extends Phaser.Scene {
     this.grenadeCd = this.evolvedWeapons.grenade
       ? Math.max(cfg.evolvedCooldownMinMs, cfg.evolvedCooldownBaseMs - lvl * cfg.evolvedCooldownPerLvlMs)
       : Math.max(cfg.cooldownMinMs, cfg.cooldownBaseMs - lvl * cfg.cooldownPerLvlMs);
-    const targets = [first];
-    if (lvl >= cfg.doubleThrowLevel) targets.push(this.randomEnemyNear(cfg.range) ?? first);
-    for (const t of targets) this.throwGrenade(t.x, t.y, lvl);
+    const count = this.evolvedWeapons.grenade ? cfg.evolvedThrowCount : lvl >= cfg.doubleThrowLevel ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      const target = i === 0 ? first : this.randomEnemyNear(cfg.range) ?? first;
+      this.throwGrenade(target.x, target.y, lvl);
+    }
   }
 
   private throwGrenade(tx: number, ty: number, lvl: number): void {
@@ -1305,6 +1314,15 @@ export class GameScene extends Phaser.Scene {
   private openLevelUp(): void {
     this.pendingLevelUps--;
     const choices = this.rollUpgrades();
+    const medkitOnly = choices.length > 0 && choices.every((c) => !c.evolution && c.def.id === 'medkit');
+    if (medkitOnly && this.autoMedkit) {
+      this.applyUpgrade(choices[0]);
+      const heal = BALANCE.upgrades.perLevelBonus.medkitHealFlat;
+      sfx.playPickup('medkit');
+      this.spawnDeathBurst(this.player.x, this.player.y, 0x5dff7a, 8);
+      this.spawnFloatingText(this.player.x, this.player.y - 34, `+${heal} HP`, '#5dff7a');
+      return;
+    }
     this.moveVx = 0;
     this.moveVy = 0;
     this.player.setVelocity(0, 0);
@@ -1312,10 +1330,21 @@ export class GameScene extends Phaser.Scene {
     this.wasRecharging = false;
     sfx.playLevelUp();
     this.scene.pause();
-    this.hud().showLevelUp(choices, (choice) => {
-      this.applyUpgrade(choice);
-      this.scene.resume();
-    });
+    this.hud().showLevelUp(
+      choices,
+      (choice) => {
+        this.applyUpgrade(choice);
+        this.scene.resume();
+      },
+      medkitOnly
+        ? () => {
+            this.autoMedkit = true;
+            this.applyUpgrade(choices[0]);
+            this.hud().showMessage(t().messages.autoMedkitOn, 0x5dff7a);
+            this.scene.resume();
+          }
+        : undefined,
+    );
   }
 
   private applyUpgrade(choice: UpgradeChoice): void {

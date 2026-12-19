@@ -54,12 +54,14 @@ export class HudScene extends Phaser.Scene {
   private msgText!: Phaser.GameObjects.Text;
   private audioText!: Phaser.GameObjects.Text;
   private fsText?: Phaser.GameObjects.Text;
+  private autoMedkitText!: Phaser.GameObjects.Text;
   private weaponSlots: HudSlotView[] = [];
   private passiveSlots: HudSlotView[] = [];
   private lastInvVersion = -1;
   private overlay?: Phaser.GameObjects.Container;
   private levelUpChoices: UpgradeChoice[] = [];
   private onPick?: (choice: UpgradeChoice) => void;
+  private onAutoMedkit?: () => void;
   private gameOverActive = false;
   private startPending = false;
   private levelUpReadyAt = 0;
@@ -81,6 +83,7 @@ export class HudScene extends Phaser.Scene {
     this.overlay = undefined;
     this.levelUpChoices = [];
     this.onPick = undefined;
+    this.onAutoMedkit = undefined;
     this.gameOverActive = false;
 
     this.add.tileSprite(0, 0, GAME_W, GAME_H, 'scan').setOrigin(0).setAlpha(0.18);
@@ -148,6 +151,20 @@ export class HudScene extends Phaser.Scene {
       });
       refreshFs();
     }
+
+    const autoY = this.fsText ? GAME_H - 122 : GAME_H - 88;
+    this.autoMedkitText = this.add
+      .text(GAME_W - 28, autoY, t().hud.autoMedkitOn, { fontFamily: FONT, fontSize: '13px', color: '#5dff7a' })
+      .setOrigin(1, 1)
+      .setPadding(10, 8, 10, 8)
+      .setVisible(false)
+      .setInteractive({ useHandCursor: true });
+    this.autoMedkitText.on('pointerdown', () => {
+      if (!this.gs.autoMedkit) return;
+      this.gs.autoMedkit = false;
+      this.autoMedkitText.setVisible(false);
+      this.showMessage(t().messages.autoMedkitOff, 0x8fd6f0);
+    });
 
     this.buildInventoryPanel();
     this.lastInvVersion = -1;
@@ -231,6 +248,7 @@ export class HudScene extends Phaser.Scene {
 
     this.warnText.setVisible(depleted && !gs.isGameOver).setAlpha(blink ? 1 : 0.35);
     this.rechargeText.setVisible(gs.isShieldRecharging()).setY(84);
+    this.autoMedkitText.setVisible(Boolean(gs.autoMedkit) && !gs.isGameOver).setText(t().hud.autoMedkitOn);
 
     // --- XP bar (bottom) ---
     const xr = Phaser.Math.Clamp(gs.xp / gs.xpToNext, 0, 1);
@@ -519,11 +537,16 @@ export class HudScene extends Phaser.Scene {
   }
 
   // --------------------------------------------------------------- level up
-  showLevelUp(choices: UpgradeChoice[], onPick: (choice: UpgradeChoice) => void): void {
+  showLevelUp(
+    choices: UpgradeChoice[],
+    onPick: (choice: UpgradeChoice) => void,
+    onAutoMedkit?: () => void,
+  ): void {
     setTouchJoystickEnabled(false);
     this.levelUpReadyAt = this.time.now + 260;
     this.levelUpChoices = choices;
     this.onPick = onPick;
+    this.onAutoMedkit = onAutoMedkit;
     const c = this.add.container(0, 0).setDepth(100);
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
@@ -633,6 +656,59 @@ export class HudScene extends Phaser.Scene {
       this.tweens.add({ targets: card, alpha: 1, y: cy, duration: 250, delay: i * 70, ease: 'Back.easeOut' });
       c.add(card);
     });
+
+    if (onAutoMedkit) {
+      const btn = this.add.container(GAME_W / 2, 628);
+      const bg = this.add.graphics();
+      const bw = 540;
+      const bh = 52;
+      const drawBtn = (hover: boolean) => {
+        bg.clear();
+        bg.fillStyle(hover ? 0x104026 : 0x082616, 0.96);
+        bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
+        bg.lineStyle(2, 0x5dff7a, hover ? 1 : 0.8);
+        bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
+      };
+      drawBtn(false);
+      const label = this.glow(
+        this.add
+          .text(0, 0, isTouchDevice() ? t().levelUp.autoMedkitBtnTouch : t().levelUp.autoMedkitBtn, {
+            fontFamily: FONT,
+            fontSize: '15px',
+            color: '#b8ffcb',
+          })
+          .setOrigin(0.5),
+        '#5dff7a',
+      );
+      const hit = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => {
+        drawBtn(true);
+        btn.setScale(1.02);
+      });
+      hit.on('pointerout', () => {
+        drawBtn(false);
+        btn.setScale(1);
+      });
+      hit.on('pointerdown', () => this.enableAutoMedkit(false));
+      btn.add([bg, label, hit]);
+      btn.setAlpha(0);
+      this.tweens.add({ targets: btn, alpha: 1, duration: 220, delay: 160 });
+      c.add(btn);
+    }
+  }
+
+  private enableAutoMedkit(fromKeyboard = false): void {
+    if (!fromKeyboard && this.time.now < this.levelUpReadyAt) return;
+    if (!this.onAutoMedkit) return;
+    const cb = this.onAutoMedkit;
+    this.onPick = undefined;
+    this.onAutoMedkit = undefined;
+    this.levelUpChoices = [];
+    this.overlay?.destroy();
+    this.overlay = undefined;
+    sfx.playUpgradePick();
+    setTouchJoystickEnabled(true);
+    cb();
   }
 
   private pick(i: number, fromKeyboard = false): void {
@@ -641,6 +717,7 @@ export class HudScene extends Phaser.Scene {
     if (!ch || !this.onPick) return;
     const cb = this.onPick;
     this.onPick = undefined;
+    this.onAutoMedkit = undefined;
     this.levelUpChoices = [];
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -732,7 +809,9 @@ export class HudScene extends Phaser.Scene {
       this.dismissStart();
       return;
     }
-    if (this.onPick && ['1', '2', '3'].includes(ev.key)) {
+    if (this.onAutoMedkit && (ev.key === 'a' || ev.key === 'A')) {
+      this.enableAutoMedkit(true);
+    } else if (this.onPick && ['1', '2', '3'].includes(ev.key)) {
       this.pick(Number(ev.key) - 1, true);
     } else if (this.gameOverActive && (ev.key === 'r' || ev.key === 'R' || ev.key === 'Enter')) {
       this.restartGame(true);
