@@ -19,8 +19,10 @@
       body {
         margin: 0;
         padding: 0;
+        position: fixed;
+        inset: 0;
         width: 100%;
-        height: 100dvh;
+        height: 100%;
         background: #05080d;
         overflow: hidden;
         touch-action: none;
@@ -31,12 +33,22 @@
         -webkit-tap-highlight-color: transparent;
       }
       #app {
-        width: 100vw;
-        height: 100dvh;
-        position: relative;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: #05080d;
       }
       canvas {
         display: block;
+        margin: 0 !important;
+        max-width: 100%;
+        max-height: 100%;
         touch-action: none;
       }
       #touch-joystick {
