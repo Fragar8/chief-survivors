@@ -53,7 +53,6 @@ export class HudScene extends Phaser.Scene {
   private rechargeText!: Phaser.GameObjects.Text;
   private msgText!: Phaser.GameObjects.Text;
   private audioText!: Phaser.GameObjects.Text;
-  private fsText?: Phaser.GameObjects.Text;
   private autoMedkitText!: Phaser.GameObjects.Text;
   private weaponSlots: HudSlotView[] = [];
   private passiveSlots: HudSlotView[] = [];
@@ -130,31 +129,8 @@ export class HudScene extends Phaser.Scene {
     this.audioText.on('pointerdown', () => this.toggleAudio());
     this.refreshAudioLabel();
 
-    let onFsChange: (() => void) | undefined;
-    if (isTouchDevice() && document.fullscreenEnabled) {
-      this.fsText = this.add
-        .text(GAME_W - 28, GAME_H - 88, '', { fontFamily: FONT, fontSize: '13px', color: '#8fd6f0' })
-        .setOrigin(1, 1)
-        .setPadding(10, 8, 10, 8)
-        .setInteractive({ useHandCursor: true });
-      const refreshFs = () => {
-        this.fsText?.setText(document.fullscreenElement ? t().hud.exitFullscreen : t().hud.fullscreen);
-      };
-      onFsChange = refreshFs;
-      document.addEventListener('fullscreenchange', refreshFs);
-      this.fsText.on('pointerdown', () => {
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
-        } else {
-          document.documentElement.requestFullscreen().catch(() => {});
-        }
-      });
-      refreshFs();
-    }
-
-    const autoY = this.fsText ? GAME_H - 122 : GAME_H - 88;
     this.autoMedkitText = this.add
-      .text(GAME_W - 28, autoY, t().hud.autoMedkitOn, { fontFamily: FONT, fontSize: '13px', color: '#5dff7a' })
+      .text(GAME_W - 28, GAME_H - 88, t().hud.autoMedkitOn, { fontFamily: FONT, fontSize: '13px', color: '#5dff7a' })
       .setOrigin(1, 1)
       .setPadding(10, 8, 10, 8)
       .setVisible(false)
@@ -180,7 +156,6 @@ export class HudScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown', onKey);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown', onKey);
-      if (onFsChange) document.removeEventListener('fullscreenchange', onFsChange);
       setTouchJoystickEnabled(false);
     });
   }

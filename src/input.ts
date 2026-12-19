@@ -81,6 +81,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener(
     'pointerdown',
     (e) => {
+      if ((e.target as HTMLElement | null)?.closest?.('#fs-btn')) return;
       if (!joystickEnabled || e.pointerType !== 'touch' || activePointerId !== null) return;
       activePointerId = e.pointerId;
       baseX = e.clientX;

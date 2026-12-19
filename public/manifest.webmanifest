@@ -1,0 +1,9 @@
+{
+  "name": "Chief Survivors",
+  "short_name": "Chief Survivors",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05080d",
+  "theme_color": "#05080d"
+}

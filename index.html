@@ -7,8 +7,10 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#05080d" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>Chief Survivors</title>
     <link
       rel="icon"
@@ -104,6 +106,53 @@
           display: block;
         }
       }
+      #fs-btn {
+        display: none;
+        position: fixed;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        right: max(14px, env(safe-area-inset-right));
+        z-index: 60;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 10px;
+        border: 2px solid #4fd8ff;
+        background: rgba(6, 28, 44, 0.92);
+        color: #dff8ff;
+        font: 700 13px/1 Consolas, monospace;
+        letter-spacing: 0.4px;
+        box-shadow: 0 0 16px rgba(79, 216, 255, 0.45);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #fs-btn.available {
+        display: inline-flex;
+      }
+      #fs-btn:active {
+        transform: scale(0.95);
+        background: rgba(16, 62, 92, 0.98);
+      }
+      #fs-btn.is-fullscreen {
+        top: max(10px, env(safe-area-inset-top));
+        bottom: auto;
+        right: max(10px, env(safe-area-inset-right));
+        min-height: 40px;
+        width: 40px;
+        padding: 0;
+        justify-content: center;
+        opacity: 0.58;
+        border-width: 1.5px;
+        box-shadow: 0 0 8px rgba(79, 216, 255, 0.25);
+      }
+      #fs-btn.is-fullscreen .fs-label {
+        display: none;
+      }
+      #fs-btn svg {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+      }
     </style>
   </head>
   <body>
@@ -113,6 +162,32 @@
       <div class="joy-base" id="joy-base"></div>
       <div class="joy-knob" id="joy-knob"></div>
     </div>
+    <button id="fs-btn" type="button" aria-label="Fullscreen">
+      <svg
+        id="fs-icon-enter"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+      </svg>
+      <svg
+        id="fs-icon-exit"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        style="display: none"
+      >
+        <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
+      </svg>
+      <span class="fs-label" id="fs-label"></span>
+    </button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
