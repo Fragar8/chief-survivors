@@ -74,7 +74,7 @@ export const BALANCE = {
         radius: 26,
         displayH: 78,
         color: 0xff6a3d,
-        gemDropChance: 0.9,
+        gemDropChance: 1, // drop gemma XP garantito (valore più alto: 6 XP)
         pickupDropChance: 0.11,
         chestDropChance: 0.28, // probabilità drop Cassa Rifornimenti (28%)
       },
@@ -84,22 +84,22 @@ export const BALANCE = {
   // ---------------------------------------------------------------------- Spawn
   spawning: {
     initialDelayMs: 600, // attesa prima del primo spawn
-    baseIntervalMs: 1050, // intervallo iniziale tra spawn continui (ms)
+    baseIntervalMs: 1350, // intervallo iniziale tra spawn continui (ms)
     minIntervalMs: 95, // intervallo minimo a partita avanzata (ms)
-    intervalDecayPerSec: 3.5, // riduzione intervallo base per ogni secondo trascorso (ms)
-    batchGrowthSeconds: 40, // +1 nemico base ogni 40s
-    rampStartSec: 105, // prima accelerazione da 1:45
-    rampIntervalBonusDecay: 2.2, // calo extra intervallo (ms/s) dopo rampStartSec
-    rampExtraBatchEverySec: 40, // +1 nemico extra ogni 40s dopo rampStartSec
+    intervalDecayPerSec: 2.5, // riduzione intervallo base per ogni secondo trascorso (ms)
+    batchGrowthSeconds: 60, // +1 nemico base ogni 60s
+    rampStartSec: 180, // prima accelerazione da 3:00
+    rampIntervalBonusDecay: 4.5, // calo extra intervallo (ms/s) dopo rampStartSec
+    rampExtraBatchEverySec: 30, // +1 nemico extra ogni 30s dopo rampStartSec
     surgeStartSec: 300, // seconda ondata di escalation da 5:00 in poi
-    surgeExtraBatchEverySec: 35, // +1 nemico extra ulteriore ogni 35s dopo surgeStartSec
+    surgeExtraBatchEverySec: 30, // +1 nemico extra ulteriore ogni 30s dopo surgeStartSec
     maxBatchSize: 26, // limite massimo nemici per singolo tick
     bruteStartSec: 90, // secondo di ingresso dei Brute nello spawn continuo
     eliteStartSec: 45, // secondo di ingresso degli Elite nello spawn continuo
     bruteMaxChance: 0.34, // probabilità massima Brute a partita avanzata
     eliteMaxChance: 0.45, // probabilità massima Elite a partita avanzata
     waveIntervalMs: 60000, // intervallo tra le ondate circolari (ms)
-    waveBaseCount: 20, // numero base nemici nella prima ondata
+    waveBaseCount: 14, // numero base nemici nella prima ondata
     waveCountPerMinute: 8, // nemici extra per ogni minuto di gioco
     waveMaxCount: 115, // limite massimo nemici per singola ondata circolare
     waveRingRadius: 720, // raggio dell'anello dell'ondata attorno al player (px)
