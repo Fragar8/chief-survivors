@@ -1111,12 +1111,48 @@ export class GameScene extends Phaser.Scene {
   spawnGem(x: number, y: number, value: number): void {
     const g = this.gems.get(x, y, 'gem') as Image | null;
     if (!g) {
-      this.addXp(value);
+      // Pool full (600 gems): merge overflow XP into a nearby super-gem instead of granting free XP
+      let target: Image | null = null;
+      let targetD2 = Infinity;
+      let superTarget: Image | null = null;
+      let superD2 = 360 * 360;
+      let anyTarget: Image | null = null;
+      let anyD2 = Infinity;
+
+      for (const obj of this.gems.getChildren()) {
+        const cand = obj as Image;
+        if (!cand.active) continue;
+        const d2 = (cand.x - x) ** 2 + (cand.y - y) ** 2;
+        if (d2 < anyD2) {
+          anyD2 = d2;
+          anyTarget = cand;
+        }
+        if (cand.getData('magnet')) continue;
+        if (cand.getData('super') && d2 < superD2) {
+          superD2 = d2;
+          superTarget = cand;
+        }
+        if (d2 < targetD2) {
+          targetD2 = d2;
+          target = cand;
+        }
+      }
+
+      const mergeInto = superTarget ?? target ?? anyTarget;
+      if (mergeInto) {
+        const nextVal = ((mergeInto.getData('value') as number) || 0) + value;
+        mergeInto.setData('value', nextVal);
+        mergeInto.setData('super', true);
+        mergeInto.setTint(0xff4a8a);
+        mergeInto.setScale(Math.min(2.1, 1.65 + Math.log10(Math.max(1, nextVal)) * 0.25));
+        mergeInto.setDepth(4);
+      }
       return;
     }
+    g.clearTint();
     g.setActive(true).setVisible(true).setPosition(x, y).setDepth(3);
     g.setScale(value >= 5 ? 1.5 : value >= 3 ? 1.25 : 1);
-    g.setData({ value, magnet: false, speed: 0 });
+    g.setData({ value, magnet: false, speed: 0, super: false });
   }
 
   private updateGems(dt: number): void {
@@ -1130,9 +1166,19 @@ export class GameScene extends Phaser.Scene {
       const dy = py - g.y;
       const d2 = dx * dx + dy * dy;
       if (d2 < 20 * 20) {
-        this.trailFx.setParticleTint(0x5ff6ff);
-        this.trailFx.explode(4, g.x, g.y);
-        this.addXp(g.getData('value') as number);
+        const val = g.getData('value') as number;
+        const isSuper = Boolean(g.getData('super')) || val >= 15;
+        if (isSuper) {
+          this.trailFx.setParticleTint(0xff6ad5);
+          this.trailFx.explode(10, g.x, g.y);
+          this.spawnFloatingText(g.x, g.y - 18, `+${val} XP`, '#ff8ae2');
+        } else {
+          this.trailFx.setParticleTint(0x5ff6ff);
+          this.trailFx.explode(4, g.x, g.y);
+        }
+        this.addXp(val);
+        g.clearTint();
+        g.setDepth(3);
         this.gems.killAndHide(g);
         continue;
       }
