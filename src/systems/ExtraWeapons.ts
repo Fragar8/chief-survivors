@@ -333,7 +333,7 @@ export class ExtraWeapons {
       const d2 = (e.x - px) ** 2 + (e.y - py) ** 2;
       if (d2 > r2) continue;
       const kind = e.texture.key;
-      const prio = kind === 'brute' ? 3 : kind === 'elite' ? 2 : 1;
+      const prio = kind === 'superBrute' ? 4 : kind === 'brute' ? 3 : kind === 'elite' ? 2 : 1;
       const score = prio * 10000 - Math.sqrt(d2);
       if (score > bestScore) {
         bestScore = score;

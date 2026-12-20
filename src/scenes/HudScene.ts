@@ -442,8 +442,8 @@ export class HudScene extends Phaser.Scene {
       const dy = (e.y - py) * k;
       if (dx * dx + dy * dy > (R - 3) * (R - 3)) continue;
       const kind = e.texture.key;
-      const color = kind === 'brute' ? 0xff4a6a : kind === 'elite' ? 0xc066ff : 0xff5a3a;
-      const r = kind === 'brute' ? 3.8 : kind === 'elite' ? 2.8 : 2;
+      const color = kind === 'superBrute' ? 0xff1e38 : kind === 'brute' ? 0xff4a6a : kind === 'elite' ? 0xc066ff : 0xff5a3a;
+      const r = kind === 'superBrute' ? 4.8 : kind === 'brute' ? 3.8 : kind === 'elite' ? 2.8 : 2;
       g.fillStyle(color, 0.9);
       g.fillCircle(cx + dx, cy + dy, r);
     }

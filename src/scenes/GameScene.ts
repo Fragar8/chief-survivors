@@ -34,7 +34,7 @@ type Sprite = Phaser.Physics.Arcade.Sprite;
 type Body = Phaser.Physics.Arcade.Body;
 type Image = Phaser.GameObjects.Image;
 
-export type EnemyKind = 'grunt' | 'elite' | 'brute';
+export type EnemyKind = 'grunt' | 'elite' | 'brute' | 'superBrute';
 export type DamageSource = 'bullet' | 'plasma' | 'blade' | 'needler' | 'laser' | 'drone';
 
 interface GravityWell {
@@ -74,6 +74,7 @@ const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = {
   grunt: { kind: 'grunt', tex: 'grunt', ...BALANCE.enemies.types.grunt },
   elite: { kind: 'elite', tex: 'elite', ...BALANCE.enemies.types.elite },
   brute: { kind: 'brute', tex: 'brute', ...BALANCE.enemies.types.brute },
+  superBrute: { kind: 'superBrute', tex: 'superBrute', ...BALANCE.enemies.types.superBrute },
 };
 
 const SHIELD_DELAY = BALANCE.player.shieldDelayMs;
@@ -483,7 +484,7 @@ export class GameScene extends Phaser.Scene {
     e.setScale(baseScale);
     const unscaledR = def.radius / baseScale;
     e.setCircle(unscaledR, src.width / 2 - unscaledR, src.height / 2 - unscaledR);
-    e.setDepth(def.kind === 'brute' ? 6 : 5);
+    e.setDepth(def.kind === 'superBrute' ? 7 : def.kind === 'brute' ? 6 : 5);
     const t = this.elapsed / 1000;
     e.setData({
       def,
@@ -520,7 +521,7 @@ export class GameScene extends Phaser.Scene {
       e.setVelocity((dx / d) * sp, (dy / d) * sp);
       if (dx < -4) e.setFlipX(true);
       else if (dx > 4) e.setFlipX(false);
-      const wobbleFreq = def.kind === 'brute' ? 0.007 : 0.012;
+      const wobbleFreq = def.kind === 'superBrute' ? 0.0055 : def.kind === 'brute' ? 0.007 : 0.012;
       const phase = e.getData('wobblePhase') as number;
       e.setRotation(Math.sin(this.elapsed * wobbleFreq + phase) * 0.055);
       if (e.isTinted && this.elapsed >= (e.getData('flashUntil') as number)) {
@@ -556,10 +557,14 @@ export class GameScene extends Phaser.Scene {
       if (!e.active) return;
       const def = e.getData('def') as EnemyDef;
       this.deathFx.setParticleTint(def.color);
-      this.deathFx.explode(def.kind === 'brute' ? 18 : def.kind === 'elite' ? 12 : 8, e.x, e.y);
+      this.deathFx.explode(
+        def.kind === 'superBrute' ? 24 : def.kind === 'brute' ? 18 : def.kind === 'elite' ? 12 : 8,
+        e.x,
+        e.y,
+      );
       this.shardFx.setParticleTint([def.color, 0xffd35a, 0xffffff]);
-      this.shardFx.explode(def.kind === 'brute' ? 12 : 6, e.x, e.y);
-      if (def.kind === 'brute' || def.kind === 'elite') {
+      this.shardFx.explode(def.kind === 'superBrute' ? 16 : def.kind === 'brute' ? 12 : 6, e.x, e.y);
+      if (def.kind === 'superBrute' || def.kind === 'brute' || def.kind === 'elite') {
         this.ringFx.setParticleTint(def.color);
         this.ringFx.explode(1, e.x, e.y);
       }
@@ -605,12 +610,17 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < batch; i++) {
         const roll = Math.random();
         let kind: EnemyKind = 'grunt';
+        const superBruteChance =
+          sec >= sp.superBruteStartSec
+            ? Math.min(sp.superBruteMaxChance, 0.04 + (sec - sp.superBruteStartSec) / 1400)
+            : 0;
         const bruteChance =
           sec >= sp.bruteStartSec ? Math.min(sp.bruteMaxChance, 0.08 + (sec - sp.bruteStartSec) / 700) : 0;
         const eliteChance =
           sec >= sp.eliteStartSec ? Math.min(sp.eliteMaxChance, 0.14 + (sec - sp.eliteStartSec) / 450) : 0;
-        if (roll < bruteChance) kind = 'brute';
-        else if (roll < bruteChance + eliteChance) kind = 'elite';
+        if (roll < superBruteChance) kind = 'superBrute';
+        else if (roll < superBruteChance + bruteChance) kind = 'brute';
+        else if (roll < superBruteChance + bruteChance + eliteChance) kind = 'elite';
         this.spawnEnemy(kind);
       }
     }
@@ -625,10 +635,12 @@ export class GameScene extends Phaser.Scene {
         if (minute === 1) {
           kind = i % 5 === 0 ? 'elite' : 'grunt';
         } else if (minute >= 7) {
-          if (i % 4 === 0) kind = 'brute';
+          if (i % 8 === 0) kind = 'superBrute';
+          else if (i % 4 === 0) kind = 'brute';
           else if (i % 2 === 0) kind = 'elite';
         } else if (minute >= 4) {
-          if (i % 6 === 0) kind = 'brute';
+          if (i % 12 === 0) kind = 'superBrute';
+          else if (i % 6 === 0) kind = 'brute';
           else if (i % 3 === 0) kind = 'elite';
         } else if (i % 8 === 0) {
           kind = 'brute';
@@ -638,7 +650,7 @@ export class GameScene extends Phaser.Scene {
         this.spawnEnemy(kind, this.player.x + Math.cos(a) * sp.waveRingRadius, this.player.y + Math.sin(a) * sp.waveRingRadius);
       }
       this.hud().showMessage(
-        minute === 1 ? t().messages.waveElite : t().messages.waveIncoming,
+        minute === 1 ? t().messages.waveElite : minute === 4 ? t().messages.waveSuperBrute : t().messages.waveIncoming,
         0xff6a5a,
       );
     }
@@ -659,12 +671,16 @@ export class GameScene extends Phaser.Scene {
   private killEnemy(e: Sprite): void {
     const def = e.getData('def') as EnemyDef;
     this.deathFx.setParticleTint(def.color);
-    const hexCount = def.kind === 'brute' ? 20 : def.kind === 'elite' ? 14 : 10;
-    const shardCount = def.kind === 'brute' ? 16 : def.kind === 'elite' ? 11 : 7;
+    const hexCount = def.kind === 'superBrute' ? 28 : def.kind === 'brute' ? 20 : def.kind === 'elite' ? 14 : 10;
+    const shardCount = def.kind === 'superBrute' ? 22 : def.kind === 'brute' ? 16 : def.kind === 'elite' ? 11 : 7;
     this.deathFx.explode(hexCount, e.x, e.y);
     this.shardFx.setParticleTint([def.color, 0xffffff]);
     this.shardFx.explode(shardCount, e.x, e.y);
-    if (def.kind === 'brute' || def.kind === 'elite') {
+    if (def.kind === 'superBrute') {
+      this.ringFx.setParticleTint(def.color);
+      this.ringFx.explode(2, e.x, e.y);
+      this.cameras.main.shake(90, 0.003);
+    } else if (def.kind === 'brute' || def.kind === 'elite') {
       this.ringFx.setParticleTint(def.color);
       this.ringFx.explode(1, e.x, e.y);
     }
@@ -1150,8 +1166,9 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     g.clearTint();
+    if (value >= 10) g.setTint(0xffd35a);
     g.setActive(true).setVisible(true).setPosition(x, y).setDepth(3);
-    g.setScale(value >= 5 ? 1.5 : value >= 3 ? 1.25 : 1);
+    g.setScale(value >= 10 ? 1.75 : value >= 5 ? 1.5 : value >= 3 ? 1.25 : 1);
     g.setData({ value, magnet: false, speed: 0, super: false });
   }
 

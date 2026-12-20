@@ -53,7 +53,7 @@ export const BALANCE = {
         displayH: 40,
         color: 0x76ff3b,
         gemDropChance: 0.7, // probabilità drop gemma XP
-        pickupDropChance: 0.015, // probabilità drop pickup
+        pickupDropChance: 0.018, // probabilità drop pickup
       },
       elite: {
         hp: 33,
@@ -64,7 +64,7 @@ export const BALANCE = {
         displayH: 56,
         color: 0xb85cff,
         gemDropChance: 0.75,
-        pickupDropChance: 0.05,
+        pickupDropChance: 0.06,
       },
       brute: {
         hp: 75,
@@ -75,8 +75,20 @@ export const BALANCE = {
         displayH: 78,
         color: 0xff6a3d,
         gemDropChance: 1, // drop gemma XP garantito (valore più alto: 6 XP)
-        pickupDropChance: 0.11,
-        chestDropChance: 0.28, // probabilità drop Cassa Rifornimenti (28%)
+        pickupDropChance: 0.13,
+        chestDropChance: 0.18, // probabilità drop Cassa Rifornimenti (18%)
+      },
+      superBrute: {
+        hp: 190,
+        speed: 64,
+        damage: 24,
+        xp: 12,
+        radius: 32,
+        displayH: 96,
+        color: 0xff2e3d,
+        gemDropChance: 1, // drop gemma XP garantito (12 XP)
+        pickupDropChance: 0.2,
+        chestDropChance: 0.32, // probabilità drop Cassa Rifornimenti (32%)
       },
     },
   },
@@ -96,6 +108,8 @@ export const BALANCE = {
     maxBatchSize: 26, // limite massimo nemici per singolo tick
     bruteStartSec: 90, // secondo di ingresso dei Brute nello spawn continuo
     eliteStartSec: 45, // secondo di ingresso degli Elite nello spawn continuo
+    superBruteStartSec: 210, // secondo di ingresso dei Super Brute nello spawn continuo (3:30)
+    superBruteMaxChance: 0.14, // probabilità massima Super Brute a partita avanzata
     bruteMaxChance: 0.34, // probabilità massima Brute a partita avanzata
     eliteMaxChance: 0.45, // probabilità massima Elite a partita avanzata
     waveIntervalMs: 60000, // intervallo tra le ondate circolari (ms)
@@ -122,14 +136,14 @@ export const BALANCE = {
     crateFallbackGems: 2, // gemme XP droppate se la cassa non rilascia un pickup
     maxChests: 3, // massimo casse rifornimenti dorate attive sulla mappa
     maxActivePickups: 6, // massimo pickup (cure/scudi/magneti) contemporaneamente a terra
-    enemyPickupMinIntervalMs: 5500, // intervallo minimo (ms) tra due pickup droppati dai nemici
+    enemyPickupMinIntervalMs: 4800, // intervallo minimo (ms) tra due pickup droppati dai nemici
     xpMagnetCooldownMs: 30000, // attesa minima (ms) tra due drop di Magnete XP
     lateGameDropScaleStartSec: 180, // secondo oltre il quale la % di drop dei nemici inizia a ridursi
     lateGameDropMinMul: 0.25, // moltiplicatore minimo della % drop nemici a partita avanzata
     pickupMagnetRadius: 75, // distanza di attrazione magnetica dei pickup (px)
     medkitHealRatio: 0.3, // cura Bio-Gel (% di maxHp)
-    pickupWeights: { medkit: 0.45, shieldCell: 0.47, xpMagnet: 0.08 }, // pesi pickup quando HP >= 60%
-    pickupWeightsInjured: { medkit: 0.62, shieldCell: 0.32, xpMagnet: 0.06 }, // pesi pickup quando HP < 60%
+    pickupWeights: { medkit: 0.52, shieldCell: 0.41, xpMagnet: 0.07 }, // pesi pickup quando HP >= 60%
+    pickupWeightsInjured: { medkit: 0.7, shieldCell: 0.25, xpMagnet: 0.05 }, // pesi pickup quando HP < 60%
     chestEvolutionHealRatio: 0.2, // cura extra quando una cassa attiva un'evoluzione (% maxHp)
     chestFallbackHealRatio: 0.35, // cura quando non ci sono evoluzioni né upgrade (% maxHp)
     chestFallbackXpRatio: 0.5, // bonus XP quando non ci sono evoluzioni né upgrade (% xpToNext)
@@ -168,7 +182,7 @@ export const BALANCE = {
       shieldMaxAdd: 25, // +25 scudo massimo (Scudo Potenziato)
       shieldRegenMul: 1.2, // +20% velocità ricarica scudo
       healthMaxAdd: 20, // +20 salute massima (Placche Rinforzate)
-      magnetMul: 1.4, // +40% raggio raccolta XP
+      magnetMul: 1.2, // +20% raggio raccolta XP
       multishotAdd: 1, // +1 proiettile (Raffica Multipla)
       areaMul: 1.18, // +18% raggio d'area (Amplificatore d'Area)
       medkitHealFlat: 50, // HP ripristinati dal Kit Medico del Level Up

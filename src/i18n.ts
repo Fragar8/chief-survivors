@@ -50,6 +50,7 @@ export interface Strings {
   messages: {
     survive: string;
     waveElite: string;
+    waveSuperBrute: string;
     waveIncoming: string;
     chestEvo: (name: string) => string;
     chestUpgrade: (name: string, lv: number) => string;
@@ -115,6 +116,7 @@ const STRINGS: Record<Lang, Strings> = {
     messages: {
       survive: "SOPRAVVIVI ALL'ASSALTO COVENANT",
       waveElite: '⚠ ONDATA COVENANT — ELITE IN ARRIVO ⚠',
+      waveSuperBrute: '⚠ ONDATA COVENANT — SUPER BRUTE IN ARRIVO ⚠',
       waveIncoming: '⚠ ONDATA COVENANT IN ARRIVO ⚠',
       chestEvo: (name) => `★ CASSA RIFORNIMENTI: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CASSA: ${name} LV${lv} ★`,
@@ -218,7 +220,7 @@ const STRINGS: Record<Lang, Strings> = {
       },
       magnet: {
         name: 'RACCOGLITORE XP',
-        desc: () => '+40% raggio di raccolta delle gemme XP.',
+        desc: () => '+20% raggio di raccolta delle gemme XP.',
       },
       multishot: {
         name: 'RAFFICA MULTIPLA',
@@ -286,6 +288,7 @@ const STRINGS: Record<Lang, Strings> = {
     messages: {
       survive: 'SURVIVE THE COVENANT ASSAULT',
       waveElite: '⚠ COVENANT WAVE — ELITES INCOMING ⚠',
+      waveSuperBrute: '⚠ COVENANT WAVE — SUPER BRUTES INCOMING ⚠',
       waveIncoming: '⚠ COVENANT WAVE INCOMING ⚠',
       chestEvo: (name) => `★ SUPPLY CHEST: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CHEST: ${name} LV${lv} ★`,
@@ -389,7 +392,7 @@ const STRINGS: Record<Lang, Strings> = {
       },
       magnet: {
         name: 'XP COLLECTOR',
-        desc: () => '+40% XP gem pickup radius.',
+        desc: () => '+20% XP gem pickup radius.',
       },
       multishot: {
         name: 'MULTISHOT',

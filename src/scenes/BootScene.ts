@@ -14,6 +14,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('grunt', 'assets/grunt.png');
     this.load.image('elite', 'assets/elite.png');
     this.load.image('brute', 'assets/brute.png');
+    this.load.image('superBrute', 'assets/super_brute.png');
   }
 
   create(): void {

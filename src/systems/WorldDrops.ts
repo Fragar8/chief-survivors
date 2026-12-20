@@ -216,12 +216,14 @@ export class WorldDrops {
       const chance = BALANCE.enemies.types[kind].pickupDropChance * damp;
       if (Math.random() < chance) {
         this.lastEnemyPickupAt = now;
-        const ox = kind === 'brute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
-        const oy = kind === 'brute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
+        const ox = kind === 'brute' || kind === 'superBrute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
+        const oy = kind === 'brute' || kind === 'superBrute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
         this.spawnPickup(x + ox, y + oy, this.rollPickupKind());
       }
     }
     if (kind === 'brute' && Math.random() < BALANCE.enemies.types.brute.chestDropChance) {
+      this.spawnSupplyChest(x, y);
+    } else if (kind === 'superBrute' && Math.random() < BALANCE.enemies.types.superBrute.chestDropChance) {
       this.spawnSupplyChest(x, y);
     }
   }
