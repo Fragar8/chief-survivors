@@ -5,7 +5,7 @@ Top-down survival game inspired by Halo and Vampire Survivors, built with **Phas
 ## Features
 - Infinite procedural sci-fi deck map with visor HUD and Motion Tracker radar
 - 6 active weapons with Lv 5 Evolutions, 8 passives, walk-over crates, pickups, and Brute supply chests
-- 12-minute survival countdown ending with a boss-phase purge event
+- 8-minute survival countdown ending with a boss-phase purge event
 - Procedural Web Audio synthesizer and sci-fi particle effects
 - Auto IT / EN localization based on browser language
 - Responsive desktop & mobile controls

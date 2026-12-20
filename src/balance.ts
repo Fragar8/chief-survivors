@@ -6,7 +6,7 @@
 export const BALANCE = {
   // -------------------------------------------------------------------- Partita
   match: {
-    durationMs: 12 * 60 * 1000, // durata partita prima della bossfight finale (12:00)
+    durationMs: 8 * 60 * 1000, // durata partita prima della bossfight finale (08:00)
   },
 
   // ------------------------------------------------------------------ Display
