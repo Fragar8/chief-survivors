@@ -37,6 +37,8 @@ export class WorldDrops {
   chests: Phaser.GameObjects.Group;
   private scene: GameScene;
   private crateSpawnCd = CRATE_SPAWN_INTERVAL;
+  private lastEnemyPickupAt = -999999;
+  private lastMagnetDropAt = -999999;
 
   constructor(scene: GameScene) {
     this.scene = scene;
@@ -91,6 +93,10 @@ export class WorldDrops {
       const dx = px - p.x;
       const dy = py - p.y;
       const d2 = dx * dx + dy * dy;
+      if (d2 > DESPAWN_RADIUS * DESPAWN_RADIUS) {
+        p.destroy();
+        continue;
+      }
       if (d2 < 24 * 24) {
         this.collectPickup(p.getData('kind') as PickupKind, p.x, p.y);
         p.destroy();
@@ -159,7 +165,10 @@ export class WorldDrops {
     sfx.playCrateBreak();
     this.scene.spawnDeathBurst(cx, cy, 0xffb627, 10);
     this.scene.spawnShardBurst(cx, cy, [0xffb627, 0x4fd8ff, 0xffffff], 10);
-    if (Math.random() < BALANCE.drops.cratePickupChance) {
+    if (
+      this.pickups.countActive() < BALANCE.drops.maxActivePickups &&
+      Math.random() < BALANCE.drops.cratePickupChance
+    ) {
       this.spawnPickup(cx, cy, this.rollPickupKind());
     } else {
       for (let i = 0; i < BALANCE.drops.crateFallbackGems; i++) {
@@ -171,6 +180,7 @@ export class WorldDrops {
   }
 
   spawnPickup(x: number, y: number, kind: PickupKind): Phaser.GameObjects.Image {
+    if (kind === 'xpMagnet') this.lastMagnetDropAt = this.scene.elapsed;
     const p = this.scene.add.image(x, y, PICKUP_TEX[kind]).setDepth(4);
     p.setData({ kind, baseY: y, phase: Math.random() * Math.PI * 2, magnet: false });
     this.pickups.add(p);
@@ -192,11 +202,24 @@ export class WorldDrops {
   }
 
   maybeDropFromEnemy(x: number, y: number, kind: EnemyKind): void {
-    const chance = BALANCE.enemies.types[kind].pickupDropChance;
-    if (Math.random() < chance) {
-      const ox = kind === 'brute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
-      const oy = kind === 'brute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
-      this.spawnPickup(x + ox, y + oy, this.rollPickupKind());
+    const dCfg = BALANCE.drops;
+    const now = this.scene.elapsed;
+    if (
+      this.pickups.countActive() < dCfg.maxActivePickups &&
+      now - this.lastEnemyPickupAt >= dCfg.enemyPickupMinIntervalMs
+    ) {
+      const sec = now / 1000;
+      const damp =
+        sec <= dCfg.lateGameDropScaleStartSec
+          ? 1
+          : Math.max(dCfg.lateGameDropMinMul, 1 - (sec - dCfg.lateGameDropScaleStartSec) / 480);
+      const chance = BALANCE.enemies.types[kind].pickupDropChance * damp;
+      if (Math.random() < chance) {
+        this.lastEnemyPickupAt = now;
+        const ox = kind === 'brute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
+        const oy = kind === 'brute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
+        this.spawnPickup(x + ox, y + oy, this.rollPickupKind());
+      }
     }
     if (kind === 'brute' && Math.random() < BALANCE.enemies.types.brute.chestDropChance) {
       this.spawnSupplyChest(x, y);
@@ -229,7 +252,14 @@ export class WorldDrops {
       this.scene.hp < this.scene.maxHp * 0.6
         ? BALANCE.drops.pickupWeightsInjured
         : BALANCE.drops.pickupWeights;
-    const total = w.medkit + w.shieldCell + w.xpMagnet;
+    const magnetOnGround = this.pickups
+      .getChildren()
+      .some((o) => o.active && (o as Phaser.GameObjects.Image).getData('kind') === 'xpMagnet');
+    const magnetWeight =
+      !magnetOnGround && this.scene.elapsed - this.lastMagnetDropAt >= BALANCE.drops.xpMagnetCooldownMs
+        ? w.xpMagnet
+        : 0;
+    const total = w.medkit + w.shieldCell + magnetWeight;
     const r = Math.random() * total;
     if (r < w.medkit) return 'medkit';
     if (r < w.medkit + w.shieldCell) return 'shieldCell';
@@ -244,7 +274,6 @@ export class WorldDrops {
       const before = sc.hp;
       sc.hp = Math.min(sc.maxHp, sc.hp + heal);
       const gained = Math.max(0, Math.round(sc.hp - before));
-      sc.cameras.main.flash(180, 40, 220, 90);
       sc.spawnDeathBurst(sc.player.x, sc.player.y, 0x28e86c, 12);
       sc.spawnFloatingText(sc.player.x, sc.player.y - 34, `+${gained > 0 ? gained : heal} HP`, '#5dff7a');
       sc.showHudMessage(t().messages.bioGelHud(gained > 0 ? gained : heal), 0x5dff7a);

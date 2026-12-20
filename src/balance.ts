@@ -121,6 +121,11 @@ export const BALANCE = {
     cratePickupChance: 0.26, // probabilità pickup all'apertura (altrimenti gemme XP)
     crateFallbackGems: 2, // gemme XP droppate se la cassa non rilascia un pickup
     maxChests: 3, // massimo casse rifornimenti dorate attive sulla mappa
+    maxActivePickups: 6, // massimo pickup (cure/scudi/magneti) contemporaneamente a terra
+    enemyPickupMinIntervalMs: 5500, // intervallo minimo (ms) tra due pickup droppati dai nemici
+    xpMagnetCooldownMs: 30000, // attesa minima (ms) tra due drop di Magnete XP
+    lateGameDropScaleStartSec: 180, // secondo oltre il quale la % di drop dei nemici inizia a ridursi
+    lateGameDropMinMul: 0.25, // moltiplicatore minimo della % drop nemici a partita avanzata
     pickupMagnetRadius: 75, // distanza di attrazione magnetica dei pickup (px)
     medkitHealRatio: 0.3, // cura Bio-Gel (% di maxHp)
     pickupWeights: { medkit: 0.45, shieldCell: 0.47, xpMagnet: 0.08 }, // pesi pickup quando HP >= 60%
