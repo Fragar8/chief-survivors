@@ -1,10 +1,18 @@
-/** Global keyboard and floating touch-joystick tracker decoupled from Phaser's pause/blur key resets. */
+/**
+ * Gestione centralizzata di tastiera (WASD / Frecce) e joystick touch flottante.
+ *
+ * Perché NON usiamo i listener di Phaser?
+ * Perché quando Phaser mette in pausa GameScene (es. al Level Up o nel menu Test),
+ * azzera o perde gli eventi `keyup`, costringendo il giocatore a ripremere i tasti.
+ * Tracciando lo stato su `window`, il movimento riprende in modo fluido subito dopo la pausa.
+ */
 const held = new Set<string>();
 const PREVENT_CODES = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
-const JOY_MAX_RADIUS = 56;
-const JOY_DEADZONE = 7;
-const JOY_LEASH_RADIUS = 72;
+// Parametri joystick touch flottante (in pixel CSS)
+const JOY_MAX_RADIUS = 56; // escursione massima della manopola
+const JOY_DEADZONE = 7; // zona morta centrale anti-micro-tocchi
+const JOY_LEASH_RADIUS = 72; // se il dito supera questo raggio, la base "insegue" il dito
 
 let joystickEnabled = false;
 let activePointerId: number | null = null;
@@ -101,6 +109,7 @@ if (typeof window !== 'undefined') {
       let dy = e.clientY - baseY;
       let dist = Math.hypot(dx, dy);
 
+      // Se il dito si allontana oltre il "guinzaglio", sposta la base dietro il dito
       if (dist > JOY_LEASH_RADIUS) {
         const shift = dist - JOY_LEASH_RADIUS;
         baseX += (dx / dist) * shift;
@@ -110,6 +119,7 @@ if (typeof window !== 'undefined') {
         dist = Math.hypot(dx, dy);
       }
 
+      // Rimappa la distanza [deadzone..maxRadius] sull'intervallo normalizzato [0..1]
       if (dist < JOY_DEADZONE) {
         touchVx = 0;
         touchVy = 0;
@@ -148,6 +158,10 @@ if (typeof window !== 'undefined') {
   });
 }
 
+/**
+ * Restituisce il vettore di movimento corrente (normalizzato a lunghezza <= 1).
+ * Priorità: tastiera prima del joystick touch.
+ */
 export function getMoveVector(): { vx: number; vy: number; len: number } {
   let vx = 0;
   let vy = 0;

@@ -1,3 +1,8 @@
+/**
+ * Ambienti di test prefabbricati accessibili dalla schermata iniziale e dal menu `[T] TEST`.
+ * Permettono di saltare direttamente a qualsiasi fase/bossfight con un equipaggiamento coerente.
+ * Attivi solo in locale (`import.meta.env.DEV`) oppure aggiungendo `?test=1` all'URL in produzione.
+ */
 import type { EnemyTypeKey } from './balance';
 import type { PassiveId, WeaponId } from './upgrades';
 
@@ -21,10 +26,10 @@ export interface TestPreset {
   weapons: readonly { id: WeaponId; level: number; evolved?: boolean }[];
   passives: readonly { id: PassiveId; level: number }[];
   initialEnemies?: readonly { kind: EnemyTypeKey; count: number; radius?: number }[];
-  freezeTimer?: boolean;
+  freezeTimer?: boolean; // se true, blocca il timer e la progressione fasi (modalità sandbox)
 }
 
-/** True in local Vite dev mode, or on any build when ?test=1 is passed in the URL. */
+/** Restituisce true in modalità sviluppo Vite (`npm run dev`) o se l'URL contiene `?test=1`. */
 export function isDevTestMode(): boolean {
   if (import.meta.env.DEV) return true;
   if (typeof window === 'undefined') return false;

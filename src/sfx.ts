@@ -1,13 +1,23 @@
-/** Procedural Web Audio API synthesizer for game SFX (no external audio assets). */
+/**
+ * Sintetizzatore audio procedurale basato su Web Audio API (nessun file MP3/WAV esterno).
+ *
+ * Architettura del grafo audio:
+ *   oscillatori / noise buffer -> filtri / gain inviluppo -> masterGain -> DynamicsCompressor -> speaker
+ *
+ * Nota browser: l'AudioContext parte `suspended` finché non avviene una gesture dell'utente,
+ * quindi registriamo listener globali di sblocco al primo click/tasto/touch.
+ */
 export class SoundSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
+  // Rate-limiting (ms) per evitare clipping quando armi rapide sparano molti colpi insieme
   private lastShootAt = 0;
   private lastNeedlerAt = 0;
   private lastDroneZapAt = 0;
 
+  // Nodi persistenti del suono continuo di ricarica scudo (chiusi quando lo scudo è pieno o interrotto)
   private rechargeOsc1: OscillatorNode | null = null;
   private rechargeOsc2: OscillatorNode | null = null;
   private rechargeFilter: BiquadFilterNode | null = null;
@@ -723,6 +733,7 @@ export class SoundSynth {
     this.counts.droneZap++;
   }
 
+  /** Segnale d'allarme bitonale periodico usato durante la fuga finale dal reattore. */
   playAlarmPulse(): void {
     const ctx = this.ready();
     if (!ctx || !this.masterGain) return;
@@ -753,6 +764,7 @@ export class SoundSynth {
     this.counts.alarmPulse++;
   }
 
+  /** Arpeggio sci-fi di vittoria (Do5 → Mi5 → Sol5 → Do6) riprodotto all'estrazione riuscita. */
   playVictory(): void {
     const ctx = this.ready();
     if (!ctx || !this.masterGain) return;

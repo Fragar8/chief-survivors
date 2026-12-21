@@ -3,13 +3,23 @@ import { ICON_TEXTURE_KEYS, type UpgradeIcon } from '../upgrades';
 
 type G = Phaser.GameObjects.Graphics;
 
-/** Generates every texture procedurally: no external assets needed. */
+/**
+ * Scena di caricamento iniziale (Boot).
+ *
+ * - Carica gli sprite PNG reali da `public/assets/` (versione v2: chief2, grunt2, jackal2,
+ *   elite2*, hunter2, flood2*, drone2, drone2shield).
+ * - Genera proceduralmente via Phaser Graphics tutto il resto: piastrelle del pavimento
+ *   infinito, proiettili, gemme XP, casse, pickup, droni sentinella, Custode, particelle
+ *   atmosferiche e icone 48x48 dell'inventario HUD.
+ * - Al termine avvia subito `GameScene`.
+ */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
   }
 
   preload(): void {
+    // Sprite caricati da public/assets/ (Vite copia public/ dentro dist/ ad ogni build)
     this.load.image('player', 'assets/chief2.png');
     this.load.image('grunt2', 'assets/grunt2.png');
     this.load.image('jackal2', 'assets/jackal2.png');
@@ -32,6 +42,7 @@ export class BootScene extends Phaser.Scene {
     this.scene.start('Game');
   }
 
+  /** Helper rapido per disegnare una texture procedurale e distruggere subito il Graphics temporaneo. */
   private tex(key: string, w: number, h: number, draw: (g: G) => void): void {
     const g = this.make.graphics({ x: 0, y: 0 }, false);
     draw(g);

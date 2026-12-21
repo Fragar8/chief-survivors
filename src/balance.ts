@@ -106,7 +106,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 44,
     color: 0xffa63b,
     gemDropChance: 0.7,
-    pickupDropChance: 0.028,
+    pickupDropChance: 0.04,
   },
   jackal: {
     tex: 'jackal2',
@@ -119,7 +119,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 50,
     color: 0x4fd8ff,
     gemDropChance: 0.75,
-    pickupDropChance: 0.048,
+    pickupDropChance: 0.068,
   },
   eliteRifle: {
     tex: 'elite2fucile',
@@ -131,7 +131,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 60,
     color: 0xff4a5a,
     gemDropChance: 0.8,
-    pickupDropChance: 0.095,
+    pickupDropChance: 0.13,
     chestDropChance: 0.025,
   },
   eliteSword: {
@@ -144,7 +144,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 62,
     color: 0xffd35a,
     gemDropChance: 0.9,
-    pickupDropChance: 0.12,
+    pickupDropChance: 0.16,
     chestDropChance: 0.05,
   },
   hunter: {
@@ -173,7 +173,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 30,
     color: 0xb8d45a,
     gemDropChance: 0.45,
-    pickupDropChance: 0.011,
+    pickupDropChance: 0.018,
     facesLeft: true,
   },
   floodHuman: {
@@ -186,7 +186,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 56,
     color: 0x9ec450,
     gemDropChance: 0.78,
-    pickupDropChance: 0.065,
+    pickupDropChance: 0.095,
   },
   floodCovenant: {
     tex: 'flood2covenant',
@@ -198,7 +198,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 64,
     color: 0x8ad448,
     gemDropChance: 0.85,
-    pickupDropChance: 0.095,
+    pickupDropChance: 0.13,
   },
   floodCarrier: {
     tex: 'flood2grosso',
@@ -210,7 +210,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 76,
     color: 0xc8e842,
     gemDropChance: 1,
-    pickupDropChance: 0.2,
+    pickupDropChance: 0.28,
     chestDropChance: 0.18,
     splitCount: 4, // rilascia 4 parassiti piccoli quando esplode
     splitBlastRadius: 68,
@@ -227,7 +227,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     displayH: 52,
     color: 0x4fd8ff,
     gemDropChance: 0.6,
-    pickupDropChance: 0.04,
+    pickupDropChance: 0.065,
   },
   custodian: {
     tex: 'custodianHostile',
@@ -430,18 +430,18 @@ export const BALANCE = {
     initialCrates: 1, // casse spawnate vicino al player all'inizio
     crateSpawnIntervalMs: 14500, // intervallo spawn casse (ms)
     crateOpenRadius: 32, // distanza di apertura cassa camminandoci sopra (px)
-    cratePickupChance: 0.48, // probabilità pickup all'apertura (altrimenti gemme XP)
+    cratePickupChance: 0.6, // probabilità pickup all'apertura (altrimenti gemme XP)
     crateFallbackGems: 2, // gemme XP droppate se la cassa non rilascia un pickup
     maxChests: 4, // massimo casse rifornimenti dorate attive sulla mappa
-    maxActivePickups: 9, // massimo pickup (cure/scudi/magneti) contemporaneamente a terra
-    enemyPickupMinIntervalMs: 2800, // intervallo minimo (ms) tra due pickup droppati dai nemici
+    maxActivePickups: 12, // massimo pickup (cure/scudi/magneti) contemporaneamente a terra
+    enemyPickupMinIntervalMs: 1900, // intervallo minimo (ms) tra due pickup droppati dai nemici
     xpMagnetCooldownMs: 30000, // attesa minima (ms) tra due drop di Magnete XP
     lateGameDropScaleStartSec: 180, // secondo oltre il quale la % di drop dei nemici inizia a ridursi
-    lateGameDropMinMul: 0.42, // moltiplicatore minimo della % drop nemici a partita avanzata
+    lateGameDropMinMul: 0.55, // moltiplicatore minimo della % drop nemici a partita avanzata
     pickupMagnetRadius: 75, // distanza di attrazione magnetica dei pickup (px)
-    medkitHealRatio: 0.4, // cura Bio-Gel (% di maxHp)
-    pickupWeights: { medkit: 0.62, shieldCell: 0.31, xpMagnet: 0.07 }, // pesi pickup quando HP >= 60%
-    pickupWeightsInjured: { medkit: 0.78, shieldCell: 0.17, xpMagnet: 0.05 }, // pesi pickup quando HP < 60%
+    medkitHealRatio: 0.45, // cura Bio-Gel (% di maxHp)
+    pickupWeights: { medkit: 0.72, shieldCell: 0.22, xpMagnet: 0.06 }, // pesi pickup quando HP >= 60%
+    pickupWeightsInjured: { medkit: 0.85, shieldCell: 0.11, xpMagnet: 0.04 }, // pesi pickup quando HP < 60%
     chestEvolutionHealRatio: 0.2, // cura extra quando una cassa attiva un'evoluzione (% maxHp)
     chestFallbackHealRatio: 0.35, // cura quando non ci sono evoluzioni né upgrade (% maxHp)
     chestFallbackXpRatio: 0.5, // bonus XP quando non ci sono evoluzioni né upgrade (% xpToNext)

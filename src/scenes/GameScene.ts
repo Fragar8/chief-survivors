@@ -84,6 +84,20 @@ const SPAWN_RADIUS = BALANCE.enemies.spawnRadius;
 const DESPAWN_RADIUS = BALANCE.enemies.despawnRadius;
 const PLAYER_DISPLAY_H = BALANCE.player.displayHeight;
 
+/**
+ * Scena principale di gameplay (`Game`).
+ *
+ * Responsabilità:
+ * - Movimento giocatore (smooth acceleration/deceleration), animazione bobbing, scudo rigenerante.
+ * - Progressione a 4 fasi legata a `this.elapsed` (`BALANCE.phases`): Sbarco -> Resistenza -> Flood -> Tradimento/Bossfight -> Fuga.
+ * - Spawn, IA inseguimento, scudi nemici con swap sprite (`unshieldedTex`), split dei Flood Carrier.
+ * - Armi base (MA5, Granata al Plasma / Bomba Gravitazionale, Lama Energetica / Anello Supernova) + delega a `ExtraWeapons`.
+ * - Pool gemme XP (con fusione in "Super-Gemme" se il pool da 600 è pieno, mai XP gratis) e menu di Level Up.
+ * - Delega di atmosfera (`AtmosphereManager`), drop (`WorldDrops`), boss Custode (`CustodianSystem`) e Fuga (`EscapeSystem`).
+ *
+ * Nota importante: Phaser riutilizza l'istanza di `GameScene` su `scene.restart()`,
+ * quindi ogni proprietà mutabile va sempre azzerata dentro `init()`.
+ */
 export class GameScene extends Phaser.Scene {
   player!: Sprite;
   playerVisual!: Image;
@@ -165,7 +179,7 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  /** Called on every (re)start: class field initialisers only run once. */
+  /** Chiamato a ogni avvio/restart: gli inizializzatori dei campi di classe girano solo una volta! */
   init(data?: { presetId?: TestPresetId; godMode?: boolean }): void {
     this.maxHp = BALANCE.player.maxHp;
     this.hp = BALANCE.player.maxHp;
@@ -357,6 +371,11 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Applica uno degli ambienti di test di `src/testPresets.ts`:
+   * porta timer/fase/atmosfera al secondo scelto, segna gli eventi precedenti come già avvenuti
+   * e costruisce l'equipaggiamento richiesto (armi, passivi, evoluzioni e nemici iniziali).
+   */
   private applyTestPreset(id: TestPresetId): void {
     const preset = getTestPreset(id);
     if (!preset) return;
@@ -746,6 +765,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Scatta all'inizio della Fase 4 (`8:30`): elimina tutti i nemici normali con onda d'urto,
+   * ricarica lo scudo al 100%, avvia la pausa di tensione di 6s (`preBossPauseMs`) e prepara il Custode.
+   */
   private triggerBossPhase(): void {
     this.bossPhaseTriggered = true;
     sfx.playExplosion();
@@ -802,6 +825,7 @@ export class GameScene extends Phaser.Scene {
     this.custodian.beginBetrayalPause();
   }
 
+  /** Chiamato da `CustodianSystem` alla morte del boss: avvia subito i 45s di Fuga ed Estrazione. */
   onCustodianDefeated(): void {
     this.finalEscapeStarted = true;
     this.escape.start(this.player.x, this.player.y);
@@ -809,6 +833,7 @@ export class GameScene extends Phaser.Scene {
     this.events.emit('bossPhaseReady');
   }
 
+  /** Vittoria: ferma emergenza/fisica, avvia FX di celebrazione e apre la schermata `MISSIONE COMPLETATA`. */
   triggerVictory(): void {
     if (this.isGameOver || this.isVictory) return;
     this.isVictory = true;
@@ -828,6 +853,7 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
+  /** Sconfitta per scadenza dei 45s della fuga: esplosione del reattore e Game Over con sottotitolo dedicato. */
   triggerEscapeTimeout(): void {
     if (this.isGameOver || this.isVictory) return;
     sfx.playExplosion();
@@ -840,6 +866,10 @@ export class GameScene extends Phaser.Scene {
     return BALANCE.phases[this.currentPhaseIndex] ?? BALANCE.phases[0];
   }
 
+  /**
+   * Gestisce il passaggio tra le 4 fasi temporali (`BALANCE.phases`) e l'esecuzione
+   * degli eventi scriptati (messaggi radio, mini-boss Hunter, arrivo Custode, tradimento e pausa pre-boss).
+   */
   private updatePhases(dms: number): void {
     const sec = this.elapsed / 1000;
     while (
@@ -885,6 +915,11 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Campiona un tipo di nemico dalla fase corrente in base ai pesi interpolati nel tempo.
+   * Esclude automaticamente i nemici che hanno raggiunto `maxActive` o sono in `minSpawnIntervalMs`
+   * (es. limita gli Hunter naturali a max 2 simultanei in Fase 2).
+   */
   private samplePhaseEnemy(phase: PhaseConfig, sec: number): EnemyKind | null {
     const eligible = phase.enemies.filter((entry) => {
       if (sec < entry.startSec) return false;
@@ -964,6 +999,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Infligge danni a un nemico:
+   * - Se ha ancora `shieldHp` (es. Jackal o Droni Sentinel), assorbe prima dallo scudo con flash azzurro.
+   * - Alla rottura dello scudo, se `unshieldedTex` è definito (es. `drone2shield` → `drone2`),
+   *   sostituisce lo sprite e ricalcola scala/hitbox circolare.
+   */
   damageEnemy(e: Sprite, dmg: number, source: DamageSource = 'bullet'): void {
     if (!e.active) return;
     const def = e.getData('def') as EnemyDef;
@@ -1069,7 +1110,22 @@ export class GameScene extends Phaser.Scene {
     e.destroy();
   }
 
-  nearestEnemy(range: number): Sprite | null {
+  /**
+   * Verifica se il nemico è entrato nel viewport visibile della camera (compensa lo zoom mobile 1.35x),
+   * evitando che le armi sparino a bersagli ancora fuori dallo schermo.
+   */
+  isEnemyOnScreen(e: Sprite, inset = 6): boolean {
+    const view = this.cameras.main.worldView;
+    if (view.width <= 0 || view.height <= 0) return true;
+    return (
+      e.x >= view.x + inset &&
+      e.x <= view.right - inset &&
+      e.y >= view.y + inset &&
+      e.y <= view.bottom - inset
+    );
+  }
+
+  nearestEnemy(range: number, onScreenOnly = true): Sprite | null {
     let best: Sprite | null = null;
     let bestD = range * range;
     const px = this.player.x;
@@ -1077,6 +1133,7 @@ export class GameScene extends Phaser.Scene {
     for (const obj of this.enemies.getChildren()) {
       const e = obj as Sprite;
       if (!e.active) continue;
+      if (onScreenOnly && !this.isEnemyOnScreen(e)) continue;
       const d = (e.x - px) ** 2 + (e.y - py) ** 2;
       if (d < bestD) {
         bestD = d;
@@ -1086,10 +1143,13 @@ export class GameScene extends Phaser.Scene {
     return best;
   }
 
-  randomEnemyNear(range: number): Sprite | null {
+  randomEnemyNear(range: number, onScreenOnly = true): Sprite | null {
     const r2 = range * range;
     const list = (this.enemies.getChildren() as Sprite[]).filter(
-      (e) => e.active && (e.x - this.player.x) ** 2 + (e.y - this.player.y) ** 2 < r2,
+      (e) =>
+        e.active &&
+        (!onScreenOnly || this.isEnemyOnScreen(e)) &&
+        (e.x - this.player.x) ** 2 + (e.y - this.player.y) ** 2 < r2,
     );
     return list.length ? Phaser.Utils.Array.GetRandom(list) : null;
   }
@@ -1502,6 +1562,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------- XP / gems
+  /**
+   * Genera una gemma XP. Se il pool (600 gemme) è pieno, fonde il valore XP dentro una gemma
+   * già a terra trasformandola in una Super-Gemma fucsia (evita di regalare XP senza raccoglierle).
+   */
   spawnGem(x: number, y: number, value: number): void {
     const g = this.gems.get(x, y, 'gem') as Image | null;
     if (!g) {

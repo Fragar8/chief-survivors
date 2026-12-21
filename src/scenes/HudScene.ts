@@ -52,7 +52,19 @@ const fmtTime = (ms: number): string => {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** Visor-style HUD and modal overlays (level-up cards, game over). Runs on top of GameScene. */
+/**
+ * HUD in stile visore sci-fi e modali (Avvio, Test Dev, Level Up, Game Over, Vittoria).
+ * Gira in una scena Phaser separata (`Hud`) lanciata in parallelo SOPRA `GameScene`,
+ * così resta sempre nitida, non risente dello zoom della camera mobile e non è coperta dall'atmosfera.
+ *
+ * Elementi principali:
+ * - In alto a sinistra: barra Scudo, barra Salute e griglia inventario 6×2 (armi/passivi).
+ * - In alto al centro: timer (countdown 08:30→00:00, bloccato su 00:00 durante il boss, poi 00:45 fuga),
+ *   badge fase, avviso pre-bossfight, barra vita del Custode o barra di avanzamento Estrazione.
+ * - In basso a sinistra: Motion Tracker radar (colora nemici, casse, pickup ed estrazione).
+ * - In basso al centro: barra messaggi radio con coda sequenziale (`radioQueue`, nessuna pausa di gioco).
+ * - Sui bordi: freccia verde direzionale verso il Punto d'Estrazione (compensata per `cam.zoom`).
+ */
 export class HudScene extends Phaser.Scene {
   private gfx!: Phaser.GameObjects.Graphics;
   private timerText!: Phaser.GameObjects.Text;
@@ -726,6 +738,11 @@ export class HudScene extends Phaser.Scene {
     this.escapeArrowContainer.add([this.escapeArrowGfx, this.escapeArrowText]);
   }
 
+  /**
+   * Posiziona la freccia verde sul bordo dello schermo quando il Punto d'Estrazione è fuori inquadratura.
+   * La proiezione mondo -> schermo moltiplica per `cam.zoom` così rimane accurata anche su mobile (1.35x).
+   * Alza automaticamente `padYBot` mentre la barra radio è attiva per evitare sovrapposizioni.
+   */
   private updateEscapeArrow(gs: GameScene, esc: EscapeHudState | null): void {
     if (!esc || !esc.active || gs.isGameOver) {
       this.escapeArrowContainer.setVisible(false);
@@ -803,6 +820,10 @@ export class HudScene extends Phaser.Scene {
     this.radioContainer.add([this.radioBg, this.radioTag, this.radioText]);
   }
 
+  /**
+   * Mostra una riga radio in basso (dissolvenza in entrata/uscita, non mette mai in pausa il gioco).
+   * Con `queue = true`, i messaggi si accodano in `radioQueue` senza sovrascriversi (es. ALLARME -> CUSTODE).
+   */
   showRadioMessage(speaker: RadioSpeaker, message: string, durationMs = 4500, queue = false): void {
     if (!this.radioContainer) return;
     if (queue && this.radioActive) {
@@ -1452,6 +1473,7 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: c, alpha: 1, duration: 400 });
   }
 
+  /** Schermata di vittoria finale mostrata dopo 2s continuativi nel Punto d'Estrazione. */
   showVictory(stats: GameOverStats): void {
     setTouchJoystickEnabled(false);
     this.gameOverReadyAt = this.time.now + 400;

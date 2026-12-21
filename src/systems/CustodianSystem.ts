@@ -20,10 +20,12 @@ interface ActiveLaser {
 }
 
 /**
- * Manages the hovering Custodian Monitor sphere:
- * - 6:00 Ally: orbits Chief firing cyan laser beams at nearest Flood/enemies.
- * - 8:30 Betrayal: detaches, eye turns crimson red, fires telegraphed red lasers, summons Sentinels.
- * - Defeat: cyan/red explosion, guaranteed Evolution Supply Chest, triggers Phase 4 Final Escape.
+ * Gestisce il Custode (sfera fluttuante con occhio luminoso) tramite una macchina a 5 stati:
+ *   inactive  -> non ancora comparso (Fasi 1 e 2)
+ *   ally      -> minuto 6:00: orbita vicino al Chief sparando laser azzurri ai Flood più vicini
+ *   betraying -> minuto 8:30: pausa di tensione pre-bossfight (tremolio azzurro/rosso, messaggio IA)
+ *   hostile   -> bossfight vera: si stacca, occhio rosso, laser telegrafati, evocazione droni scudati
+ *   defeated  -> esplode, droppa 1 Cassa Evoluzione garantita e avvia la Fuga Finale (45s)
  */
 export class CustodianSystem {
   private scene: GameScene;
@@ -83,6 +85,7 @@ export class CustodianSystem {
     }
   }
 
+  /** Fa entrare il Custode nello stato `betraying` durante la pausa di tensione pre-bossfight. */
   beginBetrayalPause(): void {
     if (this.mode === 'betraying' || this.mode === 'hostile' || this.mode === 'defeated') return;
     const cfg = BALANCE.custodian;
@@ -97,6 +100,10 @@ export class CustodianSystem {
     this.scene.hud().showRadioMessage('ai', t().radio.lines.betrayalAi, 4500, false);
   }
 
+  /**
+   * Avvia lo scontro ostile vero e proprio: distrugge lo sprite alleato, crea il boss fisico
+   * (`custodian`) con la barra HP in alto e accoda il messaggio radio del Custode.
+   */
   triggerBetrayal(): void {
     if (this.mode === 'hostile' || this.mode === 'defeated') return;
     const wasBetraying = this.mode === 'betraying';
@@ -315,6 +322,10 @@ export class CustodianSystem {
     }
   }
 
+  /**
+   * Evoca droni Sentinel scudati (`drone2shield`) sull'anello esterno fuori dallo schermo
+   * attorno al giocatore (mai direttamente addosso al boss), rispettando `maxSummonedSentinels`.
+   */
   summonSentinels(_bx?: number, _by?: number): number {
     const cfg = BALANCE.custodian;
     const alive = this.scene.enemies

@@ -1,3 +1,10 @@
+/**
+ * Catalogo di armi attive, potenziamenti passivi e ricette di evoluzione.
+ *
+ * I testi (`name`, `evolvedName`, `desc`) usano getter dinamici verso `t()` (`src/i18n.ts`)
+ * così riflettono sempre la lingua attiva del browser (IT/EN).
+ * I livelli massimi e i requisiti arrivano da `BALANCE.upgrades` (`src/balance.ts`).
+ */
 import { BALANCE } from './balance';
 import { t } from './i18n';
 
@@ -27,7 +34,7 @@ export type UpgradeIcon = UpgradeId;
 
 export type UpgradeCategory = 'weapon' | 'passive' | 'consumable';
 
-/** Centralized texture keys so procedural icons can be swapped by dropping PNGs into public/assets/. */
+/** Chiavi texture centralizzate: per sostituire un'icona procedurale basta aggiungere il PNG in public/assets/. */
 export const ICON_TEXTURE_KEYS: Record<UpgradeIcon, string> = {
   ma5: 'icon_ma5',
   grenade: 'icon_grenade',
@@ -81,6 +88,10 @@ export const MA5_WEAPON = {
   maxLevel: BALANCE.upgrades.maxLevels.ma5,
 };
 
+/**
+ * Le 6 ricette di evoluzione (1 per arma attiva):
+ * arma al livello massimo (5) + almeno 1 livello del passivo abbinato.
+ */
 export const EVOLUTIONS: EvolutionRecipe[] = [
   {
     weaponId: 'ma5',
@@ -156,6 +167,7 @@ export const EVOLUTIONS: EvolutionRecipe[] = [
   },
 ];
 
+/** Elenco completo degli upgrade pescabili nel menu di Level Up (6 armi + 8 passivi). */
 export const UPGRADES: UpgradeDef[] = [
   {
     id: 'ma5',

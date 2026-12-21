@@ -30,7 +30,15 @@ const PICKUP_COLOR: Record<PickupKind, number> = {
   xpMagnet: 0xb980ff,
 };
 
-/** Manages walk-over sci-fi crates, Bio-Gel/Shield/Magnet pickups, and Brute supply chests. */
+/**
+ * Gestisce tutti gli oggetti raccoglibili sulla mappa:
+ * - Casse sci-fi (`crates`): si aprono automaticamente camminandoci sopra (no sparo richiesto).
+ * - Pickup (`pickups`): Medkit Bio-Gel, Cella Scudo, Magnete XP (con limiti anti-spam quando
+ *   le orde diventano enormi: `maxActivePickups`, `enemyPickupMinIntervalMs`, `xpMagnetCooldownMs`,
+ *   riduzione progressiva `lateGameDropScaleStartSec`).
+ * - Casse rifornimenti dorate (`chests`): droppate da Hunter/Carrier/Elite e dal Custode;
+ *   aprono evoluzioni o potenziamenti extra.
+ */
 export class WorldDrops {
   crates: Phaser.GameObjects.Group;
   pickups: Phaser.GameObjects.Group;
@@ -228,6 +236,7 @@ export class WorldDrops {
     }
   }
 
+  /** Restituisce i segnalini da disegnare sul Motion Tracker nell'HUD (casse, chest dorate, pickup). */
   getRadarBlips(): RadarBlip[] {
     const blips: RadarBlip[] = [];
     for (const obj of this.crates.getChildren()) {
@@ -249,6 +258,7 @@ export class WorldDrops {
     return blips;
   }
 
+  /** Sceglie il tipo di pickup pesando di più i medkit quando il player è sotto il 60% HP. */
   private rollPickupKind(): PickupKind {
     const w =
       this.scene.hp < this.scene.maxHp * 0.6

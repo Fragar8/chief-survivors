@@ -22,11 +22,12 @@ export interface EscapeHudState {
 }
 
 /**
- * Manages the Phase 4 Final Escape & Extraction sequence triggered after defeating the Custodian:
- * - 45s emergency countdown
- * - Dense Flood + Sentinel spawns
- * - Pulsing red emergency atmosphere + orange/red sparks + alarm radio message
- * - Glowing green extraction zone placed at a distance; holding inside for 2s wins the mission
+ * Gestisce la sequenza finale di Fuga ed Estrazione attivata subito dopo la sconfitta del Custode:
+ * - Conto alla rovescia di emergenza di 45s (`BALANCE.escape.durationMs`).
+ * - Overlay rosso pulsante + scintille arancioni/rosse + messaggio radio `(ALLARME)`.
+ * - Spawn continuo e fitto di Flood e droni Sentinel.
+ * - Cerchio verde luminoso piazzato a distanza fissa (`extractDistance`): restando dentro 2s
+ *   continui si vince (`triggerVictory`); se il timer arriva a 0 scatta il Game Over (`triggerEscapeTimeout`).
  */
 export class EscapeSystem {
   private scene: GameScene;
@@ -62,6 +63,7 @@ export class EscapeSystem {
       .setVisible(false);
   }
 
+  /** Avvia l'emergenza: piazza il cerchio d'estrazione a distanza casuale dal punto di morte del boss. */
   start(originX: number, originY: number): void {
     if (this.active || this.completed || this.failed) return;
     const cfg = BALANCE.escape;
@@ -93,6 +95,7 @@ export class EscapeSystem {
     this.drawZone(false);
   }
 
+  /** Aggiorna timer, beep d'allarme, spawn fitto e verifica permanenza di 2s nel cerchio verde. */
   update(dt: number, dms: number): void {
     if (!this.active) return;
     const cfg = BALANCE.escape;

@@ -6,30 +6,41 @@ import { isTouchDevice } from './input';
 import { t } from './i18n';
 import { sfx } from './sfx';
 
+/**
+ * Entry point dell'applicazione:
+ * 1. Crea l'istanza Phaser (Game 1280x720, pixel arrotondati, fisica Arcade).
+ * 2. Gestisce il ridimensionamento responsive del viewport mobile (fix rotazione).
+ * 3. Collega il pulsante HTML per lo schermo intero su dispositivi touch.
+ */
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'app',
   width: GAME_W,
   height: GAME_H,
   backgroundColor: '#05080d',
-  roundPixels: true,
+  roundPixels: true, // evita sfocatura/shimmer dei pixel su sprite a coordinate frazionarie
   physics: {
     default: 'arcade',
     arcade: { debug: false },
   },
   scale: {
     mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.NO_CENTER,
+    autoCenter: Phaser.Scale.NO_CENTER, // centramento affidato al flexbox CSS di #app
     width: GAME_W,
     height: GAME_H,
   },
   scene: [BootScene, GameScene, HudScene],
 });
 
+// ------------------------------------------------ Responsive Viewport (mobile)
 const appEl = document.getElementById('app');
 let lastW = 0;
 let lastH = 0;
 
+/**
+ * Riallinea le dimensioni di #app e dello scaler Phaser al visualViewport reale.
+ * Necessario sui browser mobile quando compare/scompare la barra indirizzi o si ruota lo schermo.
+ */
 function fitViewport(force = false): void {
   const vv = window.visualViewport;
   const w = Math.max(1, Math.floor(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth));
@@ -49,6 +60,7 @@ function fitViewport(force = false): void {
   game.scale.updateBounds();
 }
 
+// Esegue più passate ritardate perché iOS/Android aggiornano le dimensioni viewport in modo asincrono
 function scheduleFit(): void {
   fitViewport(true);
   setTimeout(() => fitViewport(true), 100);
@@ -67,6 +79,10 @@ if (appEl && typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(() => fitViewport(false)).observe(appEl);
 }
 
+/**
+ * Attiva il pulsante #fs-btn (stile player YouTube) sui dispositivi touch che supportano
+ * la Fullscreen API, tentando anche il blocco dell'orientamento in landscape.
+ */
 function setupMobileFullscreenButton(): void {
   const btn = document.getElementById('fs-btn') as HTMLButtonElement | null;
   const label = document.getElementById('fs-label');

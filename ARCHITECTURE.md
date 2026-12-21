@@ -1,0 +1,229 @@
+# Chief Survivors — Architettura e Guida al Progetto
+
+> Documento di riferimento per sviluppatori e agenti AI che dovranno riprendere in mano **Chief Survivors** in futuro. Contiene la mappa completa di architettura, flussi, sistemi, asset, convenzioni e insidie note (*gotchas*).
+
+---
+
+## 1. Panoramica del progetto
+
+**Chief Survivors** è un prototipo browser top-down in stile *Vampire Survivors* ispirato ad **Halo**, costruito con **TypeScript + Phaser 3 + Vite**, giocabile sia su **desktop** sia su **mobile** (touch joystick flottante, zoom adattivo, pulsante schermo intero stile player video).
+
+### Flusso completo di una partita (campagna continua a 4 fasi)
+
+Il timer principale in alto è un **conto alla rovescia da `08:30` a `00:00`**:
+
+1. **Fase 1 — Sbarco (`08:30 → 05:30`, elapsed `0:00–3:00`)**
+   - Ponte metallico luminoso, nessun overlay scuro.
+   - `0:05`: messaggio radio `(IA)` *"Rilevate pattuglie ostili. Resisti fino al punto d'incontro."*
+   - Solo **Grunt**, poi dal minuto `1:30` si aggiungono i **Jackal** con scudo energetico azzurro.
+2. **Fase 2 — Resistenza (`05:30 → 02:30`, elapsed `3:00–6:00`)**
+   - Transizione di 3s verso atmosfera blu/viola + particelle di pulviscolo.
+   - Messaggio radio `(IA)` *"Il nemico sta inviando le truppe d'élite. Preparati."*
+   - Si aggiungono **Elite (fucile)**, **Elite (spada)** (`3:45`), **Hunter** naturali rari (`3:30`, max 2 attivi, cooldown 24s) e il **mini-boss Hunter garantito** a `4:30` (con barra HP e Cassa Evoluzione garantita).
+3. **Fase 3 — Flood (`02:30 → 00:00`, elapsed `6:00–8:30`)**
+   - Pausa spawn di `5s`, poi transizione di 3s verso nebbia verdastro/giallastra ai bordi + spore fluttuanti.
+   - Messaggi radio in coda: `(ALLARME)` → `(CUSTODE)`.
+   - Arriva il **Custode come alleato** (orbita vicino a Chief e spara laser azzurri ai Flood più vicini).
+   - Orda fitta di **Flood Infection**, **Combat (Umano)**, **Combat (Covenant)** e **Carrier** (esplodono rilasciando 4 parassiti piccoli).
+4. **Fase 4 — Tradimento, Bossfight e Fuga (`00:00`)**
+   - Il timer principale resta bloccato su **`00:00` (rosso)** durante la bossfight.
+   - Tutti i nemici normali vengono spazzati via con un'onda d'urto e lo scudo si ricarica al 100%.
+   - **Pausa di tensione di `6s`** (`preBossPauseMs`): il Custode tremola tra azzurro e rosso, parte il messaggio radio `(IA)` *"Aspetta! Non vuole fermare i parassiti, vuole distruggere tutto!"* e appare in alto l'avviso `⚠ ANOMALIA CUSTODE — ATTACCO TRA Xs ⚠`.
+   - **Bossfight Custode (`45000 HP`)**: occhio rosso, barra HP in alto con percentuale, laser rossi telegrafati e evocazione periodica di **droni Sentinel scudati (`drone2shield`)** che arrivano **fuori dallo schermo** (alla rottura dello scudo passano a **`drone2`**).
+   - **Sconfitta del Custode**: esplosione azzurra/rossa, drop di **1 Cassa Evoluzione garantita** e avvio immediato della **Fuga ed Estrazione**:
+     - Overlay rosso pulsante ai bordi + scintille arancioni/rosse intense + beep d'allarme periodici.
+     - Messaggio radio `(ALLARME)`: *"Reattore critico! Raggiungi il punto d'estrazione!"*
+     - Countdown di **`45s`** in alto (`00:45 → 00:00`, con decimi sotto i 10s).
+     - Spawn **super fitto** di Flood e droni Sentinel.
+     - Grande **cerchio verde luminoso** piazzato a `2400px` dal punto di morte del boss, con **freccia verde direzionale** sul bordo dello schermo (e blip verde pulsante sul Motion Tracker).
+     - **Vittoria**: restare dentro il cerchio per **`2s` continui** mostra **`MISSIONE COMPLETATA`**.
+     - **Sconfitta**: se il timer arriva a `0` prima dell'estrazione, esplosione del reattore e Game Over **`REATTORE DETONATO — ESTRAZIONE FALLITA`**.
+
+---
+
+## 2. Stack tecnologico, comandi e deploy
+
+- **Engine**: Phaser `^3.90.0` (Arcade Physics, WebGL/Canvas auto, `roundPixels: true`, `1280×720` con `Scale.FIT`)
+- **Linguaggio**: TypeScript `^7.1.2`
+- **Bundler**: Vite `^8.4.4` (`base: './'` in `vite.config.ts`)
+- **Audio**: Web Audio API procedurale (nessun file audio esterno)
+- **Analytics**: GoatCounter in `index.html` (`https://fragar8.goatcounter.com/count`)
+
+### Comandi npm (`package.json`)
+```bash
+npm run dev        # Server di sviluppo locale con HMR (di solito http://localhost:5173/)
+npm run build      # Typecheck (tsc) + build di produzione in dist/
+npm run typecheck  # Solo controllo tipi TypeScript (tsc --noEmit)
+npm run preview    # Anteprima locale del build in dist/
+```
+
+### Strategia Git e GitHub Pages
+- **Repository**: `https://github.com/Fragar8/chief-survivors`
+- **URL online**: `https://fragar8.github.io/chief-survivors/`
+- **URL con ambienti di test abilitati**: `https://fragar8.github.io/chief-survivors/?test=1`
+- **Branch**:
+  - `main` (`f7806ae`): versione precedente/classica **conservata intatta** (sprite v1, Brute/Super Brute).
+  - `dev` (`a0a56b1`+): versione attuale con campagna 4 fasi, sprite v2 (`chief2`, `grunt2`, `jackal2`, `elite2*`, `hunter2`, `flood2*`, `drone2*`), radio HUD, bossfight Custode e Fuga Finale.
+- **Deploy**: `.github/workflows/deploy-pages.yml` ascolta `branches: ['dev']` e l'environment GitHub `github-pages` ha policy abilitata sia per `dev` sia per `main`.
+
+> Su Windows, se `git` o `gh` non sono nel PATH standard della shell:
+> `$env:Path = "C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI;" + $env:Path`
+
+---
+
+## 3. Struttura delle cartelle e mappa dei file
+
+```text
+chief_survivors/
+├── .github/workflows/
+│   └── deploy-pages.yml       # Build & deploy automatico su GitHub Pages (branch: dev)
+├── public/
+│   ├── manifest.webmanifest   # Metadati PWA / fullscreen mobile
+│   └── assets/                # UNICA sorgente degli sprite runtime (copiati in dist/ da Vite)
+│       ├── chief2.png         # Protagonista (attivo)
+│       ├── grunt2.png         # Grunt (attivo)
+│       ├── jackal2.png        # Jackal con scudo (attivo)
+│       ├── elite2fucile.png   # Elite fucile (attivo)
+│       ├── elite2spada.png    # Elite spada (attivo)
+│       ├── hunter2.png        # Hunter mini-boss / raro Fase 2 (attivo)
+│       ├── flood2.png         # Flood Infection Form (attivo, facesLeft: true)
+│       ├── flood2umano.png    # Flood Combat Form umano (attivo)
+│       ├── flood2covenant.png # Flood Combat Form covenant (attivo)
+│       ├── flood2grosso.png   # Flood Carrier esplosivo (attivo)
+│       ├── drone2shield.png   # Drone Sentinel con scudo azzurro (attivo)
+│       ├── drone2.png         # Drone Sentinel senza scudo (attivo)
+│       └── *.png              # Sprite legacy v1 conservati (player, grunt, elite, brute, super_brute)
+├── index.html                 # Viewport mobile, CSS #app flexbox, #touch-joystick, #rotate-hint, #fs-btn, GoatCounter
+├── vite.config.ts             # Configurazione Vite (base: './')
+├── tsconfig.json              # Configurazione TypeScript
+├── package.json
+├── ARCHITECTURE.md            # Questo documento
+└── src/
+    ├── main.ts                # Bootstrap Phaser, fitViewport() mobile, pulsante fullscreen #fs-btn
+    ├── balance.ts             # UNICO file di configurazione per tutti i numeri di bilanciamento, nemici, fasi, drop, armi
+    ├── upgrades.ts            # Catalogo 6 armi, 8 passivi, 6 ricette di evoluzione, chiavi icone
+    ├── i18n.ts                # Rilevamento lingua browser e dizionari IT / EN
+    ├── input.ts               # Tastiera globale (sganciata da pausa Phaser) + joystick touch flottante
+    ├── sfx.ts                 # Sintetizzatore Web Audio API (spari, scudo, esplosioni, laser, allarme, vittoria)
+    ├── testPresets.ts         # 7 ambienti prefabbricati di test (attivi in DEV o con ?test=1)
+    ├── scenes/
+    │   ├── BootScene.ts       # Caricamento PNG da public/assets/ + texture procedurali (mappa, FX, icone 48x48)
+    │   ├── GameScene.ts       # Gameplay core: player, nemici, fasi, armi base, gemme XP, level up, Victory/GameOver
+    │   └── HudScene.ts        # Visore HUD parallelo sopra GameScene, inventario 6×2, radar, radio, frecce, modali
+    └── systems/
+        ├── AtmosphereManager.ts # Overlay tinta/nebbia fisso a schermo, vignetta rossa emergenza, pulviscolo/spore/scintille
+        ├── CustodianSystem.ts   # Macchina a 5 stati del Custode (inactive/ally/betraying/hostile/defeated)
+        ├── EscapeSystem.ts      # Fuga 45s, spawn fitto, cerchio verde estrazione, controllo hold 2s
+        ├── ExtraWeapons.ts      # Needler, Spartan Laser, Droni Sentinella e rispettive evoluzioni
+        └── WorldDrops.ts        # Casse walk-over, pickup Bio-Gel/Scudo/Magnete anti-spam, casse rifornimenti dorate
+```
+
+---
+
+## 4. Architettura Phaser e ordine dei layer (Depth)
+
+### Flusso delle scene
+```text
+BootScene  ──(start)──>  GameScene  ──(launch parallelo)──>  HudScene
+```
+- `GameScene` gestisce il mondo di gioco e subisce lo **zoom mobile** (`1.35x`, `BALANCE.display.mobileCameraZoom`).
+- `HudScene` gira **sopra** `GameScene` senza zoom, così barre, inventario, radio e modali restano sempre nitidi e proporzionati.
+- La comunicazione avviene tramite riferimento diretto (`this.hud()` da `GameScene` / `this.gs` da `HudScene`) e alcuni eventi (`phaseChanged`, `finalEscapeStarted`, `bossPhaseReady`).
+
+### Ordine dei layer (`depth`)
+| Scena | Depth | Elemento |
+|---|---|---|
+| `GameScene` | `-10`, `-9` | Pavimento metallico infinito (`tile`, `tileBig`, `setScrollFactor(0)`) |
+| `GameScene` | `3–5` | Gemme XP, casse, pickup, cerchio verde estrazione (`EscapeSystem`), etichetta estrazione |
+| `GameScene` | `5–8` | Nemici (`grunt2`..`hunter2`), proiettili, particelle morte/scia, `supernovaRing` |
+| `GameScene` | `9–12` | Ombra Chief, sprite `playerVisual`, droni, lame, `shieldBubble`, Custode, raggi laser |
+| `GameScene` | `15` | Barre HP mini-boss (Hunter) e numeri del danno flottanti |
+| `GameScene` | `40` | `AtmosphereManager.tintOverlay` (tinta fase) |
+| `GameScene` | `41` | `AtmosphereManager.fogOverlay` (nebbia/vignetta bordi) |
+| `GameScene` | `41.5` | `AtmosphereManager.emergencyOverlay` (bordo rosso pulsante Fuga Finale) |
+| `GameScene` | `42` | Particelle ambientali fisse (`dust`, `spores`, `embers`) |
+| `HudScene` | `20` | Pannello inventario armi/passivi (6×2 slot) |
+| `HudScene` | `32–35` | Barra boss Custode, barra estrazione, avviso pre-boss, freccia direzionale, barra radio |
+| `HudScene` | `100` | Modale Level Up (3 carte + pulsante Auto Kit Medico se restano solo medkit) |
+| `HudScene` | `140` | Menu `[T] TEST` (solo dev / `?test=1`) |
+| `HudScene` | `150` | Schermata iniziale con griglia preset test |
+| `HudScene` | `200` | Modali `SPARTAN CADUTO` (Game Over) e `MISSIONE COMPLETATA` (Vittoria) |
+
+---
+
+## 5. Dettaglio dei sistemi principali
+
+### 5.1 Armi, Passivi ed Evoluzioni
+Ogni arma ha livello massimo **5**. Quando un'arma è al **LV 5** e il player possiede almeno **1 livello** del passivo abbinato, diventa disponibile la carta dorata di **Evoluzione** (al Level Up o da una Cassa Rifornimenti dorata):
+
+| Arma Base | Passivo richiesto | Evoluzione | Effetto principale |
+|---|---|---|---|
+| **MA5 Fucile d'Assalto** (`ma5`) | Caricatore Rapido (`fireRate`) | **Minigun al Plasma** | Alta cadenza, proiettili al plasma perforanti (`pierce: 2`) |
+| **Granata al Plasma** (`grenade`) | Amplificatore d'Area (`area`) | **Bomba Gravitazionale** | Singolarità che attira i nemici prima di esplodere |
+| **Lama Energetica** (`blade`) | Raccoglitore XP (`magnet`) | **Anello Supernova** | 5 lame + anello energetico permanente con danno continuo |
+| **Aghi al Plasma** (`needler`) | Raffica Multipla (`multishot`) | **Tempesta di Aghi** | Salve da 5 aghi a ricerca, Supercombinazione a 3 accumuli |
+| **Laser Spartan** (`spartanLaser`) | Munizioni AP (`damage`) | **Cannone MAC Orbitale** | Triplo raggio perforante ampio (`+10%` danno) |
+| **Drone Sentinella** (`drone`) | Scudo Potenziato (`shield`) | **Sciame Sentinella** | 4 droni con fulmini a catena + rigenerazione scudo passiva |
+
+Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`. Quando tutte le armi e i passivi sono massimizzati ed evolvibili, il Level Up propone `medkit` e mostra il pulsante per abilitare **Auto Kit Medico**.
+
+### 5.2 Nemici e proprietà speciali (`ENEMY_TYPES` in `src/balance.ts`)
+- `shieldHp` + `unshieldedTex`: il nemico assorbe i colpi sullo scudo (flash azzurro) e, se `unshieldedTex` è impostato, cambia sprite e ricalcola scala/hitbox alla rottura dello scudo (usato dai droni `drone2shield` → `drone2`).
+- `facesLeft`: per gli sprite disegnati rivolti a sinistra (`flood2.png`) inverte la logica di `flipX`.
+- `maxActive` / `minSpawnIntervalMs`: limitano gli spawn naturali per fase (es. `hunter` in Fase 2: max 2 simultanei, minimo 24s tra spawn).
+- `splitCount` / `splitBlastRadius`: alla morte esplode e genera parassiti figli (`floodCarrier` → 4 `floodInfection`).
+- `isMiniBoss` / `isCustomBoss`: `hunter` ha barra HP sopra la testa; `custodian` usa IA dedicata (`CustodianSystem`) e barra HP fissa in alto nell'HUD.
+
+### 5.3 Drop e Pool Gemme XP (`WorldDrops.ts` + `GameScene.ts`)
+- **Casse sulla mappa**: si aprono camminandoci sopra (no sparo richiesto).
+- **Anti-spam pickup**: limiti in `BALANCE.drops` (`maxActivePickups`, `enemyPickupMinIntervalMs`, `xpMagnetCooldownMs`, riduzione progressiva `lateGameDropScaleStartSec`). I medkit pesano di più quando `hp < 60%`.
+- **Super-Gemme XP**: il pool è limitato a `600` gemme. Se è pieno, `spawnGem()` **non regala XP**: somma il valore a una gemma vicina trasformandola in una **Super-Gemma fucsia** scalata per valore.
+
+### 5.4 Radio HUD sequenziale (`HudScene.ts`)
+- Barra semitrasparente in basso con etichetta colorata (`IA` azzurro, `CUSTODE` oro, `ALLARME` rosso).
+- Non mette mai in pausa il gioco. Con `queue = true`, i messaggi vengono accodati in `radioQueue` e riprodotti uno dopo l'altro senza troncarsi.
+- La freccia direzionale verde d'estrazione legge `this.radioActive` e alza `padYBot` (`142px`) così non si sovrappone mai alla barra radio quando il punto d'estrazione è a sud.
+
+### 5.5 Bilanciamento chiave attuale (`src/balance.ts`)
+- Partita: `510s` (`08:30`) fino al tradimento del Custode.
+- Custode: `45000 HP`, `preBossPauseMs: 6000`, `summonCooldownMs: 3600` (3–5 droni, cap 14, spawnati fuori schermo).
+- Fuga finale: `45s`, distanza `2400px`, raggio `115px`, hold `2s`, spawn fitto (`130ms`, batch `11`, burst iniziale `36`, `enemies.maxActive: 950`).
+- Drop/cure: `medkitHealRatio: 0.4`, `maxCrates: 7`, `crateSpawnIntervalMs: 14500`, `maxChests: 4`, `maxActivePickups: 9`.
+
+---
+
+## 6. Insidie note (*Gotchas*) per futuri agenti AI
+
+1. **`public/assets/` vs `dist/assets/`**: Vite **svuota `dist/`** ad ogni `npm run build`. Mettere nuovi sprite SEMPRE in `public/assets/`, mai solo in `dist/assets/`.
+2. **Riutilizzo istanza `GameScene`**: su `scene.restart()`, Phaser **non** riesegue gli inizializzatori di campo della classe. Ogni nuova variabile di stato di `GameScene` deve essere resettata dentro `init()`.
+3. **Proiezione mondo → schermo con zoom mobile**: su smartphone la camera ha `zoom = 1.35`. Quando si disegnano indicatori in `HudScene` basati su coordinate mondo (es. freccia d'estrazione), usare sempre:
+   ```ts
+   const sx = (worldX - cam.worldView.x) * cam.zoom;
+   const sy = (worldY - cam.worldView.y) * cam.zoom;
+   ```
+4. **Input tastiera durante le pause**: non sostituire `src/input.ts` con `scene.input.keyboard.createCursorKeys()` perché si blocca quando `GameScene` va in pausa al Level Up.
+5. **Protezione click accidentali nei modali**: `HudScene` usa `levelUpReadyAt` e `gameOverReadyAt` (ritardo di 260–400ms) per evitare che un click in gioco scelga subito una carta o riavvii la partita.
+6. **Test headless offline**: `index.html` carica GoatCounter (`//gc.zgo.at/count.js`). Nei browser headless senza rete si vedrà un `net::ERR_NAME_NOT_RESOLVED` previsto e innocuo — va ignorato negli script di test automatici.
+7. **Tipi TypeScript / Phaser 3.90**: in `AtmosphereManager.ts`, `EmitZoneData` richiede `{ type: 'random', source: { getRandomPoint(point) { ... } } }`.
+
+---
+
+## 7. Ricettario rapido per future modifiche
+
+- **Bilanciare difficoltà, HP, ratei, drop o fasi**: modifica solo [src/balance.ts](src/balance.ts).
+- **Aggiungere o sostituire uno sprite nemico**:
+  1. Salva il PNG scontornato in `public/assets/<nome>.png`.
+  2. Caricalo in `BootScene.preload()` con `this.load.image('<chiave>', 'assets/<nome>.png')`.
+  3. Aggiungilo/aggiornalo in `ENEMY_TYPES` dentro `src/balance.ts` (ricorda `facesLeft: true` se guarda a sinistra).
+  4. Aggiungine il colore radar in `HudScene.drawRadar()` e la priorità laser in `ExtraWeapons.pickLaserTarget()`.
+- **Aggiungere un nuovo evento o messaggio radio**:
+  1. Estendi `RadioMessageKey` in `src/balance.ts`.
+  2. Aggiungi il testo in italiano e inglese in `src/i18n.ts` (`radio.lines`).
+  3. Aggiungi la voce `events` nella fase desiderata dentro `PHASES` (`src/balance.ts`).
+- **Aggiungere una nuova arma o evoluzione**:
+  1. Aggiungi l'ID in `src/upgrades.ts` (`WeaponId`, `ICON_TEXTURE_KEYS`, `UPGRADES`, `EVOLUTIONS`).
+  2. Aggiungi `maxLevels` e parametri arma in `src/balance.ts`.
+  3. Aggiungi testi IT/EN in `src/i18n.ts` e icona procedurale in `BootScene.makeIcons()` (o PNG in `public/assets/`).
+  4. Implementa la logica in `GameScene.ts` o `ExtraWeapons.ts` e collega il caso in `GameScene.applyUpgrade()`.
+- **Pubblicare nuove modifiche online su GitHub Pages**:
+  - Committa e pusha sul branch `dev` (il workflow `.github/workflows/deploy-pages.yml` aggiornerà automaticamente `https://fragar8.github.io/chief-survivors/` senza toccare `main`).

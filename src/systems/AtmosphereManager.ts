@@ -3,8 +3,14 @@ import type { AmbientParticleMode, AtmosphereConfig } from '../balance';
 import { GAME_W, GAME_H } from '../scenes/GameScene';
 
 /**
- * Manages screen-fixed atmosphere overlays (tint + edge fog) and drifting ambient particles.
- * Lives inside GameScene at depth 40-42: strictly above gameplay objects and strictly below HudScene.
+ * Gestisce atmosfera a schermo fisso (`setScrollFactor(0)`) e particelle ambientali.
+ *
+ * Posizionamento depth (dentro GameScene):
+ * - 40: tintOverlay (tinta uniforme leggera su tutto lo schermo)
+ * - 41: fogOverlay (vignetta/nebbia radiale ai bordi, texture `atmosphereFog`)
+ * - 41.5: emergencyOverlay (bordo rosso pulsante durante la Fuga Finale)
+ * - 42: emitter ambientali (pulviscolo Fase 2, spore Fase 3, scintille Fase 4)
+ * Tutti strettamente sopra gli sprite di gioco e sotto HudScene.
  */
 export class AtmosphereManager {
   private scene: Phaser.Scene;
@@ -106,6 +112,7 @@ export class AtmosphereManager {
     this.emberEmitter.setScrollFactor(0).setDepth(42);
   }
 
+  /** Transizione morbida (tween) verso l'atmosfera target della nuova fase. */
   transitionTo(cfg: AtmosphereConfig, durationMs = 3000): void {
     this.activeTween?.stop();
     this.activeTween = undefined;
@@ -172,6 +179,7 @@ export class AtmosphereManager {
     this.fogOverlay.setTint(this.curFogColor.color).setAlpha(this.curFogAlpha);
   }
 
+  /** Attiva/disattiva la vignetta rossa pulsante e rafforza le scintille arancioni/rosse durante la Fuga Finale. */
   setEmergencyPulse(enabled: boolean): void {
     this.emergencyActive = enabled;
     this.emergencyTween?.stop();

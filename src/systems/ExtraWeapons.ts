@@ -33,7 +33,15 @@ interface DroneUnit {
   evolved: boolean;
 }
 
-/** Handles the 3 extra sci-fi weapons: Needler, Spartan Laser, and Sentinel Drones. */
+/**
+ * Gestisce le 3 armi sci-fi aggiuntive rispetto al kit base (MA5, Granata, Lama):
+ * 1. Needler (`needler`) — aghi a ricerca che accumulano cariche e innescano una Supercombinazione.
+ *    Evoluzione: Tempesta di Aghi (salve da 5, esplosione a 3 accumuli).
+ * 2. Spartan Laser (`spartanLaser`) — puntatore di carica + raggio perforante con priorità ai boss/mini-boss.
+ *    Evoluzione: Cannone MAC Orbitale (triplo raggio ampio).
+ * 3. Drone Sentinella (`drone`) — droni orbitanti con scariche rapide.
+ *    Evoluzione: Sciame Sentinella (4 droni, fulmini a catena e rigenerazione scudo passiva).
+ */
 export class ExtraWeapons {
   private scene: GameScene;
   private needles: NeedleShot[] = [];
@@ -321,6 +329,7 @@ export class ExtraWeapons {
     }
   }
 
+  /** Sceglie il bersaglio del Laser dando priorità ai nemici più pericolosi (Custode > Hunter > Carrier > Elite). */
   private pickLaserTarget(range: number): Sprite | null {
     const r2 = range * range;
     const px = this.scene.player.x;
@@ -329,7 +338,7 @@ export class ExtraWeapons {
     let bestScore = -1;
     for (const obj of this.scene.enemies.getChildren()) {
       const e = obj as Sprite;
-      if (!e.active) continue;
+      if (!e.active || !this.scene.isEnemyOnScreen(e)) continue;
       const d2 = (e.x - px) ** 2 + (e.y - py) ** 2;
       if (d2 > r2) continue;
       const kind = e.texture.key;
@@ -342,7 +351,11 @@ export class ExtraWeapons {
               ? 4
               : kind === 'elite2spada' || kind === 'elite2fucile' || kind === 'flood2covenant'
                 ? 3
-                : kind === 'hostileSentinel' || kind === 'jackal2' || kind === 'flood2umano'
+                : kind === 'drone2shield' ||
+                    kind === 'drone2' ||
+                    kind === 'hostileSentinel' ||
+                    kind === 'jackal2' ||
+                    kind === 'flood2umano'
                   ? 2
                   : 1;
       const score = prio * 10000 - Math.sqrt(d2);
@@ -396,7 +409,7 @@ export class ExtraWeapons {
       d.cd -= dms;
       if (d.cd > 0) return;
 
-      const target = this.nearestEnemyFrom(dx, dy, zapRange);
+      const target = this.nearestEnemyFrom(dx, dy, zapRange, undefined, true);
       if (target) {
         d.cd = zapCd;
         this.droneZapsCount++;
@@ -453,16 +466,23 @@ export class ExtraWeapons {
     const px = this.scene.player.x;
     const py = this.scene.player.y;
     return (this.scene.enemies.getChildren() as Sprite[]).filter(
-      (e) => e.active && (e.x - px) ** 2 + (e.y - py) ** 2 <= r2,
+      (e) => e.active && this.scene.isEnemyOnScreen(e) && (e.x - px) ** 2 + (e.y - py) ** 2 <= r2,
     );
   }
 
-  private nearestEnemyFrom(x: number, y: number, range: number, exclude?: Set<Sprite>): Sprite | null {
+  private nearestEnemyFrom(
+    x: number,
+    y: number,
+    range: number,
+    exclude?: Set<Sprite>,
+    onScreenOnly = false,
+  ): Sprite | null {
     let best: Sprite | null = null;
     let bestD = range * range;
     for (const obj of this.scene.enemies.getChildren()) {
       const e = obj as Sprite;
       if (!e.active || exclude?.has(e)) continue;
+      if (onScreenOnly && !this.scene.isEnemyOnScreen(e)) continue;
       const d = (e.x - x) ** 2 + (e.y - y) ** 2;
       if (d < bestD) {
         bestD = d;
