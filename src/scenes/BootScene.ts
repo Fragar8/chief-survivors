@@ -10,11 +10,18 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.image('player', 'assets/player.png');
-    this.load.image('grunt', 'assets/grunt.png');
-    this.load.image('elite', 'assets/elite.png');
-    this.load.image('brute', 'assets/brute.png');
-    this.load.image('superBrute', 'assets/super_brute.png');
+    this.load.image('player', 'assets/chief2.png');
+    this.load.image('grunt2', 'assets/grunt2.png');
+    this.load.image('jackal2', 'assets/jackal2.png');
+    this.load.image('elite2fucile', 'assets/elite2fucile.png');
+    this.load.image('elite2spada', 'assets/elite2spada.png');
+    this.load.image('hunter2', 'assets/hunter2.png');
+    this.load.image('flood2', 'assets/flood2.png');
+    this.load.image('flood2umano', 'assets/flood2umano.png');
+    this.load.image('flood2covenant', 'assets/flood2covenant.png');
+    this.load.image('flood2grosso', 'assets/flood2grosso.png');
+    this.load.image('drone2', 'assets/drone2.png');
+    this.load.image('drone2shield', 'assets/drone2shield.png');
   }
 
   create(): void {
@@ -191,11 +198,102 @@ export class BootScene extends Phaser.Scene {
       g.lineStyle(1, 0xffffff, 0.45);
       g.strokeCircle(12, 12, 6);
     });
+    this.tex('sporePart', 10, 10, (g) => {
+      g.fillStyle(0xffffff, 0.25);
+      g.fillCircle(5, 5, 5);
+      g.fillStyle(0xffffff, 0.65);
+      g.fillCircle(5, 5, 3);
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(5, 5, 1.5);
+    });
+    const drawCustodianSphere = (key: string, glowColor: number, eyeCore: number, rimColor: number) => {
+      this.tex(key, 68, 68, (g) => {
+        const cx = 34;
+        const cy = 34;
+        // outer halo glow
+        g.fillStyle(glowColor, 0.14);
+        g.fillCircle(cx, cy, 33);
+        g.fillStyle(glowColor, 0.22);
+        g.fillCircle(cx, cy, 27);
+        // side stabilizer fins (Monitor silhouette)
+        g.fillStyle(0x283442, 1);
+        g.fillRoundedRect(4, 24, 9, 20, 3);
+        g.fillRoundedRect(55, 24, 9, 20, 3);
+        g.lineStyle(1.5, rimColor, 0.9);
+        g.strokeRoundedRect(4, 24, 9, 20, 3);
+        g.strokeRoundedRect(55, 24, 9, 20, 3);
+        // metallic sphere chassis
+        g.fillStyle(0x1f2b38, 1);
+        g.fillCircle(cx, cy, 23);
+        g.fillStyle(0x3a4a5e, 1);
+        g.fillCircle(cx - 2, cy - 2, 19);
+        g.fillStyle(0x52657a, 0.85);
+        g.fillCircle(cx - 6, cy - 7, 11);
+        // armored ring bevel
+        g.lineStyle(2, rimColor, 0.95);
+        g.strokeCircle(cx, cy, 23);
+        g.lineStyle(1.5, 0x0f1720, 0.9);
+        g.strokeCircle(cx, cy, 17);
+        // glowing energy vents
+        g.fillStyle(glowColor, 0.85);
+        g.fillRect(cx - 2, 11, 4, 5);
+        g.fillRect(cx - 2, 52, 4, 5);
+        // central glowing eye socket
+        g.fillStyle(0x060b12, 1);
+        g.fillCircle(cx, cy, 11);
+        g.fillStyle(glowColor, 0.45);
+        g.fillCircle(cx, cy, 10);
+        g.fillStyle(eyeCore, 1);
+        g.fillCircle(cx, cy, 7.5);
+        g.fillStyle(0xffffff, 0.95);
+        g.fillCircle(cx, cy, 3.2);
+      });
+    };
+    drawCustodianSphere('custodianAlly', 0x4fd8ff, 0x7ef2ff, 0x9cecff);
+    drawCustodianSphere('custodianHostile', 0xff2e3d, 0xff6a5a, 0xff857a);
+
+    this.tex('hostileSentinel', 38, 30, (g) => {
+      // wing glow
+      g.fillStyle(0xff4a3a, 0.25);
+      g.fillEllipse(19, 15, 36, 20);
+      // angular bronze-crimson Forerunner chassis
+      g.fillStyle(0x4b3b2f, 1);
+      this.poly(g, [36, 15, 22, 6, 4, 3, 9, 15, 4, 27, 22, 24]);
+      g.lineStyle(1.5, 0xff7b66, 0.95);
+      this.poly(g, [36, 15, 22, 6, 4, 3, 9, 15, 4, 27, 22, 24], true);
+      // inner core
+      g.fillStyle(0x1f1916, 1);
+      g.fillCircle(22, 15, 5);
+      g.fillStyle(0xff3b3b, 1);
+      g.fillCircle(23, 15, 3);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(24, 15, 1.3);
+      // thruster dots
+      g.fillStyle(0xff8e5a, 0.95);
+      g.fillCircle(7, 8, 2);
+      g.fillCircle(7, 22, 2);
+    });
+    if (!this.textures.exists('atmosphereFog')) {
+      const fogTex = this.textures.createCanvas('atmosphereFog', 512, 288);
+      if (fogTex) {
+        const ctx = fogTex.getContext();
+        const cx = 256;
+        const cy = 144;
+        const grad = ctx.createRadialGradient(cx, cy, 85, cx, cy, 300);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(0.42, 'rgba(255,255,255,0.08)');
+        grad.addColorStop(0.75, 'rgba(255,255,255,0.52)');
+        grad.addColorStop(1, 'rgba(255,255,255,0.88)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 288);
+        fogTex.refresh();
+      }
+    }
     this.tex('scan', 4, 4, (g) => {
       g.fillStyle(0x000000, 0.6);
       g.fillRect(0, 0, 4, 1);
     });
-    this.tex('playerHitbox', 32, 32, () => {});
+    this.tex('playerHitbox', 32, 32, () => { });
     this.tex('crate', 34, 34, (g) => {
       g.fillStyle(0x000000, 0.4);
       g.fillRoundedRect(3, 5, 30, 28, 4);

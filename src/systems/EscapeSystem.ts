@@ -1,0 +1,243 @@
+import Phaser from 'phaser';
+import type { GameScene } from '../scenes/GameScene';
+import { BALANCE, type EnemyTypeKey } from '../balance';
+import { t } from '../i18n';
+import { sfx } from '../sfx';
+
+const FONT = "Consolas, 'Lucida Console', 'Courier New', monospace";
+
+export interface EscapeHudState {
+  active: boolean;
+  completed: boolean;
+  failed: boolean;
+  remainingMs: number;
+  durationMs: number;
+  zoneX: number;
+  zoneY: number;
+  radius: number;
+  holdMs: number;
+  holdDurationMs: number;
+  insideZone: boolean;
+  distancePx: number;
+}
+
+/**
+ * Manages the Phase 4 Final Escape & Extraction sequence triggered after defeating the Custodian:
+ * - 45s emergency countdown
+ * - Dense Flood + Sentinel spawns
+ * - Pulsing red emergency atmosphere + orange/red sparks + alarm radio message
+ * - Glowing green extraction zone placed at a distance; holding inside for 2s wins the mission
+ */
+export class EscapeSystem {
+  private scene: GameScene;
+  private zoneGfx: Phaser.GameObjects.Graphics;
+  private zoneLabel: Phaser.GameObjects.Text;
+
+  private active = false;
+  private completed = false;
+  private failed = false;
+  private remainingMs = BALANCE.escape.durationMs;
+  private zoneX = 0;
+  private zoneY = 0;
+  private holdMs = 0;
+  private spawnCd = 0;
+  private alarmCd = 0;
+  private pulsePhase = 0;
+  private insideZone = false;
+
+  constructor(scene: GameScene) {
+    this.scene = scene;
+    this.zoneGfx = scene.add.graphics().setDepth(4);
+    this.zoneLabel = scene.add
+      .text(0, 0, t().hud.extractionZoneWorld, {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#8dffac',
+        stroke: '#041c0b',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(5)
+      .setVisible(false);
+  }
+
+  start(originX: number, originY: number): void {
+    if (this.active || this.completed || this.failed) return;
+    const cfg = BALANCE.escape;
+    this.active = true;
+    this.remainingMs = cfg.durationMs;
+    this.holdMs = 0;
+    this.spawnCd = 350;
+    this.alarmCd = 1500;
+    this.pulsePhase = 0;
+    this.insideZone = false;
+
+    const a = Math.random() * Math.PI * 2;
+    this.zoneX = originX + Math.cos(a) * cfg.extractDistance;
+    this.zoneY = originY + Math.sin(a) * cfg.extractDistance;
+
+    this.scene.atmosphere.setEmergencyPulse(true);
+    this.scene.hud().showRadioMessage('alarm', t().radio.lines.reactorCritical, 5500, false);
+    sfx.playAlarmPulse();
+
+    // Immediate dense burst of Flood + Sentinel drones around the player
+    for (let i = 0; i < cfg.initialBurst; i++) {
+      this.scene.spawnEnemy(this.sampleEnemyKind());
+    }
+
+    this.zoneLabel
+      .setPosition(this.zoneX, this.zoneY - cfg.extractRadius - 18)
+      .setText(t().hud.extractionZoneWorld)
+      .setVisible(true);
+    this.drawZone(false);
+  }
+
+  update(dt: number, dms: number): void {
+    if (!this.active) return;
+    const cfg = BALANCE.escape;
+    this.pulsePhase += dt;
+
+    this.remainingMs = Math.max(0, this.remainingMs - dms);
+
+    // Periodic emergency klaxon beep (tightens under 10s)
+    this.alarmCd -= dms;
+    if (this.alarmCd <= 0) {
+      sfx.playAlarmPulse();
+      this.alarmCd = this.remainingMs <= 10000 ? 1000 : 2500;
+    }
+
+    // Dense spawning of Flood & Sentinel drones
+    this.spawnCd -= dms;
+    if (this.spawnCd <= 0) {
+      this.spawnCd = cfg.spawnIntervalMs;
+      for (let i = 0; i < cfg.spawnBatch; i++) {
+        this.scene.spawnEnemy(this.sampleEnemyKind());
+      }
+    }
+
+    // Check extraction zone hold
+    const dist = Math.hypot(this.scene.player.x - this.zoneX, this.scene.player.y - this.zoneY);
+    const inside = dist <= cfg.extractRadius;
+    this.insideZone = inside;
+    if (inside) {
+      this.holdMs = Math.min(cfg.holdDurationMs, this.holdMs + dms);
+      if (this.holdMs >= cfg.holdDurationMs) {
+        this.completed = true;
+        this.active = false;
+        this.drawZone(true);
+        this.scene.triggerVictory();
+        return;
+      }
+    } else {
+      this.holdMs = 0;
+    }
+
+    // Check timeout defeat
+    if (this.remainingMs <= 0) {
+      this.failed = true;
+      this.active = false;
+      this.scene.triggerEscapeTimeout();
+      return;
+    }
+
+    this.drawZone(inside);
+  }
+
+  private drawZone(inside: boolean): void {
+    const cfg = BALANCE.escape;
+    const R = cfg.extractRadius;
+    const x = this.zoneX;
+    const y = this.zoneY;
+    const pulse = 0.5 + 0.5 * Math.sin(this.pulsePhase * 4.5);
+
+    const g = this.zoneGfx;
+    g.clear();
+
+    // Soft outer glowing aura
+    g.fillStyle(0x28ff6a, 0.08 + 0.07 * pulse);
+    g.fillCircle(x, y, R + 22 + pulse * 14);
+    g.lineStyle(2, 0x3dff78, 0.25 + 0.25 * pulse);
+    g.strokeCircle(x, y, R + 16 + pulse * 10);
+
+    // Translucent extraction pad fill
+    g.fillStyle(0x18d855, inside ? 0.3 : 0.18);
+    g.fillCircle(x, y, R);
+
+    // Bright neon green main border
+    g.lineStyle(4, inside ? 0xbaffc9 : 0x4dff82, 0.92);
+    g.strokeCircle(x, y, R);
+
+    // Rotating dashed outer ring ticks
+    const tickCount = 12;
+    const rot = this.pulsePhase * 0.9;
+    g.lineStyle(3, 0x7bffa2, 0.78);
+    for (let i = 0; i < tickCount; i++) {
+      const a0 = rot + (i / tickCount) * Math.PI * 2;
+      const a1 = a0 + 0.24;
+      g.beginPath();
+      g.arc(x, y, R + 9, a0, a1);
+      g.strokePath();
+    }
+
+    // Inner beacon crosshair
+    g.lineStyle(2, 0x8dffac, 0.48 + 0.25 * pulse);
+    g.strokeCircle(x, y, R * 0.38);
+    const ch = 18;
+    g.lineBetween(x - ch, y, x + ch, y);
+    g.lineBetween(x, y - ch, x, y + ch);
+
+    // Hold progress arc while extracting
+    if (this.holdMs > 0) {
+      const ratio = Phaser.Math.Clamp(this.holdMs / cfg.holdDurationMs, 0, 1);
+      g.lineStyle(7, 0xbaffc9, 1);
+      g.beginPath();
+      g.arc(x, y, R - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      g.strokePath();
+    }
+
+    this.zoneLabel.setPosition(x, y - R - 18);
+    if (inside && this.holdMs > 0) {
+      const pct = Math.min(100, Math.round((this.holdMs / cfg.holdDurationMs) * 100));
+      this.zoneLabel.setText(`${pct}%`).setColor('#baffc9');
+    } else {
+      this.zoneLabel.setText(t().hud.extractionZoneWorld).setColor('#8dffac');
+    }
+  }
+
+  private sampleEnemyKind(): EnemyTypeKey {
+    const list = BALANCE.escape.enemies;
+    const total = list.reduce((sum, e) => sum + e.weight, 0);
+    let r = Math.random() * total;
+    for (const entry of list) {
+      r -= entry.weight;
+      if (r <= 0) return entry.kind;
+    }
+    return list[list.length - 1].kind;
+  }
+
+  hideOnEnd(): void {
+    this.zoneGfx.clear();
+    this.zoneLabel.setVisible(false);
+  }
+
+  getState(): EscapeHudState {
+    const dist = this.scene.player
+      ? Math.hypot(this.scene.player.x - this.zoneX, this.scene.player.y - this.zoneY)
+      : 0;
+    return {
+      active: this.active,
+      completed: this.completed,
+      failed: this.failed,
+      remainingMs: this.remainingMs,
+      durationMs: BALANCE.escape.durationMs,
+      zoneX: this.zoneX,
+      zoneY: this.zoneY,
+      radius: BALANCE.escape.extractRadius,
+      holdMs: this.holdMs,
+      holdDurationMs: BALANCE.escape.holdDurationMs,
+      insideZone: this.insideZone,
+      distancePx: dist,
+    };
+  }
+}

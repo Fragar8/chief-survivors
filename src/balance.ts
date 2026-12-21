@@ -1,12 +1,332 @@
 /**
  * Configurazione centralizzata di tutti i parametri di bilanciamento del gioco.
- * Modifica i valori qui sotto per tarare difficoltà, drop, curva XP, armi ed evoluzioni
- * senza dover cercare nei singoli file sorgente.
+ * Modifica i valori qui sotto per tarare difficoltà, nemici, fasi, atmosfera, drop,
+ * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
+export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal';
+export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
+export type RadioSpeaker = 'ai' | 'custodian' | 'alarm';
+export type RadioMessageKey =
+  | 'landingPatrols'
+  | 'resistanceElites'
+  | 'floodBioSignal'
+  | 'custodianArrive'
+  | 'betrayalAi'
+  | 'betrayalCustodian'
+  | 'reactorCritical';
+
+export interface AtmosphereConfig {
+  tintColor: number; // colore overlay a schermo intero
+  tintAlpha: number; // opacità overlay (0..1)
+  fogColor: number; // colore nebbia/vignetta ai bordi
+  fogAlpha: number; // opacità nebbia ai bordi (0..1)
+  particles: AmbientParticleMode; // particelle ambientali fisse su schermo
+}
+
+export interface EnemyTypeConfig {
+  tex: string;
+  hp: number;
+  speed: number;
+  damage: number;
+  xp: number;
+  radius: number;
+  displayH: number;
+  color: number;
+  gemDropChance: number;
+  pickupDropChance: number;
+  shieldHp?: number; // scudo energetico frontale (es. Jackal / Drone)
+  unshieldedTex?: string; // sprite mostrato dopo la rottura dello scudo
+  chestDropChance?: number; // probabilità drop Cassa Rifornimenti
+  maxActive?: number; // limite massimo simultaneo per spawn naturale di fase
+  minSpawnIntervalMs?: number; // attesa minima tra spawn naturali di questo tipo
+  isMiniBoss?: boolean; // mini-boss con barra HP e cassa garantita
+  isCustomBoss?: boolean; // boss gestito da IA dedicata (es. Custode)
+  splitCount?: number; // parassiti rilasciati all'esplosione (es. Flood Carrier)
+  splitBlastRadius?: number; // raggio esplosione visiva alla morte del Carrier
+  facesLeft?: boolean; // true se lo sprite originale guarda a sinistra
+}
+
+export interface PhaseEnemyEntry {
+  kind: EnemyTypeKey;
+  startSec: number; // secondo di ingresso nella fase
+  weightStart: number; // peso relativo all'inizio della fase
+  weightEnd: number; // peso relativo alla fine della fase
+}
+
+export interface PhaseEventConfig {
+  id: string;
+  atSec: number;
+  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive';
+  kind?: EnemyTypeKey;
+  speaker?: RadioSpeaker;
+  radioKey?: RadioMessageKey;
+  durationMs?: number;
+}
+
+export interface PhaseConfig {
+  key: PhaseKey;
+  startSec: number;
+  endSec: number;
+  spawnPauseMs: number; // pausa spawn all'inizio della fase (es. 5000ms prima dei Flood)
+  transitionMs: number; // durata tween atmosfera (ms)
+  hudColor: string; // colore badge fase nell'HUD
+  atmosphere: AtmosphereConfig;
+  spawning: {
+    baseIntervalMs: number;
+    minIntervalMs: number;
+    batchStart: number;
+    batchEnd: number;
+    waveCount: number;
+  };
+  enemies: readonly PhaseEnemyEntry[];
+  events: readonly PhaseEventConfig[];
+}
+
+export type EnemyTypeKey =
+  | 'grunt'
+  | 'jackal'
+  | 'eliteRifle'
+  | 'eliteSword'
+  | 'hunter'
+  | 'floodInfection'
+  | 'floodHuman'
+  | 'floodCovenant'
+  | 'floodCarrier'
+  | 'sentinel'
+  | 'custodian';
+
+const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
+  grunt: {
+    tex: 'grunt2',
+    hp: 11,
+    speed: 112,
+    damage: 5,
+    xp: 1,
+    radius: 14,
+    displayH: 44,
+    color: 0xffa63b,
+    gemDropChance: 0.7,
+    pickupDropChance: 0.028,
+  },
+  jackal: {
+    tex: 'jackal2',
+    hp: 20,
+    shieldHp: 18, // scudo energetico azzurro da infrangere prima degli HP
+    speed: 102,
+    damage: 7,
+    xp: 2,
+    radius: 15,
+    displayH: 50,
+    color: 0x4fd8ff,
+    gemDropChance: 0.75,
+    pickupDropChance: 0.048,
+  },
+  eliteRifle: {
+    tex: 'elite2fucile',
+    hp: 38,
+    speed: 96,
+    damage: 10,
+    xp: 3,
+    radius: 18,
+    displayH: 60,
+    color: 0xff4a5a,
+    gemDropChance: 0.8,
+    pickupDropChance: 0.095,
+    chestDropChance: 0.025,
+  },
+  eliteSword: {
+    tex: 'elite2spada',
+    hp: 48,
+    speed: 118,
+    damage: 13,
+    xp: 5,
+    radius: 18,
+    displayH: 62,
+    color: 0xffd35a,
+    gemDropChance: 0.9,
+    pickupDropChance: 0.12,
+    chestDropChance: 0.05,
+  },
+  hunter: {
+    tex: 'hunter2',
+    hp: 520,
+    speed: 62,
+    damage: 24,
+    xp: 25,
+    radius: 36,
+    displayH: 108,
+    color: 0x42e858,
+    gemDropChance: 1,
+    pickupDropChance: 0.5,
+    chestDropChance: 0.5,
+    maxActive: 2,
+    minSpawnIntervalMs: 24000,
+    isMiniBoss: true,
+  },
+  floodInfection: {
+    tex: 'flood2',
+    hp: 6,
+    speed: 142,
+    damage: 4,
+    xp: 1,
+    radius: 10,
+    displayH: 30,
+    color: 0xb8d45a,
+    gemDropChance: 0.45,
+    pickupDropChance: 0.011,
+    facesLeft: true,
+  },
+  floodHuman: {
+    tex: 'flood2umano',
+    hp: 34,
+    speed: 104,
+    damage: 11,
+    xp: 3,
+    radius: 16,
+    displayH: 56,
+    color: 0x9ec450,
+    gemDropChance: 0.78,
+    pickupDropChance: 0.065,
+  },
+  floodCovenant: {
+    tex: 'flood2covenant',
+    hp: 58,
+    speed: 98,
+    damage: 14,
+    xp: 5,
+    radius: 19,
+    displayH: 64,
+    color: 0x8ad448,
+    gemDropChance: 0.85,
+    pickupDropChance: 0.095,
+  },
+  floodCarrier: {
+    tex: 'flood2grosso',
+    hp: 85,
+    speed: 62,
+    damage: 16,
+    xp: 7,
+    radius: 26,
+    displayH: 76,
+    color: 0xc8e842,
+    gemDropChance: 1,
+    pickupDropChance: 0.2,
+    chestDropChance: 0.18,
+    splitCount: 4, // rilascia 4 parassiti piccoli quando esplode
+    splitBlastRadius: 68,
+  },
+  sentinel: {
+    tex: 'drone2shield',
+    unshieldedTex: 'drone2',
+    hp: 32,
+    shieldHp: 28,
+    speed: 132,
+    damage: 9,
+    xp: 2,
+    radius: 15,
+    displayH: 52,
+    color: 0x4fd8ff,
+    gemDropChance: 0.6,
+    pickupDropChance: 0.04,
+  },
+  custodian: {
+    tex: 'custodianHostile',
+    hp: 45000,
+    speed: 125,
+    damage: 18,
+    xp: 40,
+    radius: 28,
+    displayH: 64,
+    color: 0xff3b4a,
+    gemDropChance: 1,
+    pickupDropChance: 0.5,
+    chestDropChance: 1,
+    isMiniBoss: true,
+    isCustomBoss: true,
+  },
+};
+
+const PHASES: readonly PhaseConfig[] = [
+  {
+    // Fase 1 (0:00 - 3:00): Sbarco — atmosfera luminosa, solo Grunt e poi Jackal dal 1:30
+    key: 'landing',
+    startSec: 0,
+    endSec: 180,
+    spawnPauseMs: 0,
+    transitionMs: 0,
+    hudColor: '#8fd6f0',
+    atmosphere: { tintColor: 0x000000, tintAlpha: 0, fogColor: 0x000000, fogAlpha: 0, particles: 'none' },
+    spawning: { baseIntervalMs: 1350, minIntervalMs: 850, batchStart: 1, batchEnd: 3, waveCount: 18 },
+    enemies: [
+      { kind: 'grunt', startSec: 0, weightStart: 1.0, weightEnd: 0.65 },
+      { kind: 'jackal', startSec: 90, weightStart: 0.25, weightEnd: 0.35 },
+    ],
+    events: [
+      { id: 'radio_landing_005', atSec: 5, type: 'radio', speaker: 'ai', radioKey: 'landingPatrols', durationMs: 4500 },
+    ],
+  },
+  {
+    // Fase 2 (3:00 - 6:00): Resistenza — overlay blu/viola, pulviscolo, Elite e Hunter a 4:30
+    key: 'resistance',
+    startSec: 180,
+    endSec: 360,
+    spawnPauseMs: 0,
+    transitionMs: 3000,
+    hudColor: '#b99cff',
+    atmosphere: { tintColor: 0x1b2668, tintAlpha: 0.22, fogColor: 0x2c1b58, fogAlpha: 0.28, particles: 'dust' },
+    spawning: { baseIntervalMs: 720, minIntervalMs: 260, batchStart: 4, batchEnd: 8, waveCount: 32 },
+    enemies: [
+      { kind: 'grunt', startSec: 180, weightStart: 0.36, weightEnd: 0.18 },
+      { kind: 'jackal', startSec: 180, weightStart: 0.26, weightEnd: 0.22 },
+      { kind: 'eliteRifle', startSec: 180, weightStart: 0.3, weightEnd: 0.35 },
+      { kind: 'eliteSword', startSec: 225, weightStart: 0.12, weightEnd: 0.25 },
+      { kind: 'hunter', startSec: 210, weightStart: 0.02, weightEnd: 0.04 },
+    ],
+    events: [
+      { id: 'radio_resistance_300', atSec: 180, type: 'radio', speaker: 'ai', radioKey: 'resistanceElites', durationMs: 4500 },
+      { id: 'hunter_miniboss', atSec: 270, type: 'miniBoss', kind: 'hunter' },
+    ],
+  },
+  {
+    // Fase 3 (6:00 - 8:30): Flood — pausa 5s, nebbia verde/gialla, spore e orda Flood
+    key: 'flood',
+    startSec: 360,
+    endSec: 510,
+    spawnPauseMs: 5000,
+    transitionMs: 3000,
+    hudColor: '#c8f05a',
+    atmosphere: { tintColor: 0x455814, tintAlpha: 0.18, fogColor: 0x7a961c, fogAlpha: 0.56, particles: 'spores' },
+    spawning: { baseIntervalMs: 420, minIntervalMs: 85, batchStart: 12, batchEnd: 24, waveCount: 80 },
+    enemies: [
+      { kind: 'floodInfection', startSec: 360, weightStart: 0.44, weightEnd: 0.36 },
+      { kind: 'floodHuman', startSec: 360, weightStart: 0.32, weightEnd: 0.28 },
+      { kind: 'floodCovenant', startSec: 375, weightStart: 0.16, weightEnd: 0.24 },
+      { kind: 'floodCarrier', startSec: 390, weightStart: 0.08, weightEnd: 0.12 },
+    ],
+    events: [
+      { id: 'radio_flood_600', atSec: 360, type: 'radio', speaker: 'alarm', radioKey: 'floodBioSignal', durationMs: 3200 },
+      { id: 'custodian_arrive', atSec: 360, type: 'custodianArrive' },
+    ],
+  },
+  {
+    // Fase 4 (8:30+): Tradimento e Fuga — pronta per il plot twist del Custode e countdown finale
+    key: 'betrayal',
+    startSec: 510,
+    endSec: Infinity,
+    spawnPauseMs: 0,
+    transitionMs: 3000,
+    hudColor: '#ff5a4a',
+    atmosphere: { tintColor: 0x4a1218, tintAlpha: 0.2, fogColor: 0x7a1a22, fogAlpha: 0.42, particles: 'embers' },
+    spawning: { baseIntervalMs: 999999, minIntervalMs: 999999, batchStart: 0, batchEnd: 0, waveCount: 0 },
+    enemies: [],
+    events: [{ id: 'betrayal_trigger', atSec: 510, type: 'betrayalTwist' }],
+  },
+];
+
 export const BALANCE = {
   // -------------------------------------------------------------------- Partita
   match: {
-    durationMs: 8 * 60 * 1000, // durata partita prima della bossfight finale (08:00)
+    durationMs: 510 * 1000, // 08:30: avvio Fase 4 (Tradimento e Fuga)
   },
 
   // ------------------------------------------------------------------ Display
@@ -14,18 +334,59 @@ export const BALANCE = {
     mobileCameraZoom: 1.35, // zoom camera su telefono (1 = desktop, >1 = più vicino/grande)
   },
 
+  // ------------------------------------------------------------------ Custode
+  custodian: {
+    allyArriveSec: 360, // 6:00 — arrivo come alleato
+    betrayalSec: 510, // 8:30 — tradimento
+    preBossPauseMs: 6000, // pausa di tensione prima dell'inizio della bossfight
+    allyOrbitRadius: 92,
+    allyOrbitSpeed: 2.1,
+    allyRange: 440,
+    allyFireIntervalMs: 720,
+    allyDamage: 24,
+    bossPreferredDist: 250,
+    laserCooldownMs: 2300,
+    laserChargeSec: 0.65,
+    laserLockSec: 0.18,
+    laserLength: 620,
+    laserHalfWidth: 13,
+    laserDamage: 18,
+    summonCooldownMs: 3600,
+    summonMinCount: 3,
+    summonMaxCount: 5,
+    maxSummonedSentinels: 14,
+  },
+
+  // ------------------------------------------------------- Fuga ed Estrazione
+  escape: {
+    durationMs: 45 * 1000, // 45s countdown
+    extractDistance: 2400, // distance from player to extraction circle (px)
+    extractRadius: 115, // glowing green extraction circle radius (px)
+    holdDurationMs: 2000, // stay inside for 2s to extract
+    spawnIntervalMs: 130, // super dense spawn interval during escape (ms)
+    spawnBatch: 11, // enemies per spawn tick
+    initialBurst: 36, // immediate Flood + Sentinel burst on escape start
+    enemies: [
+      { kind: 'floodInfection' as EnemyTypeKey, weight: 0.34 },
+      { kind: 'floodHuman' as EnemyTypeKey, weight: 0.24 },
+      { kind: 'floodCovenant' as EnemyTypeKey, weight: 0.16 },
+      { kind: 'floodCarrier' as EnemyTypeKey, weight: 0.1 },
+      { kind: 'sentinel' as EnemyTypeKey, weight: 0.16 },
+    ],
+  },
+
   // ------------------------------------------------------------------ Giocatore
   player: {
     maxHp: 100, // salute iniziale massima
     maxShield: 100, // scudo energetico iniziale massimo
-    shieldRegen: 50, // punti scudo ricaricati al secondo
-    shieldDelayMs: 2700, // ms senza subire danni prima della ricarica scudo
+    shieldRegen: 60, // punti scudo ricaricati al secondo
+    shieldDelayMs: 2300, // ms senza subire danni prima della ricarica scudo
     touchCooldownMs: 850, // ms minimi tra due colpi subiti dallo stesso nemico
     speed: 240, // velocità movimento (px/s)
     accelRate: 14, // morbidezza accelerazione (più basso = più morbido)
     decelRate: 12, // morbidezza frenata al rilascio dei tasti
     cameraLerp: 0.14, // morbidezza inseguimento camera (0..1)
-    fireRate: 2.7, // rateo di fuoco iniziale del fucile MA5 (colpi/s)
+    fireRate: 2.95, // rateo di fuoco iniziale del fucile MA5 (colpi/s)
     damageMul: 1, // moltiplicatore globale danno iniziale
     projectiles: 1, // proiettili iniziali per raffica del fucile MA5
     magnet: 110, // raggio iniziale raccolta gemme XP (px)
@@ -36,86 +397,23 @@ export const BALANCE = {
 
   // --------------------------------------------------------------------- Nemici
   enemies: {
-    maxActive: 680, // numero massimo di nemici attivi contemporaneamente
+    maxActive: 950, // numero massimo di nemici attivi contemporaneamente
     spawnRadius: 790, // distanza media di spawn fuori dallo schermo (px)
     despawnRadius: 1500, // distanza oltre la quale nemici/casse vengono riposizionati (px)
-    hpScaleSeconds: 180, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
+    hpScaleSeconds: 225, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
     speedScaleSeconds: 600, // denominatore scaling velocità nel tempo
     speedScaleMaxBonus: 0.28, // bonus massimo velocità (+28%)
-    damageScaleSeconds: 480, // secondi per raddoppiare il danno da contatto
-    types: {
-      grunt: {
-        hp: 11,
-        speed: 110,
-        damage: 5,
-        xp: 1,
-        radius: 13,
-        displayH: 40,
-        color: 0x76ff3b,
-        gemDropChance: 0.7, // probabilità drop gemma XP
-        pickupDropChance: 0.018, // probabilità drop pickup
-      },
-      elite: {
-        hp: 33,
-        speed: 95,
-        damage: 9,
-        xp: 3,
-        radius: 17,
-        displayH: 56,
-        color: 0xb85cff,
-        gemDropChance: 0.75,
-        pickupDropChance: 0.06,
-      },
-      brute: {
-        hp: 75,
-        speed: 58,
-        damage: 15,
-        xp: 6,
-        radius: 26,
-        displayH: 78,
-        color: 0xff6a3d,
-        gemDropChance: 1, // drop gemma XP garantito (valore più alto: 6 XP)
-        pickupDropChance: 0.13,
-        chestDropChance: 0.18, // probabilità drop Cassa Rifornimenti (18%)
-      },
-      superBrute: {
-        hp: 190,
-        speed: 64,
-        damage: 24,
-        xp: 12,
-        radius: 32,
-        displayH: 96,
-        color: 0xff2e3d,
-        gemDropChance: 1, // drop gemma XP garantito (12 XP)
-        pickupDropChance: 0.2,
-        chestDropChance: 0.32, // probabilità drop Cassa Rifornimenti (32%)
-      },
-    },
+    damageScaleSeconds: 600, // secondi per raddoppiare il danno da contatto
+    types: ENEMY_TYPES,
   },
+
+  // --------------------------------------------------------------------- Fasi
+  phases: PHASES,
 
   // ---------------------------------------------------------------------- Spawn
   spawning: {
     initialDelayMs: 600, // attesa prima del primo spawn
-    baseIntervalMs: 1350, // intervallo iniziale tra spawn continui (ms)
-    minIntervalMs: 95, // intervallo minimo a partita avanzata (ms)
-    intervalDecayPerSec: 2.5, // riduzione intervallo base per ogni secondo trascorso (ms)
-    batchGrowthSeconds: 60, // +1 nemico base ogni 60s
-    rampStartSec: 180, // prima accelerazione da 3:00
-    rampIntervalBonusDecay: 4.5, // calo extra intervallo (ms/s) dopo rampStartSec
-    rampExtraBatchEverySec: 30, // +1 nemico extra ogni 30s dopo rampStartSec
-    surgeStartSec: 300, // seconda ondata di escalation da 5:00 in poi
-    surgeExtraBatchEverySec: 30, // +1 nemico extra ulteriore ogni 30s dopo surgeStartSec
-    maxBatchSize: 26, // limite massimo nemici per singolo tick
-    bruteStartSec: 90, // secondo di ingresso dei Brute nello spawn continuo
-    eliteStartSec: 45, // secondo di ingresso degli Elite nello spawn continuo
-    superBruteStartSec: 210, // secondo di ingresso dei Super Brute nello spawn continuo (3:30)
-    superBruteMaxChance: 0.14, // probabilità massima Super Brute a partita avanzata
-    bruteMaxChance: 0.34, // probabilità massima Brute a partita avanzata
-    eliteMaxChance: 0.45, // probabilità massima Elite a partita avanzata
     waveIntervalMs: 60000, // intervallo tra le ondate circolari (ms)
-    waveBaseCount: 14, // numero base nemici nella prima ondata
-    waveCountPerMinute: 8, // nemici extra per ogni minuto di gioco
-    waveMaxCount: 115, // limite massimo nemici per singola ondata circolare
     waveRingRadius: 720, // raggio dell'anello dell'ondata attorno al player (px)
   },
 
@@ -128,22 +426,22 @@ export const BALANCE = {
 
   // ------------------------------------------------------------ Casse e Pickup
   drops: {
-    maxCrates: 6, // massimo casse distruttibili sulla mappa
+    maxCrates: 7, // massimo casse distruttibili sulla mappa
     initialCrates: 1, // casse spawnate vicino al player all'inizio
-    crateSpawnIntervalMs: 17000, // intervallo spawn casse (ms)
+    crateSpawnIntervalMs: 14500, // intervallo spawn casse (ms)
     crateOpenRadius: 32, // distanza di apertura cassa camminandoci sopra (px)
-    cratePickupChance: 0.26, // probabilità pickup all'apertura (altrimenti gemme XP)
+    cratePickupChance: 0.48, // probabilità pickup all'apertura (altrimenti gemme XP)
     crateFallbackGems: 2, // gemme XP droppate se la cassa non rilascia un pickup
-    maxChests: 3, // massimo casse rifornimenti dorate attive sulla mappa
-    maxActivePickups: 6, // massimo pickup (cure/scudi/magneti) contemporaneamente a terra
-    enemyPickupMinIntervalMs: 4800, // intervallo minimo (ms) tra due pickup droppati dai nemici
+    maxChests: 4, // massimo casse rifornimenti dorate attive sulla mappa
+    maxActivePickups: 9, // massimo pickup (cure/scudi/magneti) contemporaneamente a terra
+    enemyPickupMinIntervalMs: 2800, // intervallo minimo (ms) tra due pickup droppati dai nemici
     xpMagnetCooldownMs: 30000, // attesa minima (ms) tra due drop di Magnete XP
     lateGameDropScaleStartSec: 180, // secondo oltre il quale la % di drop dei nemici inizia a ridursi
-    lateGameDropMinMul: 0.25, // moltiplicatore minimo della % drop nemici a partita avanzata
+    lateGameDropMinMul: 0.42, // moltiplicatore minimo della % drop nemici a partita avanzata
     pickupMagnetRadius: 75, // distanza di attrazione magnetica dei pickup (px)
-    medkitHealRatio: 0.3, // cura Bio-Gel (% di maxHp)
-    pickupWeights: { medkit: 0.52, shieldCell: 0.41, xpMagnet: 0.07 }, // pesi pickup quando HP >= 60%
-    pickupWeightsInjured: { medkit: 0.7, shieldCell: 0.25, xpMagnet: 0.05 }, // pesi pickup quando HP < 60%
+    medkitHealRatio: 0.4, // cura Bio-Gel (% di maxHp)
+    pickupWeights: { medkit: 0.62, shieldCell: 0.31, xpMagnet: 0.07 }, // pesi pickup quando HP >= 60%
+    pickupWeightsInjured: { medkit: 0.78, shieldCell: 0.17, xpMagnet: 0.05 }, // pesi pickup quando HP < 60%
     chestEvolutionHealRatio: 0.2, // cura extra quando una cassa attiva un'evoluzione (% maxHp)
     chestFallbackHealRatio: 0.35, // cura quando non ci sono evoluzioni né upgrade (% maxHp)
     chestFallbackXpRatio: 0.5, // bonus XP quando non ci sono evoluzioni né upgrade (% xpToNext)

@@ -1,3 +1,5 @@
+import type { PhaseKey, RadioMessageKey, RadioSpeaker } from './balance';
+
 export type Lang = 'it' | 'en';
 
 export type ItemKey =
@@ -46,12 +48,21 @@ export interface Strings {
     fullscreen: string;
     exitFullscreen: string;
     autoMedkitOn: string;
+    custodianBossName: string;
+    extractionPhaseBadge: string;
+    extractionArrowLabel: (meters: number) => string;
+    extractionHoldHud: (pct: number) => string;
+    extractionZoneWorld: string;
+    preBossWarning: (sec: number) => string;
   };
   messages: {
     survive: string;
     waveElite: string;
     waveSuperBrute: string;
+    waveJackal: string;
+    waveFlood: string;
     waveIncoming: string;
+    hunterIncoming: string;
     chestEvo: (name: string) => string;
     chestUpgrade: (name: string, lv: number) => string;
     chestBonus: (heal: number) => string;
@@ -61,8 +72,14 @@ export interface Strings {
     magnetFloat: string;
     magnetHud: string;
     bossIncoming: string;
+    finalEscapeBanner: string;
     autoMedkitOn: string;
     autoMedkitOff: string;
+  };
+  phases: Record<PhaseKey, { badge: string; banner: string }>;
+  radio: {
+    speakers: Record<RadioSpeaker, string>;
+    lines: Record<RadioMessageKey, string>;
   };
   levelUp: {
     title: string;
@@ -82,8 +99,15 @@ export interface Strings {
   gameOver: {
     title: string;
     subtitle: string;
+    timeoutSubtitle: string;
     stats: (time: string, level: number, kills: number) => string;
     restart: string;
+  };
+  victory: {
+    title: string;
+    subtitle: string;
+    stats: (time: string, level: number, kills: number) => string;
+    replay: string;
   };
   items: Record<ItemKey, ItemStrings>;
   evolutions: Record<EvoKey, { name: string; desc: string }>;
@@ -112,12 +136,21 @@ const STRINGS: Record<Lang, Strings> = {
       fullscreen: '⛶ SCHERMO INTERO',
       exitFullscreen: '⛶ ESCI',
       autoMedkitOn: 'AUTO KIT MEDICO: ON',
+      custodianBossName: 'CUSTODE — PROTOCOLLO DI ELIMINAZIONE',
+      extractionPhaseBadge: 'FASE 4 · FUGA ED ESTRAZIONE',
+      extractionArrowLabel: (m) => `ESTRAZIONE · ${m}m`,
+      extractionHoldHud: (pct) => `ESTRAZIONE IN CORSO... ${pct}%`,
+      extractionZoneWorld: "PUNTO D'ESTRAZIONE",
+      preBossWarning: (s) => `⚠ ANOMALIA CUSTODE — ATTACCO TRA ${s}s ⚠`,
     },
     messages: {
       survive: "SOPRAVVIVI ALL'ASSALTO COVENANT",
       waveElite: '⚠ ONDATA COVENANT — ELITE IN ARRIVO ⚠',
       waveSuperBrute: '⚠ ONDATA COVENANT — SUPER BRUTE IN ARRIVO ⚠',
+      waveJackal: '⚠ ONDATA COVENANT — JACKAL CON SCUDO ⚠',
+      waveFlood: '⚠ ORDA FLOOD IN ARRIVO ⚠',
       waveIncoming: '⚠ ONDATA COVENANT IN ARRIVO ⚠',
+      hunterIncoming: '⚠ MINI-BOSS IN ARRIVO: HUNTER COVENANT ⚠',
       chestEvo: (name) => `★ CASSA RIFORNIMENTI: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CASSA: ${name} LV${lv} ★`,
       chestBonus: (heal) => `★ CASSA: +${heal} HP & XP BONUS ★`,
@@ -126,9 +159,32 @@ const STRINGS: Record<Lang, Strings> = {
       shieldCellHud: 'CELLA SCUDO — 100%',
       magnetFloat: 'MAGNETE XP',
       magnetHud: 'MAGNETE XP ATTIVATO!',
-      bossIncoming: '⚠ ANOMALIA RILEVATA — BOSS FINALE IN ARRIVO ⚠',
+      bossIncoming: '⚠ FASE 4 — TRADIMENTO E FUGA ⚠',
+      finalEscapeBanner: '⚠ CUSTODE DISTRUTTO — FASE 4: FUGA FINALE! ⚠',
       autoMedkitOn: 'AUTO KIT MEDICO ATTIVATO',
       autoMedkitOff: 'AUTO KIT MEDICO DISATTIVATO',
+    },
+    phases: {
+      landing: { badge: 'FASE 1 · SBARCO', banner: 'FASE 1 — SBARCO' },
+      resistance: { badge: 'FASE 2 · RESISTENZA', banner: 'FASE 2 — RESISTENZA' },
+      flood: { badge: 'FASE 3 · FLOOD', banner: '⚠ SEGNALE BIOLOGICO — ARRIVANO I FLOOD ⚠' },
+      betrayal: { badge: 'FASE 4 · TRADIMENTO E FUGA', banner: '⚠ FASE 4 — TRADIMENTO E FUGA ⚠' },
+    },
+    radio: {
+      speakers: {
+        ai: 'IA',
+        custodian: 'CUSTODE',
+        alarm: 'ALLARME',
+      },
+      lines: {
+        landingPatrols: "Rilevate pattuglie ostili. Resisti fino al punto d'incontro.",
+        resistanceElites: "Il nemico sta inviando le truppe d'élite. Preparati.",
+        floodBioSignal: 'Segnali biologici sconosciuti in avvicinamento...',
+        custodianArrive: 'Infestazione rilevata. Proteggo la tua avanzata verso il Nucleo.',
+        betrayalAi: 'Aspetta! Non vuole fermare i parassiti, vuole distruggere tutto!',
+        betrayalCustodian: 'Protocollo violato. Eliminazione minaccia in corso.',
+        reactorCritical: "Reattore critico! Raggiungi il punto d'estrazione!",
+      },
     },
     levelUp: {
       title: 'POTENZIAMENTO DISPONIBILE',
@@ -148,9 +204,17 @@ const STRINGS: Record<Lang, Strings> = {
     gameOver: {
       title: 'SPARTAN CADUTO',
       subtitle: 'MISSIONE FALLITA',
+      timeoutSubtitle: 'REATTORE DETONATO — ESTRAZIONE FALLITA',
       stats: (time, level, kills) =>
         `TEMPO SOPRAVVISSUTO   ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       restart: 'RESTART  [R]',
+    },
+    victory: {
+      title: 'MISSIONE COMPLETATA',
+      subtitle: 'ESTRAZIONE RIUSCITA — SPARTAN AL SICURO',
+      stats: (time, level, kills) =>
+        `TEMPO DI MISSIONE     ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
+      replay: 'RIGIOCA  [R]',
     },
     items: {
       ma5: {
@@ -284,12 +348,21 @@ const STRINGS: Record<Lang, Strings> = {
       fullscreen: '⛶ FULLSCREEN',
       exitFullscreen: '⛶ EXIT',
       autoMedkitOn: 'AUTO MEDKIT: ON',
+      custodianBossName: 'CUSTODIAN — ELIMINATION PROTOCOL',
+      extractionPhaseBadge: 'PHASE 4 · ESCAPE & EXTRACTION',
+      extractionArrowLabel: (m) => `EXTRACTION · ${m}m`,
+      extractionHoldHud: (pct) => `EXTRACTING... ${pct}%`,
+      extractionZoneWorld: 'EXTRACTION POINT',
+      preBossWarning: (s) => `⚠ CUSTODIAN ANOMALY — ENGAGING IN ${s}s ⚠`,
     },
     messages: {
       survive: 'SURVIVE THE COVENANT ASSAULT',
       waveElite: '⚠ COVENANT WAVE — ELITES INCOMING ⚠',
       waveSuperBrute: '⚠ COVENANT WAVE — SUPER BRUTES INCOMING ⚠',
+      waveJackal: '⚠ COVENANT WAVE — SHIELDED JACKALS ⚠',
+      waveFlood: '⚠ FLOOD HORDE INCOMING ⚠',
       waveIncoming: '⚠ COVENANT WAVE INCOMING ⚠',
+      hunterIncoming: '⚠ MINI-BOSS INCOMING: COVENANT HUNTER ⚠',
       chestEvo: (name) => `★ SUPPLY CHEST: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CHEST: ${name} LV${lv} ★`,
       chestBonus: (heal) => `★ CHEST: +${heal} HP & BONUS XP ★`,
@@ -298,9 +371,32 @@ const STRINGS: Record<Lang, Strings> = {
       shieldCellHud: 'SHIELD CELL — 100%',
       magnetFloat: 'XP MAGNET',
       magnetHud: 'XP MAGNET ACTIVATED!',
-      bossIncoming: '⚠ ANOMALY DETECTED — FINAL BOSS INCOMING ⚠',
+      bossIncoming: '⚠ PHASE 4 — BETRAYAL & ESCAPE ⚠',
+      finalEscapeBanner: '⚠ CUSTODIAN DESTROYED — PHASE 4: FINAL ESCAPE! ⚠',
       autoMedkitOn: 'AUTO MEDKIT ENABLED',
       autoMedkitOff: 'AUTO MEDKIT DISABLED',
+    },
+    phases: {
+      landing: { badge: 'PHASE 1 · LANDING', banner: 'PHASE 1 — LANDING' },
+      resistance: { badge: 'PHASE 2 · RESISTANCE', banner: 'PHASE 2 — RESISTANCE' },
+      flood: { badge: 'PHASE 3 · THE FLOOD', banner: '⚠ BIOLOGICAL ANOMALY — THE FLOOD ⚠' },
+      betrayal: { badge: 'PHASE 4 · BETRAYAL & ESCAPE', banner: '⚠ PHASE 4 — BETRAYAL & ESCAPE ⚠' },
+    },
+    radio: {
+      speakers: {
+        ai: 'AI',
+        custodian: 'CUSTODIAN',
+        alarm: 'ALERT',
+      },
+      lines: {
+        landingPatrols: 'Hostile patrols detected. Hold out until the rally point.',
+        resistanceElites: 'The enemy is deploying elite troops. Get ready.',
+        floodBioSignal: 'Unknown biological signals approaching...',
+        custodianArrive: 'Infestation detected. I will protect your advance toward the Core.',
+        betrayalAi: "Wait! It doesn't want to stop the parasites, it wants to destroy everything!",
+        betrayalCustodian: 'Protocol breached. Threat elimination in progress.',
+        reactorCritical: 'Reactor critical! Reach the extraction point!',
+      },
     },
     levelUp: {
       title: 'UPGRADE AVAILABLE',
@@ -320,9 +416,17 @@ const STRINGS: Record<Lang, Strings> = {
     gameOver: {
       title: 'SPARTAN DOWN',
       subtitle: 'MISSION FAILED',
+      timeoutSubtitle: 'REACTOR DETONATED — EXTRACTION FAILED',
       stats: (time, level, kills) =>
         `TIME SURVIVED   ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       restart: 'RESTART  [R]',
+    },
+    victory: {
+      title: 'MISSION COMPLETE',
+      subtitle: 'EXTRACTION SUCCESSFUL — SPARTAN SECURED',
+      stats: (time, level, kills) =>
+        `MISSION TIME    ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
+      replay: 'PLAY AGAIN  [R]',
     },
     items: {
       ma5: {

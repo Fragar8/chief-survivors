@@ -1,0 +1,193 @@
+import type { EnemyTypeKey } from './balance';
+import type { PassiveId, WeaponId } from './upgrades';
+
+export type TestPresetId =
+  | 'normal'
+  | 'phase1_jackals'
+  | 'phase2_resistance'
+  | 'phase2_hunter'
+  | 'phase3_flood'
+  | 'phase4_betrayal'
+  | 'arena_all';
+
+export interface TestPreset {
+  id: TestPresetId;
+  labelIt: string;
+  labelEn: string;
+  tag: string;
+  color: number;
+  startSec: number;
+  playerLevel: number;
+  weapons: readonly { id: WeaponId; level: number; evolved?: boolean }[];
+  passives: readonly { id: PassiveId; level: number }[];
+  initialEnemies?: readonly { kind: EnemyTypeKey; count: number; radius?: number }[];
+  freezeTimer?: boolean;
+}
+
+/** True in local Vite dev mode, or on any build when ?test=1 is passed in the URL. */
+export function isDevTestMode(): boolean {
+  if (import.meta.env.DEV) return true;
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).has('test');
+}
+
+export const TEST_PRESETS: readonly TestPreset[] = [
+  {
+    id: 'normal',
+    labelIt: 'PARTITA NORMALE',
+    labelEn: 'NORMAL MATCH',
+    tag: '08:30',
+    color: 0x4fd8ff,
+    startSec: 0,
+    playerLevel: 1,
+    weapons: [{ id: 'ma5', level: 1 }],
+    passives: [],
+  },
+  {
+    id: 'phase1_jackals',
+    labelIt: 'FASE 1 · JACKAL',
+    labelEn: 'PHASE 1 · JACKALS',
+    tag: '07:00',
+    color: 0x4fd8ff,
+    startSec: 90,
+    playerLevel: 5,
+    weapons: [
+      { id: 'ma5', level: 3 },
+      { id: 'grenade', level: 2 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 1 },
+      { id: 'damage', level: 1 },
+    ],
+  },
+  {
+    id: 'phase2_resistance',
+    labelIt: 'FASE 2 · RESISTENZA',
+    labelEn: 'PHASE 2 · RESISTANCE',
+    tag: '05:31',
+    color: 0xb99cff,
+    startSec: 179,
+    playerLevel: 12,
+    weapons: [
+      { id: 'ma5', level: 5 },
+      { id: 'grenade', level: 3 },
+      { id: 'blade', level: 3 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 2 },
+      { id: 'damage', level: 2 },
+      { id: 'speed', level: 1 },
+      { id: 'area', level: 1 },
+    ],
+  },
+  {
+    id: 'phase2_hunter',
+    labelIt: 'FASE 2 · HUNTER',
+    labelEn: 'PHASE 2 · HUNTER',
+    tag: '04:02',
+    color: 0x42e858,
+    startSec: 268,
+    playerLevel: 18,
+    weapons: [
+      { id: 'ma5', level: 5 },
+      { id: 'needler', level: 4 },
+      { id: 'blade', level: 4 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 2 },
+      { id: 'damage', level: 3 },
+      { id: 'shield', level: 2 },
+      { id: 'area', level: 2 },
+    ],
+  },
+  {
+    id: 'phase3_flood',
+    labelIt: 'FASE 3 · FLOOD',
+    labelEn: 'PHASE 3 · FLOOD',
+    tag: '02:31',
+    color: 0xc8f05a,
+    startSec: 359,
+    playerLevel: 26,
+    weapons: [
+      { id: 'ma5', level: 5, evolved: true },
+      { id: 'grenade', level: 5 },
+      { id: 'blade', level: 5 },
+      { id: 'needler', level: 4 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 3 },
+      { id: 'area', level: 3 },
+      { id: 'damage', level: 3 },
+      { id: 'shield', level: 3 },
+      { id: 'magnet', level: 2 },
+      { id: 'speed', level: 2 },
+    ],
+  },
+  {
+    id: 'phase4_betrayal',
+    labelIt: 'FASE 4 · FUGA',
+    labelEn: 'PHASE 4 · ESCAPE',
+    tag: '00:03 → BOSS',
+    color: 0xff5a4a,
+    startSec: 507,
+    playerLevel: 34,
+    weapons: [
+      { id: 'ma5', level: 5, evolved: true },
+      { id: 'blade', level: 5, evolved: true },
+      { id: 'needler', level: 5, evolved: true },
+      { id: 'spartanLaser', level: 5 },
+      { id: 'drone', level: 4 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 4 },
+      { id: 'damage', level: 4 },
+      { id: 'magnet', level: 3 },
+      { id: 'multishot', level: 3 },
+      { id: 'shield', level: 3 },
+      { id: 'speed', level: 3 },
+    ],
+    initialEnemies: [
+      { kind: 'floodInfection', count: 10, radius: 340 },
+      { kind: 'floodHuman', count: 4, radius: 380 },
+      { kind: 'floodCovenant', count: 3, radius: 420 },
+      { kind: 'floodCarrier', count: 2, radius: 440 },
+    ],
+  },
+  {
+    id: 'arena_all',
+    labelIt: 'ARENA · TUTTI I NEMICI',
+    labelEn: 'ARENA · ALL ENEMIES',
+    tag: 'SANDBOX',
+    color: 0xffd35a,
+    startSec: 0,
+    playerLevel: 16,
+    freezeTimer: true,
+    weapons: [
+      { id: 'ma5', level: 4 },
+      { id: 'grenade', level: 3 },
+      { id: 'needler', level: 3 },
+      { id: 'drone', level: 2 },
+    ],
+    passives: [
+      { id: 'speed', level: 2 },
+      { id: 'shield', level: 2 },
+      { id: 'damage', level: 2 },
+    ],
+    initialEnemies: [
+      { kind: 'grunt', count: 2, radius: 320 },
+      { kind: 'jackal', count: 2, radius: 320 },
+      { kind: 'eliteRifle', count: 2, radius: 320 },
+      { kind: 'eliteSword', count: 1, radius: 320 },
+      { kind: 'hunter', count: 1, radius: 340 },
+      { kind: 'floodInfection', count: 4, radius: 300 },
+      { kind: 'floodHuman', count: 2, radius: 320 },
+      { kind: 'floodCovenant', count: 1, radius: 330 },
+      { kind: 'floodCarrier', count: 2, radius: 350 },
+    ],
+  },
+];
+
+export function getTestPreset(id?: TestPresetId): TestPreset | undefined {
+  if (!id) return undefined;
+  return TEST_PRESETS.find((p) => p.id === id);
+}

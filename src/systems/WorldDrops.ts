@@ -187,8 +187,8 @@ export class WorldDrops {
     return p;
   }
 
-  spawnSupplyChest(x: number, y: number): Phaser.GameObjects.Image | null {
-    if (this.chests.countActive() >= MAX_CHESTS) return null;
+  spawnSupplyChest(x: number, y: number, force = false): Phaser.GameObjects.Image | null {
+    if (!force && this.chests.countActive() >= MAX_CHESTS) return null;
     const beacon = this.scene.add
       .circle(x, y, 26, 0xffd35a, 0.16)
       .setStrokeStyle(2, 0xffd35a, 0.85)
@@ -203,6 +203,7 @@ export class WorldDrops {
 
   maybeDropFromEnemy(x: number, y: number, kind: EnemyKind): void {
     const dCfg = BALANCE.drops;
+    const eCfg = BALANCE.enemies.types[kind];
     const now = this.scene.elapsed;
     if (
       this.pickups.countActive() < dCfg.maxActivePickups &&
@@ -213,18 +214,17 @@ export class WorldDrops {
         sec <= dCfg.lateGameDropScaleStartSec
           ? 1
           : Math.max(dCfg.lateGameDropMinMul, 1 - (sec - dCfg.lateGameDropScaleStartSec) / 480);
-      const chance = BALANCE.enemies.types[kind].pickupDropChance * damp;
+      const chance = eCfg.pickupDropChance * damp;
       if (Math.random() < chance) {
         this.lastEnemyPickupAt = now;
-        const ox = kind === 'brute' || kind === 'superBrute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
-        const oy = kind === 'brute' || kind === 'superBrute' ? Phaser.Math.FloatBetween(-22, 22) : 0;
+        const ox = eCfg.radius >= 24 ? Phaser.Math.FloatBetween(-22, 22) : 0;
+        const oy = eCfg.radius >= 24 ? Phaser.Math.FloatBetween(-22, 22) : 0;
         this.spawnPickup(x + ox, y + oy, this.rollPickupKind());
       }
     }
-    if (kind === 'brute' && Math.random() < BALANCE.enemies.types.brute.chestDropChance) {
-      this.spawnSupplyChest(x, y);
-    } else if (kind === 'superBrute' && Math.random() < BALANCE.enemies.types.superBrute.chestDropChance) {
-      this.spawnSupplyChest(x, y);
+    const chestChance = eCfg.chestDropChance ?? 0;
+    if (chestChance > 0 && Math.random() < chestChance) {
+      this.spawnSupplyChest(x, y, Boolean(eCfg.isMiniBoss));
     }
   }
 

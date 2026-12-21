@@ -30,6 +30,8 @@ export class SoundSynth {
     supercombine: 0,
     laser: 0,
     droneZap: 0,
+    alarmPulse: 0,
+    victory: 0,
   };
 
   constructor() {
@@ -719,6 +721,73 @@ export class SoundSynth {
     osc.start(t);
     osc.stop(t + 0.052);
     this.counts.droneZap++;
+  }
+
+  playAlarmPulse(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain) return;
+    const t = ctx.currentTime;
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(440, t);
+    osc1.frequency.linearRampToValueAtTime(620, t + 0.14);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(220, t);
+    osc2.frequency.linearRampToValueAtTime(310, t + 0.14);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.13, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+
+    osc1.connect(g);
+    osc2.connect(g);
+    g.connect(this.masterGain);
+    osc1.start(t);
+    osc2.start(t);
+    osc1.stop(t + 0.17);
+    osc2.stop(t + 0.17);
+    this.counts.alarmPulse++;
+  }
+
+  playVictory(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain) return;
+    const t = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 -> E5 -> G5 -> C6
+    notes.forEach((freq, i) => {
+      const start = t + i * 0.11;
+      const osc = ctx.createOscillator();
+      osc.type = i === notes.length - 1 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+
+      const shimmer = ctx.createOscillator();
+      shimmer.type = 'sine';
+      shimmer.frequency.setValueAtTime(freq * 2, start);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(0.14, start + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, start + (i === notes.length - 1 ? 0.65 : 0.42));
+
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.0001, start);
+      sg.gain.linearRampToValueAtTime(0.04, start + 0.03);
+      sg.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+
+      osc.connect(g);
+      shimmer.connect(sg);
+      g.connect(this.masterGain!);
+      sg.connect(this.masterGain!);
+      osc.start(start);
+      shimmer.start(start);
+      osc.stop(start + 0.68);
+      shimmer.stop(start + 0.48);
+    });
+    this.counts.victory++;
   }
 }
 
