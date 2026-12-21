@@ -54,6 +54,15 @@ export interface Strings {
     extractionHoldHud: (pct: number) => string;
     extractionZoneWorld: string;
     preBossWarning: (sec: number) => string;
+    pauseBtn: string;
+  };
+  pause: {
+    title: string;
+    resume: string;
+    resumeTouch: string;
+    restart: string;
+    audioOn: string;
+    audioMuted: string;
   };
   messages: {
     survive: string;
@@ -117,7 +126,7 @@ const STRINGS: Record<Lang, Strings> = {
   it: {
     start: {
       subtitle: 'DIFESA ORBITALE — MODALITÀ SOPRAVVIVENZA',
-      controls: 'WASD / FRECCE: Muovi   ·   1 / 2 / 3: Potenziamenti   ·   M: Audio',
+      controls: 'WASD / FRECCE: Muovi   ·   1 / 2 / 3: Potenziamenti   ·   P / ESC: Pausa   ·   M: Audio',
       controlsTouch: 'TRASCINA OVUNQUE: Muovi   ·   TOCCA: Potenziamenti e Audio',
       prompt: 'CLICCA O PREMI UN TASTO PER INIZIARE',
       promptTouch: 'TOCCA LO SCHERMO PER INIZIARE',
@@ -142,6 +151,15 @@ const STRINGS: Record<Lang, Strings> = {
       extractionHoldHud: (pct) => `ESTRAZIONE IN CORSO... ${pct}%`,
       extractionZoneWorld: "PUNTO D'ESTRAZIONE",
       preBossWarning: (s) => `⚠ ANOMALIA CUSTODE — ATTACCO TRA ${s}s ⚠`,
+      pauseBtn: '⏸ PAUSA',
+    },
+    pause: {
+      title: 'IN PAUSA',
+      resume: 'RIPRENDI  [ESC / P]',
+      resumeTouch: 'RIPRENDI',
+      restart: 'RICOMINCIA',
+      audioOn: 'AUDIO: ON  [M]',
+      audioMuted: 'AUDIO: MUTO  [M]',
     },
     messages: {
       survive: "SOPRAVVIVI ALL'ASSALTO COVENANT",
@@ -329,7 +347,7 @@ const STRINGS: Record<Lang, Strings> = {
   en: {
     start: {
       subtitle: 'ORBITAL DEFENSE — SURVIVAL MODE',
-      controls: 'WASD / ARROWS: Move   ·   1 / 2 / 3: Upgrades   ·   M: Audio',
+      controls: 'WASD / ARROWS: Move   ·   1 / 2 / 3: Upgrades   ·   P / ESC: Pause   ·   M: Audio',
       controlsTouch: 'DRAG ANYWHERE: Move   ·   TAP: Upgrades & Audio',
       prompt: 'CLICK OR PRESS ANY KEY TO DEPLOY',
       promptTouch: 'TAP ANYWHERE TO DEPLOY',
@@ -354,6 +372,15 @@ const STRINGS: Record<Lang, Strings> = {
       extractionHoldHud: (pct) => `EXTRACTING... ${pct}%`,
       extractionZoneWorld: 'EXTRACTION POINT',
       preBossWarning: (s) => `⚠ CUSTODIAN ANOMALY — ENGAGING IN ${s}s ⚠`,
+      pauseBtn: '⏸ PAUSE',
+    },
+    pause: {
+      title: 'PAUSED',
+      resume: 'RESUME  [ESC / P]',
+      resumeTouch: 'RESUME',
+      restart: 'RESTART',
+      audioOn: 'AUDIO: ON  [M]',
+      audioMuted: 'AUDIO: MUTED  [M]',
     },
     messages: {
       survive: 'SURVIVE THE COVENANT ASSAULT',

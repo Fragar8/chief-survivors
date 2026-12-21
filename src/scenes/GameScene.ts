@@ -794,27 +794,29 @@ export class GameScene extends Phaser.Scene {
     list.forEach((e, idx) => {
       if (!e.active) return;
       const def = e.getData('def') as EnemyDef;
-      this.deathFx.setParticleTint(def.color);
-      this.deathFx.explode(def.isMiniBoss ? 26 : def.radius >= 24 ? 18 : def.radius >= 17 ? 12 : 8, e.x, e.y);
-      this.shardFx.setParticleTint([def.color, 0xffd35a, 0xffffff]);
-      this.shardFx.explode(def.isMiniBoss ? 18 : def.radius >= 24 ? 12 : 6, e.x, e.y);
-      if (def.isMiniBoss || def.radius >= 17) {
-        this.ringFx.setParticleTint(def.color);
-        this.ringFx.explode(1, e.x, e.y);
-      }
-      if (idx < 24) {
-        const blast = this.add
-          .circle(e.x, e.y, def.radius * 1.8, 0xffd35a, 0.45)
-          .setDepth(10)
-          .setBlendMode(Phaser.BlendModes.ADD);
-        this.tweens.add({
-          targets: blast,
-          scale: 1.5,
-          alpha: 0,
-          duration: 280,
-          ease: 'Cubic.easeOut',
-          onComplete: () => blast.destroy(),
-        });
+      if (def.kind !== 'floodCarrier') {
+        this.deathFx.setParticleTint(def.color);
+        this.deathFx.explode(def.isMiniBoss ? 26 : def.radius >= 24 ? 18 : def.radius >= 17 ? 12 : 8, e.x, e.y);
+        this.shardFx.setParticleTint([def.color, 0xffd35a, 0xffffff]);
+        this.shardFx.explode(def.isMiniBoss ? 18 : def.radius >= 24 ? 12 : 6, e.x, e.y);
+        if (def.isMiniBoss || def.radius >= 17) {
+          this.ringFx.setParticleTint(def.color);
+          this.ringFx.explode(1, e.x, e.y);
+        }
+        if (idx < 24) {
+          const blast = this.add
+            .circle(e.x, e.y, def.radius * 1.8, 0xffd35a, 0.45)
+            .setDepth(10)
+            .setBlendMode(Phaser.BlendModes.ADD);
+          this.tweens.add({
+            targets: blast,
+            scale: 1.5,
+            alpha: 0,
+            duration: 280,
+            ease: 'Cubic.easeOut',
+            onComplete: () => blast.destroy(),
+          });
+        }
       }
       this.kills++;
       e.destroy();
@@ -1053,37 +1055,43 @@ export class GameScene extends Phaser.Scene {
     const def = e.getData('def') as EnemyDef;
     const ex = e.x;
     const ey = e.y;
-    this.deathFx.setParticleTint(def.color);
-    const hexCount = def.isMiniBoss ? 34 : def.radius >= 24 ? 22 : def.radius >= 17 ? 14 : 10;
-    const shardCount = def.isMiniBoss ? 26 : def.radius >= 24 ? 18 : def.radius >= 17 ? 11 : 7;
-    this.deathFx.explode(hexCount, ex, ey);
-    this.shardFx.setParticleTint([def.color, 0xffffff]);
-    this.shardFx.explode(shardCount, ex, ey);
-    if (def.isMiniBoss) {
-      this.ringFx.setParticleTint(def.color);
-      this.ringFx.explode(3, ex, ey);
-      this.cameras.main.shake(220, 0.007);
-    } else if (def.radius >= 17) {
-      this.ringFx.setParticleTint(def.color);
-      this.ringFx.explode(1, ex, ey);
+    const isBigFlood = def.kind === 'floodCarrier';
+    // Sui Flood Carrier evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga
+    if (!isBigFlood) {
+      this.deathFx.setParticleTint(def.color);
+      const hexCount = def.isMiniBoss ? 34 : def.radius >= 24 ? 22 : def.radius >= 17 ? 14 : 10;
+      const shardCount = def.isMiniBoss ? 26 : def.radius >= 24 ? 18 : def.radius >= 17 ? 11 : 7;
+      this.deathFx.explode(hexCount, ex, ey);
+      this.shardFx.setParticleTint([def.color, 0xffffff]);
+      this.shardFx.explode(shardCount, ex, ey);
+      if (def.isMiniBoss) {
+        this.ringFx.setParticleTint(def.color);
+        this.ringFx.explode(3, ex, ey);
+        this.cameras.main.shake(220, 0.007);
+      } else if (def.radius >= 17) {
+        this.ringFx.setParticleTint(def.color);
+        this.ringFx.explode(1, ex, ey);
+      }
     }
 
     if (def.splitCount && def.splitCount > 0) {
-      const blastR = def.splitBlastRadius ?? 64;
-      const ring = this.add
-        .circle(ex, ey, blastR, 0xc8e842, 0.28)
-        .setStrokeStyle(3, 0xd9ff5a, 0.9)
-        .setDepth(9)
-        .setBlendMode(Phaser.BlendModes.ADD);
-      ring.setScale(0.25);
-      this.tweens.add({
-        targets: ring,
-        scale: 1.05,
-        alpha: 0,
-        duration: 280,
-        ease: 'Cubic.easeOut',
-        onComplete: () => ring.destroy(),
-      });
+      if (!isBigFlood) {
+        const blastR = def.splitBlastRadius ?? 64;
+        const ring = this.add
+          .circle(ex, ey, blastR, 0xc8e842, 0.28)
+          .setStrokeStyle(3, 0xd9ff5a, 0.9)
+          .setDepth(9)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        ring.setScale(0.25);
+        this.tweens.add({
+          targets: ring,
+          scale: 1.05,
+          alpha: 0,
+          duration: 280,
+          ease: 'Cubic.easeOut',
+          onComplete: () => ring.destroy(),
+        });
+      }
       sfx.playExplosion();
       const count = def.splitCount;
       this.time.delayedCall(60, () => {

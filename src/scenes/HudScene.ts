@@ -78,6 +78,9 @@ export class HudScene extends Phaser.Scene {
   private audioText!: Phaser.GameObjects.Text;
   private autoMedkitText!: Phaser.GameObjects.Text;
   private testBtn?: Phaser.GameObjects.Text;
+  private pauseBtn!: Phaser.GameObjects.Container;
+  private paused = false;
+  private pauseAudioBtnText?: Phaser.GameObjects.Text;
   private radioContainer!: Phaser.GameObjects.Container;
   private radioBg!: Phaser.GameObjects.Graphics;
   private radioTag!: Phaser.GameObjects.Text;
@@ -127,6 +130,8 @@ export class HudScene extends Phaser.Scene {
     this.onAutoMedkit = undefined;
     this.gameOverActive = false;
     this.testMenuOpen = false;
+    this.paused = false;
+    this.pauseAudioBtnText = undefined;
 
     this.add.tileSprite(0, 0, GAME_W, GAME_H, 'scan').setOrigin(0).setAlpha(0.18);
     this.drawVisorFrame();
@@ -249,6 +254,7 @@ export class HudScene extends Phaser.Scene {
     this.buildRadioHud(mobile);
     this.buildBossBar(mobile);
     this.buildEscapeHud(mobile);
+    this.buildPauseButton(mobile);
     this.lastInvVersion = -1;
 
     if (this.startPending) {
@@ -387,6 +393,9 @@ export class HudScene extends Phaser.Scene {
     this.warnText.setY(bossHp || extracting || preBossActive ? 186 : 120).setVisible(depleted && !gs.isGameOver).setAlpha(blink ? 1 : 0.35);
     this.rechargeText.setVisible(gs.isShieldRecharging()).setY(84);
     this.autoMedkitText.setVisible(Boolean(gs.autoMedkit) && !gs.isGameOver).setText(t().hud.autoMedkitOn);
+    this.pauseBtn.setVisible(
+      !this.startPending && !this.gameOverActive && !this.onPick && !this.testMenuOpen && !this.paused && !gs.isGameOver,
+    );
 
     // --- XP bar (bottom) ---
     const xr = Phaser.Math.Clamp(gs.xp / gs.xpToNext, 0, 1);
@@ -1049,7 +1058,7 @@ export class HudScene extends Phaser.Scene {
   // --------------------------------------------------------- dev test menu
   toggleTestMenu(): void {
     if (!isDevTestMode()) return;
-    if (this.startPending || this.gameOverActive || this.onPick) return;
+    if (this.startPending || this.gameOverActive || this.onPick || this.paused) return;
     if (this.testMenuOpen) {
       this.closeTestMenu();
       return;
@@ -1538,22 +1547,171 @@ export class HudScene extends Phaser.Scene {
     this.gs.scene.restart({ presetId: this.gs.activePresetId, godMode: this.gs.godMode });
   }
 
+  // ------------------------------------------------------------ pause menu
+  private buildPauseButton(mobile: boolean): void {
+    const bw = mobile ? 98 : 88;
+    const bh = mobile ? 36 : 30;
+    const c = this.add.container(344 + bw / 2, 47).setDepth(32).setVisible(false);
+    const bg = this.add.graphics();
+    const draw = (hover: boolean) => {
+      bg.clear();
+      bg.fillStyle(hover ? 0x123a52 : 0x061624, 0.88);
+      bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 6);
+      bg.lineStyle(1.5, CYAN, hover ? 1 : 0.72);
+      bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 6);
+    };
+    draw(false);
+    const lbl = this.add
+      .text(0, 0, t().hud.pauseBtn, {
+        fontFamily: FONT,
+        fontSize: mobile ? '13px' : '12px',
+        fontStyle: 'bold',
+        color: '#dff8ff',
+      })
+      .setOrigin(0.5);
+    const hit = this.add.zone(0, 0, bw + 12, bh + 12).setInteractive({ useHandCursor: true });
+    hit.on('pointerover', () => draw(true));
+    hit.on('pointerout', () => draw(false));
+    hit.on('pointerdown', () => this.togglePause());
+    c.add([bg, lbl, hit]);
+    this.pauseBtn = c;
+  }
+
+  togglePause(): void {
+    if (this.startPending || this.gameOverActive || this.onPick || this.testMenuOpen || this.gs.isGameOver) return;
+    if (this.paused) {
+      this.resumeFromPause();
+      return;
+    }
+    this.paused = true;
+    setTouchJoystickEnabled(false);
+    sfx.stopShieldRecharge();
+    this.gs.scene.pause();
+
+    const c = this.add.container(0, 0).setDepth(135);
+    this.overlay = c;
+    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
+
+    const pw = 420;
+    const ph = 320;
+    const panel = this.add.graphics();
+    panel.fillStyle(0x06131f, 0.96);
+    panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
+    panel.lineStyle(2, CYAN, 0.85);
+    panel.strokeRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
+    c.add(panel);
+
+    c.add(
+      this.glow(
+        this.add
+          .text(GAME_W / 2, GAME_H / 2 - 116, t().pause.title, {
+            fontFamily: FONT,
+            fontSize: '34px',
+            color: '#dff8ff',
+          })
+          .setOrigin(0.5),
+      ),
+    );
+    c.add(
+      this.add
+        .text(GAME_W / 2, GAME_H / 2 - 74, t().hud.levelKills(this.gs.level, this.gs.kills), {
+          fontFamily: FONT,
+          fontSize: '13px',
+          color: '#8fd6f0',
+        })
+        .setOrigin(0.5),
+    );
+
+    const makePauseBtn = (y: number, label: string, color: number, onClick: () => void) => {
+      const bw = 290;
+      const bh = 48;
+      const b = this.add.container(GAME_W / 2, y);
+      const bg = this.add.graphics();
+      const draw = (hover: boolean) => {
+        bg.clear();
+        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.96);
+        bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
+        bg.lineStyle(hover ? 2 : 1.5, color, hover ? 1 : 0.78);
+        bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
+      };
+      draw(false);
+      const txt = this.add
+        .text(0, 0, label, {
+          fontFamily: FONT,
+          fontSize: '17px',
+          color: '#' + color.toString(16).padStart(6, '0'),
+        })
+        .setOrigin(0.5);
+      const z = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
+      z.on('pointerover', () => draw(true));
+      z.on('pointerout', () => draw(false));
+      z.on('pointerdown', onClick);
+      b.add([bg, txt, z]);
+      c.add(b);
+      return txt;
+    };
+
+    makePauseBtn(
+      GAME_H / 2 - 14,
+      isTouchDevice() ? t().pause.resumeTouch : t().pause.resume,
+      CYAN,
+      () => this.resumeFromPause(),
+    );
+    const muted = sfx.isMuted();
+    this.pauseAudioBtnText = makePauseBtn(
+      GAME_H / 2 + 48,
+      muted ? t().pause.audioMuted : t().pause.audioOn,
+      muted ? 0xff7a6b : 0x8fd6f0,
+      () => this.toggleAudio(),
+    );
+    makePauseBtn(GAME_H / 2 + 110, t().pause.restart, 0xffd35a, () => this.restartFromPause());
+  }
+
+  private resumeFromPause(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.pauseAudioBtnText = undefined;
+    this.overlay?.destroy();
+    this.overlay = undefined;
+    setTouchJoystickEnabled(true);
+    this.gs.scene.resume();
+  }
+
+  private restartFromPause(): void {
+    this.paused = false;
+    this.pauseAudioBtnText = undefined;
+    this.overlay?.destroy();
+    this.overlay = undefined;
+    this.gs.scene.restart({ presetId: this.gs.activePresetId, godMode: this.gs.godMode });
+  }
+
   private toggleAudio(): void {
     sfx.toggleMute();
     this.refreshAudioLabel();
   }
 
   private refreshAudioLabel(): void {
-    if (!this.audioText) return;
     const muted = sfx.isMuted();
-    this.audioText.setText(muted ? t().hud.audioMuted : t().hud.audioOn);
-    this.audioText.setColor(muted ? '#ff7a6b' : '#8fd6f0');
+    if (this.audioText) {
+      this.audioText.setText(muted ? t().hud.audioMuted : t().hud.audioOn);
+      this.audioText.setColor(muted ? '#ff7a6b' : '#8fd6f0');
+    }
+    if (this.pauseAudioBtnText) {
+      this.pauseAudioBtnText.setText(muted ? t().pause.audioMuted : t().pause.audioOn);
+      this.pauseAudioBtnText.setColor(muted ? '#ff7a6b' : '#8fd6f0');
+    }
   }
 
   private handleKey(ev: KeyboardEvent): void {
     if (ev.repeat) return;
     if (ev.key === 'm' || ev.key === 'M') {
       this.toggleAudio();
+      return;
+    }
+    if (this.paused) {
+      if (ev.key === 'Escape' || ev.key === 'p' || ev.key === 'P') {
+        this.resumeFromPause();
+      }
       return;
     }
     if (isDevTestMode() && !this.startPending && !this.gameOverActive && !this.onPick) {
@@ -1563,6 +1721,12 @@ export class HudScene extends Phaser.Scene {
       }
     }
     if (this.testMenuOpen) return;
+    if (!this.startPending && !this.gameOverActive && !this.onPick) {
+      if (ev.key === 'Escape' || ev.key === 'p' || ev.key === 'P') {
+        this.togglePause();
+        return;
+      }
+    }
     if (this.startPending) {
       this.dismissStart();
       return;
