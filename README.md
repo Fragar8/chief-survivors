@@ -55,6 +55,7 @@ npm run build
 ```
 
 Per i dettagli su architettura, bilanciamento, asset e linee guida di sviluppo consulta [ARCHITECTURE.md](ARCHITECTURE.md).
+Per la roadmap di sviluppo (`v3-collection`: 12 armi/passivi/evoluzioni Halo, 4 Set di Archetipo e future campagne Halo 2/3) consulta [ROADMAP.md](ROADMAP.md).
 
 ## Deploy su GitHub Pages
 Il workflow `.github/workflows/deploy-pages.yml` compila e pubblica automaticamente `dist/` su GitHub Pages a ogni push sul branch **`main`**.
