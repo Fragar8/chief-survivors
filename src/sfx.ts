@@ -42,6 +42,7 @@ export class SoundSynth {
     droneZap: 0,
     alarmPulse: 0,
     victory: 0,
+    activeCamo: 0,
   };
 
   constructor() {
@@ -800,6 +801,60 @@ export class SoundSynth {
       shimmer.stop(start + 0.48);
     });
     this.counts.victory++;
+  }
+
+  /** Effetto sonoro Mimetizzazione Attiva dell'Arbiter. */
+  playActiveCamo(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return;
+    const t = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(980, t);
+    osc.frequency.exponentialRampToValueAtTime(280, t + 0.35);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(1480, t);
+    osc2.frequency.exponentialRampToValueAtTime(420, t + 0.32);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.14, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.linearRampToValueAtTime(0.06, t + 0.02);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const nf = ctx.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.Q.value = 3.2;
+    nf.frequency.setValueAtTime(2600, t);
+    nf.frequency.exponentialRampToValueAtTime(700, t + 0.35);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.1, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+
+    osc.connect(g);
+    osc2.connect(g2);
+    g.connect(this.masterGain);
+    g2.connect(this.masterGain);
+    noise.connect(nf);
+    nf.connect(ng);
+    ng.connect(this.masterGain);
+
+    osc.start(t);
+    osc2.start(t);
+    noise.start(t);
+    osc.stop(t + 0.4);
+    osc2.stop(t + 0.36);
+    noise.stop(t + 0.38);
+    this.counts.activeCamo++;
   }
 }
 

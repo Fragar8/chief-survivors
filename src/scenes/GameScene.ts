@@ -17,6 +17,9 @@ import { getMoveVector, isTouchDevice } from '../input';
 import { getLang, t } from '../i18n';
 import { sfx } from '../sfx';
 import { getTestPreset, type TestPresetId } from '../testPresets';
+import { getCampaign, type CampaignConfig, type CampaignId } from '../campaigns/index';
+import { getCharacter, type CharacterConfig, type CharacterId } from '../characters';
+import { isCharacterUnlocked, recordMatchEnd } from '../saveManager';
 import { WorldDrops } from '../systems/WorldDrops';
 import { ExtraWeapons } from '../systems/ExtraWeapons';
 import { AtmosphereManager } from '../systems/AtmosphereManager';
@@ -135,6 +138,7 @@ export class GameScene extends Phaser.Scene {
   shield = 0;
   maxShield = 0;
   shieldRegen = 0;
+  shieldDelayMs: number = SHIELD_DELAY;
   lastDamageAt = 0;
   elapsed = 0;
   xp = 0;
@@ -150,6 +154,14 @@ export class GameScene extends Phaser.Scene {
   spawnPauseRemaining = 0;
   preBossPauseRemaining = 0;
   private lastEnemySpawnAt: Partial<Record<EnemyKind, number>> = {};
+  activeCampaignId: CampaignId = 'halo1';
+  activeCharacterId: CharacterId = 'chief';
+  campaign: CampaignConfig = getCampaign('halo1');
+  character: CharacterConfig = getCharacter('chief');
+  camoRemainingMs = 0;
+  camoCooldownMs = 0;
+  private forceShowStart = false;
+  private playerHitFlashUntil = 0;
   activePresetId: TestPresetId = 'normal';
   godMode = false;
   private freezeTimer = false;
@@ -180,13 +192,31 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Chiamato a ogni avvio/restart: gli inizializzatori dei campi di classe girano solo una volta! */
-  init(data?: { presetId?: TestPresetId; godMode?: boolean }): void {
-    this.maxHp = BALANCE.player.maxHp;
-    this.hp = BALANCE.player.maxHp;
-    this.maxShield = BALANCE.player.maxShield;
-    this.shield = BALANCE.player.maxShield;
-    this.shieldRegen = BALANCE.player.shieldRegen;
-    this.lastDamageAt = -SHIELD_DELAY;
+  init(data?: {
+    presetId?: TestPresetId;
+    godMode?: boolean;
+    campaignId?: CampaignId;
+    characterId?: CharacterId;
+    showStart?: boolean;
+  }): void {
+    this.activeCampaignId = data?.campaignId ?? 'halo1';
+    this.campaign = getCampaign(this.activeCampaignId);
+    const requestedChar: CharacterId = data?.characterId ?? 'chief';
+    this.activeCharacterId = isCharacterUnlocked(requestedChar) ? requestedChar : 'chief';
+    this.character = getCharacter(this.activeCharacterId);
+    this.forceShowStart = Boolean(data?.showStart);
+
+    const cs = this.character.baseStats;
+    this.maxHp = cs.maxHp;
+    this.hp = cs.maxHp;
+    this.maxShield = cs.maxShield;
+    this.shield = cs.maxShield;
+    this.shieldRegen = BALANCE.player.shieldRegen * cs.shieldRegenMul;
+    this.shieldDelayMs = Math.round(SHIELD_DELAY * cs.shieldDelayMul);
+    this.lastDamageAt = -this.shieldDelayMs;
+    this.camoRemainingMs = 0;
+    this.camoCooldownMs = 0;
+    this.playerHitFlashUntil = 0;
     this.elapsed = 0;
     this.xp = 0;
     this.level = 1;
@@ -207,16 +237,17 @@ export class GameScene extends Phaser.Scene {
     this.triggeredEvents.clear();
     this.moveVx = 0;
     this.moveVy = 0;
-    this.upgradeLevels = { ma5: 1 };
-    this.weaponOrder = ['ma5'];
+    const startW = this.character.startingWeapon;
+    this.upgradeLevels = { [startW]: 1 };
+    this.weaponOrder = [startW];
     this.passiveOrder = [];
     this.evolvedWeapons = {};
     this.lastChangedItemId = null;
     this.inventoryVersion++;
     this.stats = {
-      speed: BALANCE.player.speed,
+      speed: BALANCE.player.speed * cs.speedMul,
       fireRate: BALANCE.player.fireRate,
-      damageMul: BALANCE.player.damageMul,
+      damageMul: BALANCE.player.damageMul + cs.damageMulBonus,
       projectiles: BALANCE.player.projectiles,
       magnet: BALANCE.player.magnet,
       areaMul: BALANCE.player.areaMul,
@@ -251,10 +282,11 @@ export class GameScene extends Phaser.Scene {
     this.player = this.physics.add.sprite(0, 0, 'playerHitbox').setDepth(10);
     this.player.setCircle(BALANCE.player.hitboxRadius, 16 - BALANCE.player.hitboxRadius, 16 - BALANCE.player.hitboxRadius);
 
-    const srcImg = this.textures.get('player').getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const spriteKey = this.textures.exists(this.character.spriteKey) ? this.character.spriteKey : 'player';
+    const srcImg = this.textures.get(spriteKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
     this.playerBaseScale = PLAYER_DISPLAY_H / srcImg.height;
     this.playerShadow = this.add.ellipse(0, 24, 34, 12, 0x000000, 0.42).setDepth(9);
-    this.playerVisual = this.add.image(0, -4, 'player').setDepth(10).setScale(this.playerBaseScale);
+    this.playerVisual = this.add.image(0, -4, spriteKey).setDepth(10).setScale(this.playerBaseScale);
 
     this.shieldBubble = this.add.image(0, 0, 'bubble').setDepth(11).setAlpha(0).setScale(1.12).setBlendMode(Phaser.BlendModes.ADD);
 
@@ -321,7 +353,7 @@ export class GameScene extends Phaser.Scene {
     if (this.activePresetId !== 'normal') {
       this.applyTestPreset(this.activePresetId);
     } else {
-      this.atmosphere.transitionTo(BALANCE.phases[0].atmosphere, 0);
+      this.atmosphere.transitionTo(this.campaign.phases[0].atmosphere, 0);
     }
 
     this.physics.add.overlap(this.bullets, this.enemies, (b, e) =>
@@ -338,7 +370,7 @@ export class GameScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sfx.stopShieldRecharge());
 
-    const showStart = !GameScene.deployedOnce;
+    const showStart = !GameScene.deployedOnce || this.forceShowStart;
     this.scene.launch('Hud', { showStart });
     if (showStart) {
       this.scene.pause();
@@ -353,11 +385,27 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  beginMission(presetId?: TestPresetId): void {
+  beginMission(opts?: { presetId?: TestPresetId; campaignId?: CampaignId; characterId?: CharacterId }): void {
     GameScene.deployedOnce = true;
-    if (presetId && presetId !== 'normal') {
-      this.activePresetId = presetId;
-      this.applyTestPreset(presetId);
+    const nextCampaignId = opts?.campaignId ?? this.activeCampaignId;
+    const nextCharReq = opts?.characterId ?? this.activeCharacterId;
+    const nextCharId: CharacterId = isCharacterUnlocked(nextCharReq) ? nextCharReq : 'chief';
+    const nextPreset = opts?.presetId ?? this.activePresetId;
+
+    if (nextCampaignId !== this.activeCampaignId || nextCharId !== this.activeCharacterId) {
+      this.scene.restart({
+        presetId: nextPreset,
+        campaignId: nextCampaignId,
+        characterId: nextCharId,
+        godMode: this.godMode,
+        showStart: false,
+      });
+      return;
+    }
+
+    if (nextPreset && nextPreset !== 'normal') {
+      this.activePresetId = nextPreset;
+      this.applyTestPreset(nextPreset);
     }
     this.scene.resume();
     if (this.activePresetId !== 'normal') {
@@ -369,6 +417,17 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.time.delayedCall(200, () => this.hud().showMessage(t().messages.survive));
     }
+  }
+
+  returnToMenu(): void {
+    sfx.stopShieldRecharge();
+    this.scene.restart({
+      presetId: 'normal',
+      campaignId: this.activeCampaignId,
+      characterId: this.activeCharacterId,
+      godMode: this.godMode,
+      showStart: true,
+    });
   }
 
   /**
@@ -384,21 +443,43 @@ export class GameScene extends Phaser.Scene {
 
     // Activate matching phase & atmosphere immediately
     let pIdx = 0;
-    for (let i = 0; i < BALANCE.phases.length; i++) {
-      if (preset.startSec >= BALANCE.phases[i].startSec) pIdx = i;
+    for (let i = 0; i < this.campaign.phases.length; i++) {
+      if (preset.startSec >= this.campaign.phases[i].startSec) pIdx = i;
     }
     this.currentPhaseIndex = pIdx;
     this.spawnPauseRemaining = 0;
-    this.atmosphere.transitionTo(BALANCE.phases[pIdx].atmosphere, 0);
+    this.atmosphere.transitionTo(this.campaign.phases[pIdx].atmosphere, 0);
 
     // Align periodic wave & mark earlier scripted events already done
     this.nextWave = (Math.floor(this.elapsed / BALANCE.spawning.waveIntervalMs) + 1) * BALANCE.spawning.waveIntervalMs;
     this.triggeredEvents.clear();
-    for (const ph of BALANCE.phases) {
+    for (const ph of this.campaign.phases) {
       for (const ev of ph.events) {
         if (ev.atSec < preset.startSec) this.triggeredEvents.add(ev.id);
       }
     }
+
+    // Reset loadout before applying preset weapons & passives cleanly
+    const cs = this.character.baseStats;
+    this.upgradeLevels = {};
+    this.weaponOrder = [];
+    this.passiveOrder = [];
+    this.evolvedWeapons = {};
+    this.blades.forEach((b) => b.destroy());
+    this.blades = [];
+    this.supernovaRing?.destroy();
+    this.supernovaRing = undefined;
+    this.maxHp = cs.maxHp;
+    this.maxShield = cs.maxShield;
+    this.shieldRegen = BALANCE.player.shieldRegen * cs.shieldRegenMul;
+    this.stats = {
+      speed: BALANCE.player.speed * cs.speedMul,
+      fireRate: BALANCE.player.fireRate,
+      damageMul: BALANCE.player.damageMul + cs.damageMulBonus,
+      projectiles: BALANCE.player.projectiles,
+      magnet: BALANCE.player.magnet,
+      areaMul: BALANCE.player.areaMul,
+    };
 
     // Set player level
     this.level = preset.playerLevel;
@@ -453,7 +534,13 @@ export class GameScene extends Phaser.Scene {
 
   startPreset(presetId: TestPresetId): void {
     GameScene.deployedOnce = true;
-    this.scene.restart({ presetId, godMode: this.godMode });
+    this.scene.restart({
+      presetId,
+      godMode: this.godMode,
+      campaignId: this.activeCampaignId,
+      characterId: this.activeCharacterId,
+      showStart: false,
+    });
   }
 
   devSkipTime(seconds: number): void {
@@ -506,6 +593,8 @@ export class GameScene extends Phaser.Scene {
     if (!this.freezeTimer) {
       this.elapsed += dms;
     }
+    if (this.camoRemainingMs > 0) this.camoRemainingMs = Math.max(0, this.camoRemainingMs - dms);
+    if (this.camoCooldownMs > 0) this.camoCooldownMs = Math.max(0, this.camoCooldownMs - dms);
 
     this.updatePlayer(dt);
     this.updateShield(dt);
@@ -532,8 +621,11 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- player
   private updatePlayer(dt: number): void {
     const { vx, vy, len } = getMoveVector();
-    const targetVx = vx * this.stats.speed;
-    const targetVy = vy * this.stats.speed;
+    const camoSpeedMul =
+      this.camoRemainingMs > 0 && this.character.activeCamo ? this.character.activeCamo.speedMul : 1;
+    const speed = this.stats.speed * camoSpeedMul;
+    const targetVx = vx * speed;
+    const targetVy = vy * speed;
     const rate = len > 0 ? BALANCE.player.accelRate : BALANCE.player.decelRate;
     const k = 1 - Math.exp(-rate * dt);
     this.moveVx = Phaser.Math.Linear(this.moveVx, targetVx, k);
@@ -566,6 +658,21 @@ export class GameScene extends Phaser.Scene {
     const shadowScale = 1 - step * 0.16 * this.walkBlend;
     this.playerShadow.setPosition(this.player.x, this.player.y + 24).setScale(shadowScale, shadowScale);
     this.shieldBubble.setPosition(this.player.x, this.player.y);
+
+    if (this.camoRemainingMs > 0) {
+      const shimmer = 0.28 + 0.14 * Math.sin(this.elapsed / 55);
+      this.playerVisual.setAlpha(shimmer);
+      this.playerShadow.setAlpha(0.18);
+      if (this.elapsed >= this.playerHitFlashUntil) {
+        this.playerVisual.setTint(0xb59cff);
+      }
+    } else {
+      this.playerVisual.setAlpha(1);
+      this.playerShadow.setAlpha(0.42);
+      if (this.elapsed >= this.playerHitFlashUntil && this.playerVisual.isTinted) {
+        this.playerVisual.clearTint();
+      }
+    }
   }
 
   private updateShield(dt: number): void {
@@ -602,7 +709,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   isShieldRecharging(): boolean {
-    return this.shield < this.maxShield && this.elapsed - this.lastDamageAt >= SHIELD_DELAY;
+    return this.shield < this.maxShield && this.elapsed - this.lastDamageAt >= this.shieldDelayMs;
   }
 
   damagePlayer(dmg: number): void {
@@ -616,21 +723,35 @@ export class GameScene extends Phaser.Scene {
       this.shield -= absorbed;
       amount -= absorbed;
       this.bubbleFlash = 1;
-      this.shardFx.setParticleTint([0x4fd8ff, 0xbef5ff]);
+      this.shardFx.setParticleTint([this.character.visorColor, 0xbef5ff]);
       this.shardFx.explode(8, this.player.x, this.player.y);
       if (this.shield <= 0) {
         this.shield = 0;
         this.lowShieldBeepCd = 380;
         sfx.playShieldBreak();
-        this.ringFx.setParticleTint(0x4fd8ff);
+        this.ringFx.setParticleTint(this.character.visorColor);
         this.ringFx.explode(2, this.player.x, this.player.y);
         this.cameras.main.flash(120, 40, 120, 200);
+        if (this.character.activeCamo && this.camoCooldownMs <= 0) {
+          this.camoRemainingMs = this.character.activeCamo.durationMs;
+          this.camoCooldownMs = this.character.activeCamo.cooldownMs;
+          sfx.playActiveCamo();
+          this.ringFx.setParticleTint(0xc27bff);
+          this.ringFx.explode(2, this.player.x, this.player.y);
+          this.spawnFloatingText(this.player.x, this.player.y - 40, 'CAMO', '#d9b3ff');
+        }
       }
     }
     if (amount > 0) {
       this.hp -= amount;
+      this.playerHitFlashUntil = this.elapsed + 85;
       this.playerVisual.setTintFill(0xff3030);
-      this.time.delayedCall(80, () => this.playerVisual.clearTint());
+      this.time.delayedCall(85, () => {
+        if (this.elapsed >= this.playerHitFlashUntil) {
+          if (this.camoRemainingMs > 0) this.playerVisual.setTint(0xb59cff);
+          else this.playerVisual.clearTint();
+        }
+      });
       this.cameras.main.shake(100, 0.006);
     }
     if (this.hp <= 0) {
@@ -640,7 +761,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onPlayerTouch(e: Sprite): void {
-    if (this.isGameOver || !e.active) return;
+    if (this.isGameOver || !e.active || this.camoRemainingMs > 0) return;
     if (this.elapsed - (e.getData('lastHit') as number) < BALANCE.player.touchCooldownMs) return;
     e.setData('lastHit', this.elapsed);
     const def = e.getData('def') as EnemyDef;
@@ -850,8 +971,20 @@ export class GameScene extends Phaser.Scene {
     this.spawnDeathBurst(this.player.x, this.player.y, 0x5dff7a, 24);
     this.spawnDeathBurst(this.player.x, this.player.y, 0x4fd8ff, 20);
     this.custodian.hideOnGameOver();
+    const saveRes = recordMatchEnd({
+      kills: this.kills,
+      survivalMs: this.elapsed,
+      victory: true,
+      campaignId: this.activeCampaignId,
+    });
     this.time.delayedCall(700, () =>
-      this.hud().showVictory({ time: this.elapsed, level: this.level, kills: this.kills }),
+      this.hud().showVictory({
+        time: this.elapsed,
+        level: this.level,
+        kills: this.kills,
+        creditsEarned: saveRes.creditsEarned,
+        newlyUnlockedCharacters: saveRes.newlyUnlockedCharacters,
+      }),
     );
   }
 
@@ -865,21 +998,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   getCurrentPhase(): PhaseConfig {
-    return BALANCE.phases[this.currentPhaseIndex] ?? BALANCE.phases[0];
+    return this.campaign.phases[this.currentPhaseIndex] ?? this.campaign.phases[0];
   }
 
   /**
-   * Gestisce il passaggio tra le 4 fasi temporali (`BALANCE.phases`) e l'esecuzione
+   * Gestisce il passaggio tra le 4 fasi temporali (`campaign.phases`) e l'esecuzione
    * degli eventi scriptati (messaggi radio, mini-boss Hunter, arrivo Custode, tradimento e pausa pre-boss).
    */
   private updatePhases(dms: number): void {
     const sec = this.elapsed / 1000;
     while (
-      this.currentPhaseIndex + 1 < BALANCE.phases.length &&
-      sec >= BALANCE.phases[this.currentPhaseIndex + 1].startSec
+      this.currentPhaseIndex + 1 < this.campaign.phases.length &&
+      sec >= this.campaign.phases[this.currentPhaseIndex + 1].startSec
     ) {
       this.currentPhaseIndex++;
-      const next = BALANCE.phases[this.currentPhaseIndex];
+      const next = this.campaign.phases[this.currentPhaseIndex];
       this.spawnPauseRemaining = next.spawnPauseMs;
       this.spawnCd = Math.max(this.spawnCd, next.spawnPauseMs > 0 ? 150 : 0);
       this.atmosphere.transitionTo(next.atmosphere, next.transitionMs);
@@ -1164,6 +1297,7 @@ export class GameScene extends Phaser.Scene {
 
   // --------------------------------------------------------------- weapons
   private updateWeapon(dms: number): void {
+    if (!(this.upgradeLevels.ma5 ?? 0)) return;
     this.fireCd -= dms;
     if (this.fireCd > 0) return;
     const target = this.nearestEnemy(FIRE_RANGE);
@@ -1949,8 +2083,20 @@ export class GameScene extends Phaser.Scene {
     this.deathFx.setParticleTint(0x9dff6a);
     this.deathFx.explode(40, this.player.x, this.player.y);
     this.cameras.main.shake(300, 0.012);
+    const saveRes = recordMatchEnd({
+      kills: this.kills,
+      survivalMs: this.elapsed,
+      victory: false,
+      campaignId: this.activeCampaignId,
+    });
     this.time.delayedCall(900, () =>
-      this.hud().showGameOver({ time: this.elapsed, level: this.level, kills: this.kills, subtitle }),
+      this.hud().showGameOver({
+        time: this.elapsed,
+        level: this.level,
+        kills: this.kills,
+        subtitle,
+        creditsEarned: saveRes.creditsEarned,
+      }),
     );
   }
 }

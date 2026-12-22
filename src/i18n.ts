@@ -1,4 +1,6 @@
 import type { PhaseKey, RadioMessageKey, RadioSpeaker } from './balance';
+import type { CampaignId } from './campaigns/types';
+import type { CharacterId } from './characters';
 
 export type Lang = 'it' | 'en';
 
@@ -34,6 +36,49 @@ export interface Strings {
     prompt: string;
     promptTouch: string;
   };
+  collection: {
+    subtitle: string;
+    campaignsLabel: string;
+    comingSoon: string;
+    charactersBtn: (unlocked: number, total: number) => string;
+    saveBtn: string;
+    deployBtn: string;
+    recordsLine: (credits: number, bestKills: number, bestTime: string) => string;
+    equippedLabel: string;
+    campaigns: Record<CampaignId, { name: string; subtitle: string }>;
+  };
+  roster: {
+    title: string;
+    subtitle: string;
+    unlockedCount: (unlocked: number, total: number) => string;
+    selectedBadge: string;
+    availableBadge: string;
+    lockedBadge: string;
+    startingWeapon: string;
+    perkLabel: string;
+    requirementPrefix: string;
+    unlockReqHalo1: string;
+    backBtn: string;
+    deployBtn: string;
+    lockedToast: string;
+    unlockedVictoryBanner: (name: string) => string;
+  };
+  characters: Record<CharacterId, { name: string; title: string; perk: string }>;
+  saveModal: {
+    title: string;
+    credits: string;
+    unlocked: string;
+    bestKills: string;
+    bestTime: string;
+    exportBtn: string;
+    importBtn: string;
+    closeBtn: string;
+    exportCopied: string;
+    exportPrompt: string;
+    importPrompt: string;
+    importSuccess: string;
+    importInvalid: string;
+  };
   hud: {
     shield: string;
     health: string;
@@ -55,12 +100,18 @@ export interface Strings {
     extractionZoneWorld: string;
     preBossWarning: (sec: number) => string;
     pauseBtn: string;
+    camoActive: (sec: string) => string;
+    camoReady: string;
+    camoCooldown: (sec: number) => string;
+    menuBtn: string;
   };
   pause: {
     title: string;
     resume: string;
     resumeTouch: string;
     restart: string;
+    menuBtn: string;
+    saveBtn: string;
     audioOn: string;
     audioMuted: string;
   };
@@ -111,12 +162,16 @@ export interface Strings {
     timeoutSubtitle: string;
     stats: (time: string, level: number, kills: number) => string;
     restart: string;
+    menuBtn: string;
+    creditsEarned: (amount: number) => string;
   };
   victory: {
     title: string;
     subtitle: string;
     stats: (time: string, level: number, kills: number) => string;
     replay: string;
+    menuBtn: string;
+    creditsEarned: (amount: number) => string;
   };
   items: Record<ItemKey, ItemStrings>;
   evolutions: Record<EvoKey, { name: string; desc: string }>;
@@ -130,6 +185,65 @@ const STRINGS: Record<Lang, Strings> = {
       controlsTouch: 'TRASCINA OVUNQUE: Muovi   ·   TOCCA: Potenziamenti e Audio',
       prompt: 'CLICCA O PREMI UN TASTO PER INIZIARE',
       promptTouch: 'TOCCA LO SCHERMO PER INIZIARE',
+    },
+    collection: {
+      subtitle: 'COLLECTION · DIFESA ORBITALE',
+      campaignsLabel: 'CAMPAGNE',
+      comingSoon: 'IN ARRIVO',
+      charactersBtn: (unlocked, total) => `PERSONAGGI (${unlocked}/${total})`,
+      saveBtn: 'SALVATAGGIO',
+      deployBtn: 'INIZIA MISSIONE',
+      recordsLine: (credits, bestKills, bestTime) =>
+        `CREDITI: ${credits}   ·   RECORD UCCISIONI: ${bestKills}   ·   MIGLIOR TEMPO: ${bestTime}`,
+      equippedLabel: 'OPERATIVO',
+      campaigns: {
+        halo1: { name: 'HALO 1', subtitle: 'INSTALLAZIONE 04' },
+        halo2: { name: 'HALO 2', subtitle: 'NUOVA MOMBASA' },
+        halo3: { name: 'HALO 3', subtitle: "L'ARCA" },
+      },
+    },
+    roster: {
+      title: 'LISTA PERSONAGGI',
+      subtitle: 'Scegli il tuo operativo prima di scendere in campo',
+      unlockedCount: (unlocked, total) => `SBLOCCATI ${unlocked}/${total}`,
+      selectedBadge: '★ SELEZIONATO',
+      availableBadge: 'DISPONIBILE',
+      lockedBadge: '🔒 BLOCCATO',
+      startingWeapon: 'ARMA INIZIALE',
+      perkLabel: 'TRATTO',
+      requirementPrefix: 'REQUISITO',
+      unlockReqHalo1: 'Finisci il primo livello (Halo 1)',
+      backBtn: '← HUB',
+      deployBtn: 'INIZIA MISSIONE',
+      lockedToast: 'Personaggio bloccato: finisci il primo livello (Halo 1)!',
+      unlockedVictoryBanner: (name) => `★ PERSONAGGIO SBLOCCATO: ${name} ★`,
+    },
+    characters: {
+      chief: {
+        name: 'MASTER CHIEF',
+        title: 'SPARTAN-117',
+        perk: 'Fortuna dello Spartan: ricarica scudo più rapida (-15% attesa, +10% velocità).',
+      },
+      arbiter: {
+        name: 'ARBITER',
+        title: "THEL 'VADAM",
+        perk: 'Mimetizzazione Attiva: 2.5s invisibile (+25% vel., immune ai contatti) alla rottura scudo (CD 14s).',
+      },
+    },
+    saveModal: {
+      title: 'SALVATAGGIO & RECORD',
+      credits: 'CREDITI TOTALI',
+      unlocked: 'PERSONAGGI',
+      bestKills: 'RECORD UCCISIONI',
+      bestTime: 'MIGLIOR TEMPO',
+      exportBtn: 'ESPORTA CODICE JSON',
+      importBtn: 'IMPORTA CODICE JSON',
+      closeBtn: 'CHIUDI',
+      exportCopied: 'Codice copiato negli appunti!',
+      exportPrompt: 'Copia questo codice JSON per salvare i tuoi progressi:',
+      importPrompt: 'Incolla qui il codice JSON di salvataggio:',
+      importSuccess: 'Salvataggio importato con successo!',
+      importInvalid: 'Codice JSON non valido o corrotto.',
     },
     hud: {
       shield: 'SCUDO',
@@ -152,12 +266,18 @@ const STRINGS: Record<Lang, Strings> = {
       extractionZoneWorld: "PUNTO D'ESTRAZIONE",
       preBossWarning: (s) => `⚠ ANOMALIA CUSTODE — ATTACCO TRA ${s}s ⚠`,
       pauseBtn: '⏸ PAUSA',
+      camoActive: (sec) => `◈ MIMETIZZAZIONE: ${sec}s`,
+      camoReady: '◈ MIMETIZZAZIONE: PRONTA',
+      camoCooldown: (sec) => `◈ MIMETIZZAZIONE: ${sec}s CD`,
+      menuBtn: 'MENU COLLECTION',
     },
     pause: {
       title: 'IN PAUSA',
       resume: 'RIPRENDI  [ESC / P]',
       resumeTouch: 'RIPRENDI',
       restart: 'RICOMINCIA',
+      menuBtn: 'MENU COLLECTION',
+      saveBtn: 'SALVATAGGIO JSON',
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTO  [M]',
     },
@@ -226,6 +346,8 @@ const STRINGS: Record<Lang, Strings> = {
       stats: (time, level, kills) =>
         `TEMPO SOPRAVVISSUTO   ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       restart: 'RESTART  [R]',
+      menuBtn: 'MENU COLLECTION',
+      creditsEarned: (amount) => `+${amount} CREDITI`,
     },
     victory: {
       title: 'MISSIONE COMPLETATA',
@@ -233,6 +355,8 @@ const STRINGS: Record<Lang, Strings> = {
       stats: (time, level, kills) =>
         `TEMPO DI MISSIONE     ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       replay: 'RIGIOCA  [R]',
+      menuBtn: 'MENU COLLECTION',
+      creditsEarned: (amount) => `+${amount} CREDITI`,
     },
     items: {
       ma5: {
@@ -352,6 +476,65 @@ const STRINGS: Record<Lang, Strings> = {
       prompt: 'CLICK OR PRESS ANY KEY TO DEPLOY',
       promptTouch: 'TAP ANYWHERE TO DEPLOY',
     },
+    collection: {
+      subtitle: 'COLLECTION · ORBITAL DEFENSE',
+      campaignsLabel: 'CAMPAIGNS',
+      comingSoon: 'COMING SOON',
+      charactersBtn: (unlocked, total) => `CHARACTERS (${unlocked}/${total})`,
+      saveBtn: 'SAVE DATA',
+      deployBtn: 'DEPLOY MISSION',
+      recordsLine: (credits, bestKills, bestTime) =>
+        `CREDITS: ${credits}   ·   BEST KILLS: ${bestKills}   ·   BEST TIME: ${bestTime}`,
+      equippedLabel: 'OPERATIVE',
+      campaigns: {
+        halo1: { name: 'HALO 1', subtitle: 'INSTALLATION 04' },
+        halo2: { name: 'HALO 2', subtitle: 'NEW MOMBASA' },
+        halo3: { name: 'HALO 3', subtitle: 'THE ARK' },
+      },
+    },
+    roster: {
+      title: 'CHARACTER ROSTER',
+      subtitle: 'Choose your operative before deploying',
+      unlockedCount: (unlocked, total) => `UNLOCKED ${unlocked}/${total}`,
+      selectedBadge: '★ SELECTED',
+      availableBadge: 'AVAILABLE',
+      lockedBadge: '🔒 LOCKED',
+      startingWeapon: 'STARTING WEAPON',
+      perkLabel: 'TRAIT',
+      requirementPrefix: 'REQUIREMENT',
+      unlockReqHalo1: 'Finish the first level (Halo 1)',
+      backBtn: '← HUB',
+      deployBtn: 'DEPLOY MISSION',
+      lockedToast: 'Character locked: finish the first level (Halo 1)!',
+      unlockedVictoryBanner: (name) => `★ CHARACTER UNLOCKED: ${name} ★`,
+    },
+    characters: {
+      chief: {
+        name: 'MASTER CHIEF',
+        title: 'SPARTAN-117',
+        perk: "Spartan's Luck: faster shield recharge (-15% delay, +10% speed).",
+      },
+      arbiter: {
+        name: 'ARBITER',
+        title: "THEL 'VADAM",
+        perk: 'Active Camo: 2.5s cloak (+25% speed, contact immunity) on shield break (CD 14s).',
+      },
+    },
+    saveModal: {
+      title: 'SAVE DATA & RECORDS',
+      credits: 'TOTAL CREDITS',
+      unlocked: 'CHARACTERS',
+      bestKills: 'BEST KILLS',
+      bestTime: 'BEST TIME',
+      exportBtn: 'EXPORT JSON CODE',
+      importBtn: 'IMPORT JSON CODE',
+      closeBtn: 'CLOSE',
+      exportCopied: 'Code copied to clipboard!',
+      exportPrompt: 'Copy this JSON code to back up your progress:',
+      importPrompt: 'Paste your JSON save code here:',
+      importSuccess: 'Save data imported successfully!',
+      importInvalid: 'Invalid or corrupted JSON code.',
+    },
     hud: {
       shield: 'SHIELD',
       health: 'HEALTH',
@@ -373,12 +556,18 @@ const STRINGS: Record<Lang, Strings> = {
       extractionZoneWorld: 'EXTRACTION POINT',
       preBossWarning: (s) => `⚠ CUSTODIAN ANOMALY — ENGAGING IN ${s}s ⚠`,
       pauseBtn: '⏸ PAUSE',
+      camoActive: (sec) => `◈ ACTIVE CAMO: ${sec}s`,
+      camoReady: '◈ ACTIVE CAMO: READY',
+      camoCooldown: (sec) => `◈ ACTIVE CAMO: ${sec}s CD`,
+      menuBtn: 'COLLECTION MENU',
     },
     pause: {
       title: 'PAUSED',
       resume: 'RESUME  [ESC / P]',
       resumeTouch: 'RESUME',
       restart: 'RESTART',
+      menuBtn: 'COLLECTION MENU',
+      saveBtn: 'JSON SAVE DATA',
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTED  [M]',
     },
@@ -447,6 +636,8 @@ const STRINGS: Record<Lang, Strings> = {
       stats: (time, level, kills) =>
         `TIME SURVIVED   ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       restart: 'RESTART  [R]',
+      menuBtn: 'COLLECTION MENU',
+      creditsEarned: (amount) => `+${amount} CREDITS`,
     },
     victory: {
       title: 'MISSION COMPLETE',
@@ -454,6 +645,8 @@ const STRINGS: Record<Lang, Strings> = {
       stats: (time, level, kills) =>
         `MISSION TIME    ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       replay: 'PLAY AGAIN  [R]',
+      menuBtn: 'COLLECTION MENU',
+      creditsEarned: (amount) => `+${amount} CREDITS`,
     },
     items: {
       ma5: {

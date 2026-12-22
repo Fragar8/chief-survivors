@@ -32,6 +32,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('flood2grosso', 'assets/flood2grosso.png');
     this.load.image('drone2', 'assets/drone2.png');
     this.load.image('drone2shield', 'assets/drone2shield.png');
+    this.load.image('arbiter', 'assets/arbiter.png');
   }
 
   create(): void {

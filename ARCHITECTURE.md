@@ -61,8 +61,9 @@ npm run preview    # Anteprima locale del build in dist/
 - **Repository**: `https://github.com/Fragar8/chief-survivors`
 - **URL online**: `https://fragar8.github.io/chief-survivors/`
 - **URL con ambienti di test abilitati**: `https://fragar8.github.io/chief-survivors/?test=1`
-- **Branch**:
-  - **`main`**: branch principale che contiene **tutto il codice aggiornato** (campagna 4 fasi, sprite v2 `chief2`/`grunt2`/`jackal2`/`elite2*`/`hunter2`/`flood2*`/`drone2*`, radio HUD, pausa, bossfight Custode, Fuga Finale e ottimizzazioni mobile).
+- **Branch e Tag**:
+  - **`main`** (tag **`v2-halo1`**): snapshot stabile Halo 1 solo attualmente online su GitHub Pages.
+  - **`v3-collection`**: branch di sviluppo della **Chief Survivors Collection** (multi-campagna Halo 1/2/3, multi-personaggio Master Chief/Arbiter con pagina dedicata e sblocchi, `saveManager.ts` JSON su `localStorage`).
   - Tag **`v1-classic`** (`f7806ae`): snapshot storico della vecchia versione v1 (sprite classici, Brute/Super Brute).
 - **Deploy**: `.github/workflows/deploy-pages.yml` ascolta `branches: ['main']` e pubblica automaticamente `dist/` su GitHub Pages ad ogni push su `main`.
 
@@ -81,6 +82,7 @@ chief_survivors/
 │   ├── manifest.webmanifest   # Metadati PWA / fullscreen mobile
 │   └── assets/                # UNICA sorgente degli sprite runtime (copiati in dist/ da Vite)
 │       ├── chief2.png         # Protagonista (attivo)
+│       ├── arbiter.png        # Arbiter (sbloccabile completando Halo 1)
 │       ├── grunt2.png         # Grunt (attivo)
 │       ├── jackal2.png        # Jackal con scudo (attivo)
 │       ├── elite2fucile.png   # Elite fucile (attivo)
@@ -101,6 +103,12 @@ chief_survivors/
 └── src/
     ├── main.ts                # Bootstrap Phaser, fitViewport() mobile, pulsante fullscreen #fs-btn
     ├── balance.ts             # UNICO file di configurazione per tutti i numeri di bilanciamento, nemici, fasi, drop, armi
+    ├── characters.ts          # Personaggi giocabili (Master Chief, Arbiter + Active Camo + requisiti sblocco)
+    ├── saveManager.ts         # Salvataggio persistente JSON su localStorage ('chief_survivors_save') + export/import
+    ├── campaigns/
+    │   ├── types.ts           # Interfacce CampaignConfig, CampaignId ('halo1'|'halo2'|'halo3')
+    │   ├── halo1.ts           # Campagna Halo 1 — Installazione 04 (estratta da BALANCE)
+    │   └── index.ts           # Registro campagne (Halo 1 giocabile, Halo 2/3 'coming_soon')
     ├── upgrades.ts            # Catalogo 6 armi, 8 passivi, 6 ricette di evoluzione, chiavi icone
     ├── i18n.ts                # Rilevamento lingua browser e dizionari IT / EN
     ├── input.ts               # Tastiera globale (sganciata da pausa Phaser) + joystick touch flottante
