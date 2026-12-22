@@ -62,9 +62,9 @@ npm run preview    # Anteprima locale del build in dist/
 - **URL online**: `https://fragar8.github.io/chief-survivors/`
 - **URL con ambienti di test abilitati**: `https://fragar8.github.io/chief-survivors/?test=1`
 - **Branch**:
-  - `main` (`f7806ae`): versione precedente/classica **conservata intatta** (sprite v1, Brute/Super Brute).
-  - `dev` (`a0a56b1`+): versione attuale con campagna 4 fasi, sprite v2 (`chief2`, `grunt2`, `jackal2`, `elite2*`, `hunter2`, `flood2*`, `drone2*`), radio HUD, bossfight Custode e Fuga Finale.
-- **Deploy**: `.github/workflows/deploy-pages.yml` ascolta `branches: ['dev']` e l'environment GitHub `github-pages` ha policy abilitata sia per `dev` sia per `main`.
+  - **`main`**: branch principale che contiene **tutto il codice aggiornato** (campagna 4 fasi, sprite v2 `chief2`/`grunt2`/`jackal2`/`elite2*`/`hunter2`/`flood2*`/`drone2*`, radio HUD, pausa, bossfight Custode, Fuga Finale e ottimizzazioni mobile).
+  - Tag **`v1-classic`** (`f7806ae`): snapshot storico della vecchia versione v1 (sprite classici, Brute/Super Brute).
+- **Deploy**: `.github/workflows/deploy-pages.yml` ascolta `branches: ['main']` e pubblica automaticamente `dist/` su GitHub Pages ad ogni push su `main`.
 
 > Su Windows, se `git` o `gh` non sono nel PATH standard della shell:
 > `$env:Path = "C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI;" + $env:Path`
@@ -76,7 +76,7 @@ npm run preview    # Anteprima locale del build in dist/
 ```text
 chief_survivors/
 ├── .github/workflows/
-│   └── deploy-pages.yml       # Build & deploy automatico su GitHub Pages (branch: dev)
+│   └── deploy-pages.yml       # Build & deploy automatico su GitHub Pages (branch: main)
 ├── public/
 │   ├── manifest.webmanifest   # Metadati PWA / fullscreen mobile
 │   └── assets/                # UNICA sorgente degli sprite runtime (copiati in dist/ da Vite)
@@ -173,6 +173,9 @@ Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`
 - `maxActive` / `minSpawnIntervalMs`: limitano gli spawn naturali per fase (es. `hunter` in Fase 2: max 2 simultanei, minimo 24s tra spawn).
 - `splitCount` / `splitBlastRadius`: alla morte esplode e genera parassiti figli (`floodCarrier` → 4 `floodInfection`).
 - `isMiniBoss` / `isCustomBoss`: `hunter` ha barra HP sopra la testa; `custodian` usa IA dedicata (`CustodianSystem`) e barra HP fissa in alto nell'HUD.
+- **Ottimizzazione GPU mobile sui Flood**: in `GameScene.killEnemy()` e `triggerBossPhase()`, qualsiasi nemico con `def.kind.startsWith('flood')` non genera particellari di morte né cerchi esplosivi in `ADD` (restano audio e split dei 4 parassiti dei Carrier).
+- **Targeting visibile a schermo**: `GameScene.isEnemyOnScreen()` filtra il bersaglio in base a `cameras.main.worldView` per evitare che le armi (MA5, Granata, Needler, Laser, Drone, Custode alleato) sparino a nemici ancora fuori schermo su mobile (`zoom: 1.35`).
+- **Menu Pausa**: `HudScene` espone il pulsante `⏸ PAUSA` (a destra della barra Scudo) e i tasti `P` / `ESC` con pulsanti Riprendi, Audio e Ricomincia.
 
 ### 5.3 Drop e Pool Gemme XP (`WorldDrops.ts` + `GameScene.ts`)
 - **Casse sulla mappa**: si aprono camminandoci sopra (no sparo richiesto).
@@ -188,7 +191,7 @@ Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`
 - Partita: `510s` (`08:30`) fino al tradimento del Custode.
 - Custode: `45000 HP`, `preBossPauseMs: 6000`, `summonCooldownMs: 3600` (3–5 droni, cap 14, spawnati fuori schermo).
 - Fuga finale: `45s`, distanza `2400px`, raggio `115px`, hold `2s`, spawn fitto (`130ms`, batch `11`, burst iniziale `36`, `enemies.maxActive: 950`).
-- Drop/cure: `medkitHealRatio: 0.4`, `maxCrates: 7`, `crateSpawnIntervalMs: 14500`, `maxChests: 4`, `maxActivePickups: 9`.
+- Drop/cure: `medkitHealRatio: 0.45`, `maxCrates: 7`, `crateSpawnIntervalMs: 14500`, `maxChests: 4`, `maxActivePickups: 12`, `cratePickupChance: 0.6`.
 
 ---
 
@@ -226,4 +229,4 @@ Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`
   3. Aggiungi testi IT/EN in `src/i18n.ts` e icona procedurale in `BootScene.makeIcons()` (o PNG in `public/assets/`).
   4. Implementa la logica in `GameScene.ts` o `ExtraWeapons.ts` e collega il caso in `GameScene.applyUpgrade()`.
 - **Pubblicare nuove modifiche online su GitHub Pages**:
-  - Committa e pusha sul branch `dev` (il workflow `.github/workflows/deploy-pages.yml` aggiornerà automaticamente `https://fragar8.github.io/chief-survivors/` senza toccare `main`).
+  - Tutto il codice attivo ora risiede su **`main`**: committa e pusha su `main` (il workflow `.github/workflows/deploy-pages.yml` aggiornerà automaticamente `https://fragar8.github.io/chief-survivors/`).

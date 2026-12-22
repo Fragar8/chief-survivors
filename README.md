@@ -1,25 +1,36 @@
 # Chief Survivors
 
-Top-down survival game inspired by Halo and Vampire Survivors, built with **Phaser 3**, **TypeScript**, and **Vite**.
+Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Survivors*, realizzato con **Phaser 3**, **TypeScript** e **Vite**.
 
-## Features
-- Infinite procedural sci-fi deck map with visor HUD and Motion Tracker radar
-- 6 active weapons with Lv 5 Evolutions, 8 passives, walk-over crates, pickups, and Brute supply chests
-- 8-minute survival countdown ending with a boss-phase purge event
-- Procedural Web Audio synthesizer and sci-fi particle effects
-- Auto IT / EN localization based on browser language
-- Responsive desktop & mobile controls
+> **Disclaimer:** Questo progetto è un **passatempo personale senza scopo di lucro**, creato esclusivamente per divertimento e apprendimento. Non ha alcuna finalità commerciale e non è affiliato, sponsorizzato o approvato da Microsoft, 343 Industries o Halo Studios. Tutti i marchi e i riferimenti citati appartengono ai rispettivi proprietari.
 
-## Controls
-- **Desktop:** `WASD` / Arrow keys to move, `1` / `2` / `3` or click to pick upgrades, `M` to toggle audio, `R` to restart
-- **Mobile:** Drag anywhere on screen (floating virtual joystick) to move, tap cards/buttons for upgrades, audio, and fullscreen
+**Gioca online:** https://fragar8.github.io/chief-survivors/
+**Con ambienti di test:** https://fragar8.github.io/chief-survivors/?test=1
 
-## Development
+## Caratteristiche principali
+- Mappa sci-fi procedurale a scorrimento infinito con HUD in stile visore e radar *Motion Tracker*
+- Campagna continua a 4 fasi con conto alla rovescia (`08:30 → 00:00`), cambi d'atmosfera e messaggi radio rapidi:
+  1. **Sbarco** (Grunt e Jackal con scudo)
+  2. **Resistenza** (Elite e mini-boss Hunter)
+  3. **Flood** (Infection, Combat e Carrier esplosivi)
+  4. **Tradimento, Bossfight del Custode e Fuga Finale** (45s di emergenza ed estrazione al punto verde)
+- 6 armi attive con **Evoluzioni** al livello 5, 8 passivi, casse apribili passandoci sopra, cure/celle scudo/magneti e casse rifornimenti dorate
+- Audio procedurale sintetizzato via Web Audio API
+- Localizzazione automatica **IT / EN** in base alla lingua del browser
+- Supporto **desktop e mobile** (joystick touch flottante, zoom adattivo con targeting limitato allo schermo visibile, pulsante schermo intero, menu pausa e ottimizzazioni particellari sui Flood)
+
+## Comandi
+- **Desktop:** `WASD` / Frecce per muoversi · `1` / `2` / `3` o clic per i potenziamenti · `P` / `ESC` per la pausa · `M` per audio on/muto · `R` per ricominciare · `T` per il menu test (in dev o con `?test=1`)
+- **Mobile:** trascina ovunque per il joystick flottante · tocca carte e pulsanti per potenziamenti, pausa, audio e schermo intero
+
+## Sviluppo locale
 ```bash
 npm install
 npm run dev
 npm run build
 ```
 
-## GitHub Pages
-The repository includes `.github/workflows/deploy-pages.yml` and Vite `base: './'` so pushing to `main` automatically builds and publishes `dist/` to GitHub Pages (enable **Settings → Pages → Source: GitHub Actions**).
+Per i dettagli su architettura, bilanciamento, asset e linee guida di sviluppo consulta [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Deploy su GitHub Pages
+Il workflow `.github/workflows/deploy-pages.yml` compila e pubblica automaticamente `dist/` su GitHub Pages a ogni push sul branch **`main`**.

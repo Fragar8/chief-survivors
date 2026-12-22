@@ -794,7 +794,7 @@ export class GameScene extends Phaser.Scene {
     list.forEach((e, idx) => {
       if (!e.active) return;
       const def = e.getData('def') as EnemyDef;
-      if (def.kind !== 'floodCarrier') {
+      if (!def.kind.startsWith('flood')) {
         this.deathFx.setParticleTint(def.color);
         this.deathFx.explode(def.isMiniBoss ? 26 : def.radius >= 24 ? 18 : def.radius >= 17 ? 12 : 8, e.x, e.y);
         this.shardFx.setParticleTint([def.color, 0xffd35a, 0xffffff]);
@@ -1055,9 +1055,9 @@ export class GameScene extends Phaser.Scene {
     const def = e.getData('def') as EnemyDef;
     const ex = e.x;
     const ey = e.y;
-    const isBigFlood = def.kind === 'floodCarrier';
-    // Sui Flood Carrier evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga
-    if (!isBigFlood) {
+    const isFlood = def.kind.startsWith('flood');
+    // Sui Flood evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga
+    if (!isFlood) {
       this.deathFx.setParticleTint(def.color);
       const hexCount = def.isMiniBoss ? 34 : def.radius >= 24 ? 22 : def.radius >= 17 ? 14 : 10;
       const shardCount = def.isMiniBoss ? 26 : def.radius >= 24 ? 18 : def.radius >= 17 ? 11 : 7;
@@ -1075,7 +1075,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (def.splitCount && def.splitCount > 0) {
-      if (!isBigFlood) {
+      if (!isFlood) {
         const blastR = def.splitBlastRadius ?? 64;
         const ring = this.add
           .circle(ex, ey, blastR, 0xc8e842, 0.28)
