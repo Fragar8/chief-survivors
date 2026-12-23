@@ -231,7 +231,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   },
   custodian: {
     tex: 'custodianHostile',
-    hp: 45000,
+    hp: 75000,
     speed: 125,
     damage: 18,
     xp: 40,
@@ -351,10 +351,10 @@ export const BALANCE = {
     laserLength: 620,
     laserHalfWidth: 13,
     laserDamage: 18,
-    summonCooldownMs: 3600,
-    summonMinCount: 3,
-    summonMaxCount: 5,
-    maxSummonedSentinels: 14,
+    summonCooldownMs: 2200,
+    summonMinCount: 5,
+    summonMaxCount: 8,
+    maxSummonedSentinels: 26,
   },
 
   // ------------------------------------------------------- Fuga ed Estrazione

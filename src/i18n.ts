@@ -1,6 +1,7 @@
 import type { PhaseKey, RadioMessageKey, RadioSpeaker } from './balance';
 import type { CampaignId } from './campaigns/types';
 import type { CharacterId } from './characters';
+import type { ArchetypeId, UpcomingPassiveId, UpcomingWeaponId } from './grimoire';
 
 export type Lang = 'it' | 'en';
 
@@ -41,6 +42,7 @@ export interface Strings {
     campaignsLabel: string;
     comingSoon: string;
     charactersBtn: (unlocked: number, total: number) => string;
+    indexBtn: string;
     saveBtn: string;
     deployBtn: string;
     recordsLine: (credits: number, bestKills: number, bestTime: string) => string;
@@ -111,6 +113,7 @@ export interface Strings {
     title: string;
     resume: string;
     resumeTouch: string;
+    indexBtn: string;
     restart: string;
     menuBtn: string;
     saveBtn: string;
@@ -118,6 +121,25 @@ export interface Strings {
     audioMuted: string;
     musicOn: string;
     musicOff: string;
+  };
+  index: {
+    title: string;
+    subtitle: string;
+    tabEvolutions: (active: number, total: number) => string;
+    tabArchetypes: (total: number) => string;
+    badgeEvolved: string;
+    badgeReady: string;
+    badgeComingSoon: string;
+    badgeStep2: string;
+    ownedCount: (n: number, total: number) => string;
+    detailHint: string;
+    backBtn: string;
+    backHubBtn: string;
+    tier2Label: string;
+    tier3Label: string;
+    archetypes: Record<ArchetypeId, { name: string; tier2: string; tier3: string }>;
+    upcomingItems: Record<UpcomingWeaponId | UpcomingPassiveId, string>;
+    upcomingEvolutions: Record<UpcomingWeaponId, { name: string; desc: string }>;
   };
   messages: {
     survive: string;
@@ -195,6 +217,7 @@ const STRINGS: Record<Lang, Strings> = {
       campaignsLabel: 'CAMPAGNE',
       comingSoon: 'IN ARRIVO',
       charactersBtn: (unlocked, total) => `PERSONAGGI (${unlocked}/${total})`,
+      indexBtn: '◈ INDICE',
       saveBtn: 'SALVATAGGIO',
       deployBtn: 'INIZIA MISSIONE',
       recordsLine: (credits, bestKills, bestTime) =>
@@ -281,6 +304,7 @@ const STRINGS: Record<Lang, Strings> = {
       title: 'IN PAUSA',
       resume: 'RIPRENDI  [ESC / P]',
       resumeTouch: 'RIPRENDI',
+      indexBtn: '◈ INDICE  [I]',
       restart: 'RICOMINCIA',
       menuBtn: 'MENU COLLECTION',
       saveBtn: 'SALVATAGGIO JSON',
@@ -288,6 +312,82 @@ const STRINGS: Record<Lang, Strings> = {
       audioMuted: 'AUDIO: MUTO  [M]',
       musicOn: 'MUSICA: ON  [N]',
       musicOff: 'MUSICA: OFF  [N]',
+    },
+    index: {
+      title: '◈ INDICE',
+      subtitle: 'SINERGIE DI EVOLUZIONE (ARMA LV 5 + PASSIVO) & SET DI ARCHETIPO',
+      tabEvolutions: (active, total) => `EVOLUZIONI (${active}/${total})`,
+      tabArchetypes: (total) => `SET ARCHETIPO (${total})`,
+      badgeEvolved: '★ EVOLUTA',
+      badgeReady: '★ PRONTA',
+      badgeComingSoon: 'IN ARRIVO',
+      badgeStep2: 'IN ARRIVO · STEP 2',
+      ownedCount: (n, total) => `IN INVENTARIO: ${n}/${total}`,
+      detailHint: "Passa il mouse o tocca una sinergia per vedere l'effetto completo dell'evoluzione.",
+      backBtn: '← PAUSA  [ESC]',
+      backHubBtn: '← HUB  [ESC]',
+      tier2Label: '2/3',
+      tier3Label: '3/3',
+      archetypes: {
+        kinetic: {
+          name: 'CINETICO',
+          tier2: '+10% Probabilità Critico globale e +15% cadenza/velocità armi Cinetiche.',
+          tier3: 'Schegge Critiche: ogni colpo critico genera schegge (35% danno) sui nemici adiacenti.',
+        },
+        plasma: {
+          name: 'PLASMA',
+          tier2: '+30% danno agli scudi nemici e +15% raggio d’area armi Plasma.',
+          tier3: 'Instabilità al Plasma: i nemici colpiti subiscono +20% danno da tutte le fonti per 3s.',
+        },
+        heavy: {
+          name: 'PESANTE',
+          tier2: '+18% danno armi Pesanti e +30% forza di knockback.',
+          tier3: 'Slancio Distruttivo: ogni kill con arma Pesante riduce di 0.2s il cooldown delle armi Pesanti.',
+        },
+        tech: {
+          name: 'TECH',
+          tier2: '+20% durata e portata per Droni, Torrette e Drenaggio Energetico.',
+          tier3: 'Rete Tattica: +15% rigenerazione scudo e -10% cooldown globale aggiuntivo.',
+        },
+      },
+      upcomingItems: {
+        shotgun: 'FUCILE A POMPA M90',
+        sniper: 'FUCILE DI PRECISIONE SRS99',
+        rocket: 'LANCIARAZZI M41 SPNKr',
+        hammer: 'MARTELLO GRAVITAZIONALE',
+        turret: 'TORRETTA AIE-486H',
+        powerDrain: 'DRENAGGIO ENERGETICO',
+        crit: 'VISORE VISR TATTICO',
+        cooldown: 'CONDENSATORE FORERUNNER',
+        armor: 'CORAZZA IN TITANIO-A',
+        duration: 'NUCLEO A FUSIONE MJOLNIR',
+      },
+      upcomingEvolutions: {
+        shotgun: {
+          name: 'SCATTERSHOT Z-180',
+          desc: 'IN ARRIVO: schegge di luce solida rimbalzanti (ricochet) ad alto knockback con micro-boost velocità.',
+        },
+        sniper: {
+          name: 'RAGGIO BINARIO Z-750',
+          desc: 'IN ARRIVO: doppio raggio perforante a critico garantito con esplosione all’uccisione.',
+        },
+        rocket: {
+          name: 'LANCIAMISSILI MLRS-2 HYDRA',
+          desc: 'IN ARRIVO: salva rapida di 4 mini-missili a guida multipla con esplosione ad area e knockback.',
+        },
+        hammer: {
+          name: 'PUGNO DI RUKT',
+          desc: 'IN ARRIVO: doppia onda gravitazionale pesante che respinge e rallenta i nemici (scala con Corazza).',
+        },
+        turret: {
+          name: 'TORRETTA GAUSS M68',
+          desc: 'IN ARRIVO: torrette Gauss perforanti ad alta cadenza e lunga durata (scala con Nucleo a Fusione).',
+        },
+        powerDrain: {
+          name: 'CAMPO RIGENERATORE',
+          desc: 'IN ARRIVO: impulsi EMP rapidi con fulmini ad arco e campo verde rigenerante legato alla Salute Max.',
+        },
+      },
     },
     messages: {
       survive: "SOPRAVVIVI ALL'ASSALTO COVENANT",
@@ -489,6 +589,7 @@ const STRINGS: Record<Lang, Strings> = {
       campaignsLabel: 'CAMPAIGNS',
       comingSoon: 'COMING SOON',
       charactersBtn: (unlocked, total) => `CHARACTERS (${unlocked}/${total})`,
+      indexBtn: '◈ INDEX',
       saveBtn: 'SAVE DATA',
       deployBtn: 'DEPLOY MISSION',
       recordsLine: (credits, bestKills, bestTime) =>
@@ -575,6 +676,7 @@ const STRINGS: Record<Lang, Strings> = {
       title: 'PAUSED',
       resume: 'RESUME  [ESC / P]',
       resumeTouch: 'RESUME',
+      indexBtn: '◈ INDEX  [I]',
       restart: 'RESTART',
       menuBtn: 'COLLECTION MENU',
       saveBtn: 'JSON SAVE DATA',
@@ -582,6 +684,82 @@ const STRINGS: Record<Lang, Strings> = {
       audioMuted: 'AUDIO: MUTED  [M]',
       musicOn: 'MUSIC: ON  [N]',
       musicOff: 'MUSIC: OFF  [N]',
+    },
+    index: {
+      title: '◈ INDEX',
+      subtitle: 'EVOLUTION SYNERGIES (WEAPON LV 5 + PASSIVE) & ARCHETYPE SETS',
+      tabEvolutions: (active, total) => `EVOLUTIONS (${active}/${total})`,
+      tabArchetypes: (total) => `ARCHETYPE SETS (${total})`,
+      badgeEvolved: '★ EVOLVED',
+      badgeReady: '★ READY',
+      badgeComingSoon: 'COMING SOON',
+      badgeStep2: 'COMING SOON · STEP 2',
+      ownedCount: (n, total) => `EQUIPPED: ${n}/${total}`,
+      detailHint: 'Hover or tap any synergy to inspect the full evolution effect.',
+      backBtn: '← PAUSE  [ESC]',
+      backHubBtn: '← HUB  [ESC]',
+      tier2Label: '2/3',
+      tier3Label: '3/3',
+      archetypes: {
+        kinetic: {
+          name: 'KINETIC',
+          tier2: '+10% global Crit Chance and +15% Kinetic fire rate/speed.',
+          tier3: 'Crit Shrapnel: every critical hit sprays shrapnel (35% dmg) onto nearby enemies.',
+        },
+        plasma: {
+          name: 'PLASMA',
+          tier2: '+30% damage to enemy shields and +15% Plasma area radius.',
+          tier3: 'Plasma Instability: hit enemies become Vulnerable (+20% dmg from all sources for 3s).',
+        },
+        heavy: {
+          name: 'HEAVY',
+          tier2: '+18% Heavy weapon damage and +30% knockback force.',
+          tier3: 'Momentum: each Heavy weapon kill shaves 0.2s off Heavy cooldowns.',
+        },
+        tech: {
+          name: 'TECH',
+          tier2: '+20% duration and range for Drones, Turrets, and Power Drain.',
+          tier3: 'Tactical Network: +15% shield regen and an extra -10% global cooldown.',
+        },
+      },
+      upcomingItems: {
+        shotgun: 'M90 SHOTGUN',
+        sniper: 'SRS99 SNIPER RIFLE',
+        rocket: 'M41 SPNKr ROCKET LAUNCHER',
+        hammer: 'GRAVITY HAMMER',
+        turret: 'AIE-486H TURRET',
+        powerDrain: 'POWER DRAIN',
+        crit: 'TACTICAL VISR',
+        cooldown: 'FORERUNNER CAPACITOR',
+        armor: 'TITANIUM-A ARMOR',
+        duration: 'MJOLNIR FUSION CORE',
+      },
+      upcomingEvolutions: {
+        shotgun: {
+          name: 'Z-180 SCATTERSHOT',
+          desc: 'COMING SOON: ricocheting hardlight shards with heavy knockback and a micro speed boost.',
+        },
+        sniper: {
+          name: 'Z-750 BINARY RIFLE',
+          desc: 'COMING SOON: twin piercing beams with guaranteed crits and kill explosions.',
+        },
+        rocket: {
+          name: 'MLRS-2 HYDRA LAUNCHER',
+          desc: 'COMING SOON: rapid volley of 4 multi-lock mini-missiles with area blast and knockback.',
+        },
+        hammer: {
+          name: 'FIST OF RUKT',
+          desc: 'COMING SOON: double heavy gravity wave that knocks back and slows enemies (scales with Armor).',
+        },
+        turret: {
+          name: 'M68 GAUSS TURRET',
+          desc: 'COMING SOON: high-fire-rate piercing Gauss turrets with extended duration (scales with Fusion Core).',
+        },
+        powerDrain: {
+          name: 'REGENERATOR FIELD',
+          desc: 'COMING SOON: faster EMP arc-lightning pulses plus a green healing field tied to Max HP.',
+        },
+      },
     },
     messages: {
       survive: 'SURVIVE THE COVENANT ASSAULT',
