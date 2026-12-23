@@ -375,6 +375,25 @@ export const BALANCE = {
     ],
   },
 
+  // -------------------------------------------------------------------- Audio
+  audio: {
+    sfxMasterVolume: 0.38,
+    musicVolume: 0.2,
+    musicFadeInSec: 0.45,
+    musicFadeOutSec: 0.55,
+    musicDuckVolumeMul: 0.35,
+    musicDuckFilterHz: 650,
+    musicNormalFilterHz: 20000,
+    musicTrackCandidates: [
+      'assets/music/theme.mp3',
+      'assets/music/theme.ogg',
+      'assets/music/theme.wav',
+      'assets/music/bgm.mp3',
+      'assets/music/bgm.ogg',
+      'assets/music/bgm.wav',
+    ] as readonly string[],
+  },
+
   // ------------------------------------------------------------------ Giocatore
   player: {
     maxHp: 100, // salute iniziale massima

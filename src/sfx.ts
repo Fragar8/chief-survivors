@@ -1,8 +1,11 @@
+import { BALANCE } from './balance';
+
 /**
  * Sintetizzatore audio procedurale basato su Web Audio API (nessun file MP3/WAV esterno).
  *
  * Architettura del grafo audio:
- *   oscillatori / noise buffer -> filtri / gain inviluppo -> masterGain -> DynamicsCompressor -> speaker
+ *   oscillatori / noise buffer -> filtri / gain inviluppo -> masterGain (SFX) -> outputGain (mute globale) -> DynamicsCompressor -> speaker
+ *   musica (src/music.ts) -----------------------------------------------------> outputGain (mute globale) -> DynamicsCompressor -> speaker
  *
  * Nota browser: l'AudioContext parte `suspended` finché non avviene una gesture dell'utente,
  * quindi registriamo listener globali di sblocco al primo click/tasto/touch.
@@ -10,8 +13,11 @@
 export class SoundSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private outputGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
+  private unlockListeners = new Set<() => void>();
+  private suspendedByVisibility = false;
   // Rate-limiting (ms) per evitare clipping quando armi rapide sparano molti colpi insieme
   private lastShootAt = 0;
   private lastNeedlerAt = 0;
@@ -55,6 +61,23 @@ export class SoundSynth {
       if (nav.userActivation?.hasBeenActive) {
         this.unlock();
       }
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (!this.ctx) return;
+          if (document.hidden) {
+            if (this.ctx.state === 'running') {
+              this.suspendedByVisibility = true;
+              this.ctx.suspend().catch(() => {});
+            }
+          } else if (this.suspendedByVisibility) {
+            this.suspendedByVisibility = false;
+            this.ctx
+              .resume()
+              .then(() => this.notifyUnlock())
+              .catch(() => {});
+          }
+        });
+      }
     }
   }
 
@@ -67,22 +90,63 @@ export class SoundSynth {
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       const master = ctx.createGain();
-      master.gain.value = this.muted ? 0 : 0.38;
+      master.gain.value = BALANCE.audio.sfxMasterVolume;
+      const output = ctx.createGain();
+      output.gain.value = this.muted ? 0 : 1;
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.knee.value = 18;
       comp.ratio.value = 6;
       comp.attack.value = 0.003;
       comp.release.value = 0.12;
-      master.connect(comp);
+      master.connect(output);
+      output.connect(comp);
       comp.connect(ctx.destination);
 
       this.ctx = ctx;
       this.masterGain = master;
+      this.outputGain = output;
       this.noiseBuffer = this.createNoiseBuffer(ctx);
     }
     if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      this.ctx
+        .resume()
+        .then(() => this.notifyUnlock())
+        .catch(() => {});
+    } else if (this.ctx.state === 'running') {
+      this.notifyUnlock();
+    }
+  }
+
+  /** Bus di uscita globale condiviso (es. per `MusicPlayer`), soggetto al mute globale `[M]` e al compressore. */
+  getAudioBus(): { ctx: AudioContext; destination: GainNode } | null {
+    if (!this.ctx || !this.outputGain) return null;
+    return { ctx: this.ctx, destination: this.outputGain };
+  }
+
+  /** Registra un callback invocato quando l'AudioContext diventa `running`. Restituisce la funzione di unsubscribe. */
+  onUnlock(listener: () => void): () => void {
+    this.unlockListeners.add(listener);
+    if (this.ctx?.state === 'running') {
+      try {
+        listener();
+      } catch {
+        // Ignore listener errors
+      }
+    }
+    return () => {
+      this.unlockListeners.delete(listener);
+    };
+  }
+
+  private notifyUnlock(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    for (const listener of this.unlockListeners) {
+      try {
+        listener();
+      } catch {
+        // Ignore listener errors
+      }
     }
   }
 
@@ -96,8 +160,8 @@ export class SoundSynth {
 
   toggleMute(): boolean {
     this.muted = !this.muted;
-    if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.38, this.ctx.currentTime, 0.015);
+    if (this.ctx && this.outputGain) {
+      this.outputGain.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.015);
     }
     if (this.muted) this.stopShieldRecharge();
     return this.muted;
