@@ -1,36 +1,64 @@
-# Chief Survivors
+# Chief Survivors Collection
 
 Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Survivors*, realizzato con **Phaser 3**, **TypeScript** e **Vite**.
 
 > **Disclaimer:** Questo progetto è un **passatempo personale senza scopo di lucro**, creato esclusivamente per divertimento e apprendimento. Non ha alcuna finalità commerciale e non è affiliato, sponsorizzato o approvato da Microsoft, 343 Industries o Halo Studios. Tutti i marchi e i riferimenti citati appartengono ai rispettivi proprietari.
 
-**Gioca online:** https://fragar8.github.io/chief-survivors/
-**Con ambienti di test:** https://fragar8.github.io/chief-survivors/?test=1
+**Gioca online (versione standard):** https://fragar8.github.io/chief-survivors/ *(modalità produzione, senza menu/preset di test)*
+**Versione con ambienti di test (`?test=1`):** https://fragar8.github.io/chief-survivors/?test=1 *(abilita i preset rapidi nell'Hub e il menu `[T] TEST`)*
 
-## Caratteristiche principali
-- Mappa sci-fi procedurale a scorrimento infinito con HUD in stile visore e radar *Motion Tracker*
-- Campagna continua a 4 fasi con conto alla rovescia (`08:30 → 00:00`), cambi d'atmosfera e messaggi radio rapidi:
-  1. **Sbarco** (Grunt e Jackal con scudo)
-  2. **Resistenza** (Elite e mini-boss Hunter)
-  3. **Flood** (Infection, Combat e Carrier esplosivi)
-  4. **Tradimento, Bossfight del Custode e Fuga Finale** (45s di emergenza ed estrazione al punto verde)
-- 6 armi attive con **Evoluzioni** al livello 5, 8 passivi, casse apribili passandoci sopra, cure/celle scudo/magneti e casse rifornimenti dorate
+## Caratteristiche della Collection (condivise)
+- Hub **Collection** multi-campagna pensato per raccogliere Halo 1, Halo 2 e Halo 3 in un'unica app
+- **Lista Personaggi** dedicata:
+  - **Master Chief** *(sbloccato di default)*: fucile `MA5`, ricarica scudo più rapida (`-15%` attesa, `+10%` velocità)
+  - **Arbiter** *(oscurato e bloccato finché non si completa la campagna Halo 1)*: `Lama Energetica`, maggiore velocità/scudo e **Mimetizzazione Attiva** (`2.5s` invisibile, immune ai contatti, `+25%` velocità alla rottura dello scudo)
+- **Salvataggio persistente** (`localStorage`, chiave `chief_survivors_save`) in formato JSON con crediti totali, personaggi sbloccati, campagne completate, potenziamenti permanenti, record uccisioni e miglior tempo + pulsanti **Esporta / Importa codice JSON**
+- Mappa sci-fi procedurale a scorrimento infinito con HUD in stile visore (tema colore dinamico per personaggio) e radar *Motion Tracker*
+- Arsenale condiviso: **12 armi attive Halo** con **12 Evoluzioni** al livello 5, **12 passivi** (inclusi Critico, Cooldown, Armatura e Durata) e **4 Set di Archetipo** (`Cinetico`, `Plasma`, `Pesante`, `Tech` con bonus `2/3` e `3/3`) sull'inventario `6×2`
+- **INDICE (grimorio sinergie)** accessibile sia dal **menu iniziale (Hub Collection)** sia dal **Menu Pausa** (`◈ INDICE [I]`): griglia unica con tutte e **12 le evoluzioni** (6 attive con stato live in partita + 6 Step 2 `IN ARRIVO`) e tab dedicato ai **4 Set di Archetipo** (Cinetico, Plasma, Pesante, Tech)
 - Audio procedurale sintetizzato via Web Audio API + musica 8-bit in loop (`public/assets/music/theme.mp3`, toggle separato `[N]`, attenuazione/filtro automatico in Pausa e Level Up)
 - Localizzazione automatica **IT / EN** in base alla lingua del browser
 - Supporto **desktop e mobile** (joystick touch flottante, zoom adattivo con targeting limitato allo schermo visibile, pulsante schermo intero, menu pausa e ottimizzazioni particellari sui Flood)
 
+## Campagne
+
+### Halo 1 — Installazione 04 *(giocabile)*
+Campagna continua a 4 fasi con conto alla rovescia (`08:30 → 00:00`), cambi d'atmosfera e messaggi radio rapidi:
+1. **Sbarco** (`08:30 → 05:30`): Grunt e Jackal con scudo energetico
+2. **Resistenza** (`05:30 → 02:30`): Elite (fucile/spada) e mini-boss Hunter garantito a `4:30`
+3. **Flood** (`02:30 → 00:00`): pausa di 5s, nebbia verde/gialla, arrivo del **Custode alleato** e orda Flood (Infection, Combat umano/covenant, Carrier esplosivi)
+4. **Tradimento, Bossfight del Custode e Fuga Finale** (`00:00`): pausa di tensione di 6s, bossfight contro il Custode ostile (`75000 HP`, droni Sentinel scudati) e **Fuga di 45s** con estrazione restando `2s` nel cerchio verde
+
+*Completare Halo 1 sblocca l'**Arbiter** nella Lista Personaggi.*
+
+### Halo 2 — Nuova Mombasa *(in arrivo)*
+Slot predisposto in `src/campaigns/index.ts`.
+
+### Halo 3 — L'Arca *(in arrivo)*
+Slot predisposto in `src/campaigns/index.ts`.
+
 ## Comandi
-- **Desktop:** `WASD` / Frecce per muoversi · `1` / `2` / `3` o clic per i potenziamenti · `P` / `ESC` per la pausa · `M` per audio globale on/muto · `N` per musica on/off · `R` per ricominciare · `T` per il menu test (in dev o con `?test=1`)
+- **Desktop:** `WASD` / Frecce per muoversi · `1` / `2` / `3` o clic per i potenziamenti · `P` / `ESC` per la pausa · `I` (in hub o in pausa) per l'**INDICE** · `M` per audio globale on/muto · `N` per musica on/off · `R` per ricominciare · `T` per il menu test (in dev o con `?test=1`)
 - **Mobile:** trascina ovunque per il joystick flottante · tocca carte e pulsanti per potenziamenti, pausa, audio e schermo intero
 
+## Branch e Pubblicazione
+- **`main`**: versione pubblicata automaticamente su GitHub Pages (sia `https://fragar8.github.io/chief-survivors/` standard sia `https://fragar8.github.io/chief-survivors/?test=1` con strumenti di test).
+- **`v3-collection`**: branch di sviluppo attivo della Collection (periodicamente unito in `main` per la pubblicazione).
+- Tag storici: **`v1-classic`** (vecchia versione v1) e **`v2-halo1`** (snapshot solo Halo 1 pre-Collection).
+
 ## Sviluppo locale
+Richiede **Node.js `20.19+` o `22 LTS`** (richiesto da Vite 8 / TypeScript 7):
+
 ```bash
+nvm use 22
 npm install
 npm run dev
 npm run build
 ```
 
 Per i dettagli su architettura, bilanciamento, asset e linee guida di sviluppo consulta [ARCHITECTURE.md](ARCHITECTURE.md).
+Per la roadmap di sviluppo (`v3-collection`: 12 armi/passivi/evoluzioni Halo, 4 Set di Archetipo e future campagne Halo 2/3) consulta [ROADMAP.md](ROADMAP.md).
+Per il piano di porting multi-piattaforma (**Windows `.exe`**, **Linux / SteamOS / Steam Deck `.AppImage`** e **Android `.apk`**) consulta [PORTING_PLAN.md](PORTING_PLAN.md).
 
 ## Deploy su GitHub Pages
 Il workflow `.github/workflows/deploy-pages.yml` compila e pubblica automaticamente `dist/` su GitHub Pages a ogni push sul branch **`main`**.

@@ -1,14 +1,23 @@
 import type { PhaseKey, RadioMessageKey, RadioSpeaker } from './balance';
+import type { CampaignId } from './campaigns/types';
+import type { CharacterId } from './characters';
+import type { ArchetypeId, UpcomingPassiveId, UpcomingWeaponId } from './grimoire';
 
 export type Lang = 'it' | 'en';
 
 export type ItemKey =
   | 'ma5'
+  | 'shotgun'
+  | 'sniper'
   | 'grenade'
   | 'blade'
   | 'needler'
   | 'spartanLaser'
+  | 'rocket'
+  | 'hammer'
   | 'drone'
+  | 'turret'
+  | 'powerDrain'
   | 'fireRate'
   | 'damage'
   | 'speed'
@@ -17,9 +26,25 @@ export type ItemKey =
   | 'magnet'
   | 'multishot'
   | 'area'
+  | 'crit'
+  | 'cooldown'
+  | 'armor'
+  | 'duration'
   | 'medkit';
 
-export type EvoKey = 'ma5' | 'blade' | 'grenade' | 'needler' | 'spartanLaser' | 'drone';
+export type EvoKey =
+  | 'ma5'
+  | 'shotgun'
+  | 'sniper'
+  | 'blade'
+  | 'grenade'
+  | 'needler'
+  | 'spartanLaser'
+  | 'rocket'
+  | 'hammer'
+  | 'drone'
+  | 'turret'
+  | 'powerDrain';
 
 export interface ItemStrings {
   name: string;
@@ -33,6 +58,50 @@ export interface Strings {
     controlsTouch: string;
     prompt: string;
     promptTouch: string;
+  };
+  collection: {
+    subtitle: string;
+    campaignsLabel: string;
+    comingSoon: string;
+    charactersBtn: (unlocked: number, total: number) => string;
+    indexBtn: string;
+    saveBtn: string;
+    deployBtn: string;
+    recordsLine: (credits: number, bestKills: number, bestTime: string) => string;
+    equippedLabel: string;
+    campaigns: Record<CampaignId, { name: string; subtitle: string }>;
+  };
+  roster: {
+    title: string;
+    subtitle: string;
+    unlockedCount: (unlocked: number, total: number) => string;
+    selectedBadge: string;
+    availableBadge: string;
+    lockedBadge: string;
+    startingWeapon: string;
+    perkLabel: string;
+    requirementPrefix: string;
+    unlockReqHalo1: string;
+    backBtn: string;
+    deployBtn: string;
+    lockedToast: string;
+    unlockedVictoryBanner: (name: string) => string;
+  };
+  characters: Record<CharacterId, { name: string; title: string; perk: string }>;
+  saveModal: {
+    title: string;
+    credits: string;
+    unlocked: string;
+    bestKills: string;
+    bestTime: string;
+    exportBtn: string;
+    importBtn: string;
+    closeBtn: string;
+    exportCopied: string;
+    exportPrompt: string;
+    importPrompt: string;
+    importSuccess: string;
+    importInvalid: string;
   };
   hud: {
     shield: string;
@@ -57,16 +126,44 @@ export interface Strings {
     extractionZoneWorld: string;
     preBossWarning: (sec: number) => string;
     pauseBtn: string;
+    camoActive: (sec: string) => string;
+    camoReady: string;
+    camoCooldown: (sec: number) => string;
+    menuBtn: string;
   };
   pause: {
     title: string;
     resume: string;
     resumeTouch: string;
+    indexBtn: string;
     restart: string;
+    menuBtn: string;
+    saveBtn: string;
     audioOn: string;
     audioMuted: string;
     musicOn: string;
     musicOff: string;
+  };
+  index: {
+    title: string;
+    subtitle: string;
+    tabEvolutions: (active: number, total: number) => string;
+    tabArchetypes: (total: number) => string;
+    badgeEvolved: string;
+    badgeReady: string;
+    badgeActive: string;
+    badgeComingSoon: string;
+    badgeStep2: string;
+    ownedCount: (n: number, total: number) => string;
+    detailHint: string;
+    backBtn: string;
+    backHubBtn: string;
+    backLevelUpBtn: string;
+    tier2Label: string;
+    tier3Label: string;
+    archetypes: Record<ArchetypeId, { name: string; tier2: string; tier3: string }>;
+    upcomingItems: Record<UpcomingWeaponId | UpcomingPassiveId, string>;
+    upcomingEvolutions: Record<UpcomingWeaponId, { name: string; desc: string }>;
   };
   messages: {
     survive: string;
@@ -88,7 +185,9 @@ export interface Strings {
     finalEscapeBanner: string;
     autoMedkitOn: string;
     autoMedkitOff: string;
+    setActivated: (name: string, count: number) => string;
   };
+  archetypes: Record<ArchetypeId, { name: string; short: string; tier1: string; tier2: string }>;
   phases: Record<PhaseKey, { badge: string; banner: string }>;
   radio: {
     speakers: Record<RadioSpeaker, string>;
@@ -106,8 +205,14 @@ export interface Strings {
     readyEvo: (partner: string) => string;
     evoHint: (partner: string) => string;
     synergyEvo: (weapon: string) => string;
+    setUnlock: (name: string, count: number) => string;
     autoMedkitBtn: string;
     autoMedkitBtnTouch: string;
+    indexBtn: string;
+    indexBtnTouch: string;
+    skipBtn: string;
+    skipBtnTouch: string;
+    skippedHud: string;
   };
   gameOver: {
     title: string;
@@ -115,12 +220,16 @@ export interface Strings {
     timeoutSubtitle: string;
     stats: (time: string, level: number, kills: number) => string;
     restart: string;
+    menuBtn: string;
+    creditsEarned: (amount: number) => string;
   };
   victory: {
     title: string;
     subtitle: string;
     stats: (time: string, level: number, kills: number) => string;
     replay: string;
+    menuBtn: string;
+    creditsEarned: (amount: number) => string;
   };
   items: Record<ItemKey, ItemStrings>;
   evolutions: Record<EvoKey, { name: string; desc: string }>;
@@ -134,6 +243,66 @@ const STRINGS: Record<Lang, Strings> = {
       controlsTouch: 'TRASCINA OVUNQUE: Muovi   ·   TOCCA: Potenziamenti e Audio',
       prompt: 'CLICCA O PREMI UN TASTO PER INIZIARE',
       promptTouch: 'TOCCA LO SCHERMO PER INIZIARE',
+    },
+    collection: {
+      subtitle: 'COLLECTION · DIFESA ORBITALE',
+      campaignsLabel: 'CAMPAGNE',
+      comingSoon: 'IN ARRIVO',
+      charactersBtn: (unlocked, total) => `PERSONAGGI (${unlocked}/${total})`,
+      indexBtn: '◈ INDICE',
+      saveBtn: 'SALVATAGGIO',
+      deployBtn: 'INIZIA MISSIONE',
+      recordsLine: (credits, bestKills, bestTime) =>
+        `CREDITI: ${credits}   ·   RECORD UCCISIONI: ${bestKills}   ·   MIGLIOR TEMPO: ${bestTime}`,
+      equippedLabel: 'OPERATIVO',
+      campaigns: {
+        halo1: { name: 'HALO 1', subtitle: 'INSTALLAZIONE 04' },
+        halo2: { name: 'HALO 2', subtitle: 'NUOVA MOMBASA' },
+        halo3: { name: 'HALO 3', subtitle: "L'ARCA" },
+      },
+    },
+    roster: {
+      title: 'LISTA PERSONAGGI',
+      subtitle: 'Scegli il tuo operativo prima di scendere in campo',
+      unlockedCount: (unlocked, total) => `SBLOCCATI ${unlocked}/${total}`,
+      selectedBadge: '★ SELEZIONATO',
+      availableBadge: 'DISPONIBILE',
+      lockedBadge: '🔒 BLOCCATO',
+      startingWeapon: 'ARMA INIZIALE',
+      perkLabel: 'TRATTO',
+      requirementPrefix: 'REQUISITO',
+      unlockReqHalo1: 'Finisci il primo livello (Halo 1)',
+      backBtn: '← HUB',
+      deployBtn: 'INIZIA MISSIONE',
+      lockedToast: 'Personaggio bloccato: finisci il primo livello (Halo 1)!',
+      unlockedVictoryBanner: (name) => `★ PERSONAGGIO SBLOCCATO: ${name} ★`,
+    },
+    characters: {
+      chief: {
+        name: 'MASTER CHIEF',
+        title: 'SPARTAN-117',
+        perk: 'Fortuna dello Spartan: ricarica scudo più rapida (-15% attesa, +10% velocità).',
+      },
+      arbiter: {
+        name: 'ARBITER',
+        title: "THEL 'VADAM",
+        perk: 'Mimetizzazione Attiva: 2.5s invisibile (+25% vel., immune ai contatti) alla rottura scudo (CD 14s).',
+      },
+    },
+    saveModal: {
+      title: 'SALVATAGGIO & RECORD',
+      credits: 'CREDITI TOTALI',
+      unlocked: 'PERSONAGGI',
+      bestKills: 'RECORD UCCISIONI',
+      bestTime: 'MIGLIOR TEMPO',
+      exportBtn: 'ESPORTA CODICE JSON',
+      importBtn: 'IMPORTA CODICE JSON',
+      closeBtn: 'CHIUDI',
+      exportCopied: 'Codice copiato negli appunti!',
+      exportPrompt: 'Copia questo codice JSON per salvare i tuoi progressi:',
+      importPrompt: 'Incolla qui il codice JSON di salvataggio:',
+      importSuccess: 'Salvataggio importato con successo!',
+      importInvalid: 'Codice JSON non valido o corrotto.',
     },
     hud: {
       shield: 'SCUDO',
@@ -158,16 +327,101 @@ const STRINGS: Record<Lang, Strings> = {
       extractionZoneWorld: "PUNTO D'ESTRAZIONE",
       preBossWarning: (s) => `⚠ ANOMALIA CUSTODE — ATTACCO TRA ${s}s ⚠`,
       pauseBtn: '⏸ PAUSA',
+      camoActive: (sec) => `◈ MIMETIZZAZIONE: ${sec}s`,
+      camoReady: '◈ MIMETIZZAZIONE: PRONTA',
+      camoCooldown: (sec) => `◈ MIMETIZZAZIONE: ${sec}s CD`,
+      menuBtn: 'MENU COLLECTION',
     },
     pause: {
       title: 'IN PAUSA',
       resume: 'RIPRENDI  [ESC / P]',
       resumeTouch: 'RIPRENDI',
+      indexBtn: '◈ INDICE  [I]',
       restart: 'RICOMINCIA',
+      menuBtn: 'MENU COLLECTION',
+      saveBtn: 'SALVATAGGIO JSON',
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTO  [M]',
       musicOn: 'MUSICA: ON  [N]',
       musicOff: 'MUSICA: OFF  [N]',
+    },
+    index: {
+      title: '◈ INDICE',
+      subtitle: 'SINERGIE DI EVOLUZIONE (ARMA LV 5 + PASSIVO) & SET DI ARCHETIPO',
+      tabEvolutions: (active, total) => `EVOLUZIONI (${active}/${total})`,
+      tabArchetypes: (total) => `SET ARCHETIPO (${total})`,
+      badgeEvolved: '★ EVOLUTA',
+      badgeReady: '★ PRONTA',
+      badgeActive: 'ATTIVO',
+      badgeComingSoon: 'IN ARRIVO',
+      badgeStep2: 'ATTIVO',
+      ownedCount: (n, total) => `IN INVENTARIO: ${n}/${total}`,
+      detailHint: "Passa il mouse o tocca una sinergia per vedere l'effetto completo dell'evoluzione.",
+      backBtn: '← PAUSA  [ESC]',
+      backHubBtn: '← HUB  [ESC]',
+      backLevelUpBtn: '← SCELTA  [ESC]',
+      tier2Label: '2/3',
+      tier3Label: '3/3',
+      archetypes: {
+        kinetic: {
+          name: 'CINETICO',
+          tier2: '+10% Probabilità Critico globale e +15% cadenza/velocità armi Cinetiche.',
+          tier3: 'Schegge Critiche: ogni colpo critico genera schegge (35% danno) sui nemici adiacenti.',
+        },
+        plasma: {
+          name: 'PLASMA',
+          tier2: '+30% danno agli scudi nemici e +15% raggio d’area armi Plasma.',
+          tier3: 'Instabilità al Plasma: i nemici colpiti subiscono +20% danno da tutte le fonti per 3s.',
+        },
+        heavy: {
+          name: 'PESANTE',
+          tier2: '+18% danno armi Pesanti e +30% forza di knockback.',
+          tier3: 'Slancio Distruttivo: ogni kill con arma Pesante riduce di 0.2s il cooldown delle armi Pesanti.',
+        },
+        tech: {
+          name: 'TECH',
+          tier2: '+20% durata e portata per Droni, Torrette e Drenaggio Energetico.',
+          tier3: 'Rete Tattica: +15% rigenerazione scudo e -10% cooldown globale aggiuntivo.',
+        },
+      },
+      upcomingItems: {
+        shotgun: 'FUCILE A POMPA M90',
+        sniper: 'FUCILE DI PRECISIONE SRS99',
+        rocket: 'LANCIARAZZI M41 SPNKr',
+        hammer: 'MARTELLO GRAVITAZIONALE',
+        turret: 'TORRETTA AIE-486H',
+        powerDrain: 'DRENAGGIO ENERGETICO',
+        crit: 'VISORE VISR TATTICO',
+        cooldown: 'CONDENSATORE FORERUNNER',
+        armor: 'CORAZZA IN TITANIO-A',
+        duration: 'NUCLEO A FUSIONE MJOLNIR',
+      },
+      upcomingEvolutions: {
+        shotgun: {
+          name: 'SCATTERSHOT Z-180',
+          desc: 'IN ARRIVO: schegge di luce solida rimbalzanti (ricochet) ad alto knockback con micro-boost velocità.',
+        },
+        sniper: {
+          name: 'RAGGIO BINARIO Z-750',
+          desc: 'IN ARRIVO: doppio raggio perforante a critico garantito con esplosione all’uccisione.',
+        },
+        rocket: {
+          name: 'LANCIAMISSILI MLRS-2 HYDRA',
+          desc: 'IN ARRIVO: salva rapida di 4 mini-missili a guida multipla con esplosione ad area e knockback.',
+        },
+        hammer: {
+          name: 'PUGNO DI RUKT',
+          desc: 'IN ARRIVO: doppia onda gravitazionale pesante che respinge e rallenta i nemici (scala con Corazza).',
+        },
+        turret: {
+          name: 'TORRETTA GAUSS M68',
+          desc: 'IN ARRIVO: torrette Gauss perforanti ad alta cadenza e lunga durata (scala con Nucleo a Fusione).',
+        },
+        powerDrain: {
+          name: 'CAMPO RIGENERATORE',
+          desc: 'IN ARRIVO: impulsi EMP rapidi con fulmini ad arco e campo verde rigenerante legato alla Salute Max.',
+        },
+      },
     },
     messages: {
       survive: "SOPRAVVIVI ALL'ASSALTO COVENANT",
@@ -189,6 +443,33 @@ const STRINGS: Record<Lang, Strings> = {
       finalEscapeBanner: '⚠ CUSTODE DISTRUTTO — FASE 4: FUGA FINALE! ⚠',
       autoMedkitOn: 'AUTO KIT MEDICO ATTIVATO',
       autoMedkitOff: 'AUTO KIT MEDICO DISATTIVATO',
+      setActivated: (name, count) => `★ SET ${name} (${count}/3) ATTIVATO ★`,
+    },
+    archetypes: {
+      kinetic: {
+        name: 'CINETICO',
+        short: 'KIN',
+        tier1: '+10% critico globale e +15% cadenza armi Cinetiche.',
+        tier2: 'Schegge Critiche: i critici esplodono in schegge sui nemici vicini.',
+      },
+      plasma: {
+        name: 'PLASMA',
+        short: 'PLS',
+        tier1: '+30% danno agli scudi e +15% raggio d’area Plasma.',
+        tier2: 'Instabilità: i colpi Plasma applicano Vulnerabile (+20% danni).',
+      },
+      heavy: {
+        name: 'PESANTE',
+        short: 'HVY',
+        tier1: '+18% danno armi Pesanti e +30% spinta knockback.',
+        tier2: 'Slancio: le kill Pesanti riducono i cooldown Pesanti di 0.2s.',
+      },
+      tech: {
+        name: 'TECH',
+        short: 'TCH',
+        tier1: '+20% durata e portata per Droni, Torrette e Drenaggio.',
+        tier2: 'Rete Tattica: +15% ricarica scudo e -10% cooldown globale.',
+      },
     },
     phases: {
       landing: { badge: 'FASE 1 · SBARCO', banner: 'FASE 1 — SBARCO' },
@@ -224,8 +505,14 @@ const STRINGS: Record<Lang, Strings> = {
       readyEvo: (partner) => `★ PRONTO PER EVOLUZIONE (${partner})`,
       evoHint: (partner) => `EVO: + ${partner}`,
       synergyEvo: (weapon) => `★ SINERGIA EVOLUZIONE (${weapon})`,
+      setUnlock: (name, count) => `★ ATTIVA SET ${name} (${count}/3)`,
       autoMedkitBtn: '[A] ATTIVA SEMPRE KIT MEDICO AUTOMATICAMENTE',
       autoMedkitBtnTouch: 'ATTIVA SEMPRE KIT MEDICO AUTOMATICAMENTE',
+      indexBtn: '◈ INDICE  [I]',
+      indexBtnTouch: '◈ INDICE',
+      skipBtn: 'SALTA SCELTA  [X]',
+      skipBtnTouch: 'SALTA SCELTA',
+      skippedHud: 'SCELTA SALTATA',
     },
     gameOver: {
       title: 'SPARTAN CADUTO',
@@ -234,6 +521,8 @@ const STRINGS: Record<Lang, Strings> = {
       stats: (time, level, kills) =>
         `TEMPO SOPRAVVISSUTO   ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       restart: 'RESTART  [R]',
+      menuBtn: 'MENU COLLECTION',
+      creditsEarned: (amount) => `+${amount} CREDITI`,
     },
     victory: {
       title: 'MISSIONE COMPLETATA',
@@ -241,11 +530,27 @@ const STRINGS: Record<Lang, Strings> = {
       stats: (time, level, kills) =>
         `TEMPO DI MISSIONE     ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       replay: 'RIGIOCA  [R]',
+      menuBtn: 'MENU COLLECTION',
+      creditsEarned: (amount) => `+${amount} CREDITI`,
     },
     items: {
       ma5: {
         name: "MA5 FUCILE D'ASSALTO",
         desc: () => '+12% danno e +10% rateo al fucile MA5.',
+      },
+      shotgun: {
+        name: 'FUCILE A POMPA M90',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'SBLOCCA: cono ravvicinato di pallettoni ad alto knockback.'
+            : '+pallettoni, +danno, -ricarica del cono ravvicinato.',
+      },
+      sniper: {
+        name: 'CECCHINO SRS99',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'SBLOCCA: mira al nemico con più HP e perfora la linea (+25% crit).'
+            : '+danno perforante ad alto critico, -ricarica.',
       },
       grenade: {
         name: 'GRANATA AL PLASMA',
@@ -279,6 +584,20 @@ const STRINGS: Record<Lang, Strings> = {
               ? 'Spara 2 raggi perforanti simultanei! +danno e spessore.'
               : '+danno perforante, +spessore del raggio, -ricarica.',
       },
+      rocket: {
+        name: 'LANCIARAZZI M41 SPNKr',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'SBLOCCA: lancia razzi esplosivi verso il gruppo di nemici più denso.'
+            : "+danno, +raggio d'esplosione, -ricarica.",
+      },
+      hammer: {
+        name: 'MARTELLO GRAVITAZIONALE',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'SBLOCCA: schianto radiale ravvicinato con spinta (scala con armatura).'
+            : '+danno gravitazionale, +raggio, -ricarica.',
+      },
       drone: {
         name: 'DRONE SENTINELLA',
         desc: (lvl) =>
@@ -287,6 +606,22 @@ const STRINGS: Record<Lang, Strings> = {
             : lvl === 3 || lvl === 5
               ? '+1 drone sentinella orbitante, +danno, +cadenza.'
               : '+danno e cadenza dei droni sentinella.',
+      },
+      turret: {
+        name: 'TORRETTA AIE-486H',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'SBLOCCA: piazza una torretta UNSC autonoma a durata limitata.'
+            : lvl === 4
+              ? 'Fino a 2 torrette attive! +danno e cadenza.'
+              : '+danno e cadenza delle torrette schierate.',
+      },
+      powerDrain: {
+        name: 'DRENAGGIO ENERGETICO',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'SBLOCCA: impulsi EMP che rallentano i nemici e colpiscono x2 gli scudi.'
+            : '+danno EMP, +raggio di rallentamento, -ricarica.',
       },
       fireRate: {
         name: 'CARICATORE RAPIDO',
@@ -320,6 +655,22 @@ const STRINGS: Record<Lang, Strings> = {
         name: "AMPLIFICATORE D'AREA",
         desc: () => "+18% raggio d'esplosione e orbita delle armi.",
       },
+      crit: {
+        name: 'VISORE VISR TATTICO',
+        desc: () => '+7% probabilità critico e +20% danno critico.',
+      },
+      cooldown: {
+        name: 'CONDENSATORE FORERUNNER',
+        desc: () => '-9% tempo di ricarica di tutte le armi.',
+      },
+      armor: {
+        name: 'CORAZZA IN TITANIO-A',
+        desc: () => '+1.5 armatura piatta e +5% riduzione danni subiti.',
+      },
+      duration: {
+        name: 'NUCLEO A FUSIONE MJOLNIR',
+        desc: () => '+18% durata di torrette, effetti, aghi e singolarità.',
+      },
       medkit: {
         name: 'KIT MEDICO',
         desc: () => 'Ripristina 50 punti salute.',
@@ -329,6 +680,14 @@ const STRINGS: Record<Lang, Strings> = {
       ma5: {
         name: 'MINIGUN AL PLASMA',
         desc: 'EVOLUZIONE: raffica al plasma ad altissima cadenza con proiettili perforanti.',
+      },
+      shotgun: {
+        name: 'SCATTERSHOT Z-180',
+        desc: 'EVOLUZIONE: schegge di luce solida rimbalzanti con boost di velocità.',
+      },
+      sniper: {
+        name: 'RAGGIO BINARIO Z-750',
+        desc: 'EVOLUZIONE: doppio raggio a critico garantito con esplosione all’uccisione.',
       },
       blade: {
         name: 'ANELLO SUPERNOVA',
@@ -346,9 +705,25 @@ const STRINGS: Record<Lang, Strings> = {
         name: 'CANNONE MAC ORBITALE',
         desc: 'EVOLUZIONE: triplo raggio perforante ad ampia sezione con +10% danno.',
       },
+      rocket: {
+        name: 'MLRS-2 HYDRA',
+        desc: 'EVOLUZIONE: salva rapida di 4 mini-missili guidati a ricerca multipla.',
+      },
+      hammer: {
+        name: 'PUGNO DI RUKT',
+        desc: 'EVOLUZIONE: doppia onda gravitazionale che spinge e rallenta i nemici.',
+      },
       drone: {
         name: 'SCIAME SENTINELLA',
         desc: 'EVOLUZIONE: 4 droni con fulmini a catena e rigenerazione passiva dello scudo.',
+      },
+      turret: {
+        name: 'TORRETTA GAUSS M68',
+        desc: 'EVOLUZIONE: fino a 3 torrette Gauss perforanti a lunga durata e cadenza.',
+      },
+      powerDrain: {
+        name: 'CAMPO RIGENERATORE',
+        desc: 'EVOLUZIONE: impulsi rapidi con fulmini ad arco e micro-cura continua.',
       },
     },
   },
@@ -359,6 +734,66 @@ const STRINGS: Record<Lang, Strings> = {
       controlsTouch: 'DRAG ANYWHERE: Move   ·   TAP: Upgrades & Audio',
       prompt: 'CLICK OR PRESS ANY KEY TO DEPLOY',
       promptTouch: 'TAP ANYWHERE TO DEPLOY',
+    },
+    collection: {
+      subtitle: 'COLLECTION · ORBITAL DEFENSE',
+      campaignsLabel: 'CAMPAIGNS',
+      comingSoon: 'COMING SOON',
+      charactersBtn: (unlocked, total) => `CHARACTERS (${unlocked}/${total})`,
+      indexBtn: '◈ INDEX',
+      saveBtn: 'SAVE DATA',
+      deployBtn: 'DEPLOY MISSION',
+      recordsLine: (credits, bestKills, bestTime) =>
+        `CREDITS: ${credits}   ·   BEST KILLS: ${bestKills}   ·   BEST TIME: ${bestTime}`,
+      equippedLabel: 'OPERATIVE',
+      campaigns: {
+        halo1: { name: 'HALO 1', subtitle: 'INSTALLATION 04' },
+        halo2: { name: 'HALO 2', subtitle: 'NEW MOMBASA' },
+        halo3: { name: 'HALO 3', subtitle: 'THE ARK' },
+      },
+    },
+    roster: {
+      title: 'CHARACTER ROSTER',
+      subtitle: 'Choose your operative before deploying',
+      unlockedCount: (unlocked, total) => `UNLOCKED ${unlocked}/${total}`,
+      selectedBadge: '★ SELECTED',
+      availableBadge: 'AVAILABLE',
+      lockedBadge: '🔒 LOCKED',
+      startingWeapon: 'STARTING WEAPON',
+      perkLabel: 'TRAIT',
+      requirementPrefix: 'REQUIREMENT',
+      unlockReqHalo1: 'Finish the first level (Halo 1)',
+      backBtn: '← HUB',
+      deployBtn: 'DEPLOY MISSION',
+      lockedToast: 'Character locked: finish the first level (Halo 1)!',
+      unlockedVictoryBanner: (name) => `★ CHARACTER UNLOCKED: ${name} ★`,
+    },
+    characters: {
+      chief: {
+        name: 'MASTER CHIEF',
+        title: 'SPARTAN-117',
+        perk: "Spartan's Luck: faster shield recharge (-15% delay, +10% speed).",
+      },
+      arbiter: {
+        name: 'ARBITER',
+        title: "THEL 'VADAM",
+        perk: 'Active Camo: 2.5s cloak (+25% speed, contact immunity) on shield break (CD 14s).',
+      },
+    },
+    saveModal: {
+      title: 'SAVE DATA & RECORDS',
+      credits: 'TOTAL CREDITS',
+      unlocked: 'CHARACTERS',
+      bestKills: 'BEST KILLS',
+      bestTime: 'BEST TIME',
+      exportBtn: 'EXPORT JSON CODE',
+      importBtn: 'IMPORT JSON CODE',
+      closeBtn: 'CLOSE',
+      exportCopied: 'Code copied to clipboard!',
+      exportPrompt: 'Copy this JSON code to back up your progress:',
+      importPrompt: 'Paste your JSON save code here:',
+      importSuccess: 'Save data imported successfully!',
+      importInvalid: 'Invalid or corrupted JSON code.',
     },
     hud: {
       shield: 'SHIELD',
@@ -383,16 +818,101 @@ const STRINGS: Record<Lang, Strings> = {
       extractionZoneWorld: 'EXTRACTION POINT',
       preBossWarning: (s) => `⚠ CUSTODIAN ANOMALY — ENGAGING IN ${s}s ⚠`,
       pauseBtn: '⏸ PAUSE',
+      camoActive: (sec) => `◈ ACTIVE CAMO: ${sec}s`,
+      camoReady: '◈ ACTIVE CAMO: READY',
+      camoCooldown: (sec) => `◈ ACTIVE CAMO: ${sec}s CD`,
+      menuBtn: 'COLLECTION MENU',
     },
     pause: {
       title: 'PAUSED',
       resume: 'RESUME  [ESC / P]',
       resumeTouch: 'RESUME',
+      indexBtn: '◈ INDEX  [I]',
       restart: 'RESTART',
+      menuBtn: 'COLLECTION MENU',
+      saveBtn: 'JSON SAVE DATA',
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTED  [M]',
       musicOn: 'MUSIC: ON  [N]',
       musicOff: 'MUSIC: OFF  [N]',
+    },
+    index: {
+      title: '◈ INDEX',
+      subtitle: 'EVOLUTION SYNERGIES (WEAPON LV 5 + PASSIVE) & ARCHETYPE SETS',
+      tabEvolutions: (active, total) => `EVOLUTIONS (${active}/${total})`,
+      tabArchetypes: (total) => `ARCHETYPE SETS (${total})`,
+      badgeEvolved: '★ EVOLVED',
+      badgeReady: '★ READY',
+      badgeActive: 'ACTIVE',
+      badgeComingSoon: 'COMING SOON',
+      badgeStep2: 'ACTIVE',
+      ownedCount: (n, total) => `EQUIPPED: ${n}/${total}`,
+      detailHint: 'Hover or tap any synergy to inspect the full evolution effect.',
+      backBtn: '← PAUSE  [ESC]',
+      backHubBtn: '← HUB  [ESC]',
+      backLevelUpBtn: '← UPGRADES  [ESC]',
+      tier2Label: '2/3',
+      tier3Label: '3/3',
+      archetypes: {
+        kinetic: {
+          name: 'KINETIC',
+          tier2: '+10% global Crit Chance and +15% Kinetic fire rate/speed.',
+          tier3: 'Crit Shrapnel: every critical hit sprays shrapnel (35% dmg) onto nearby enemies.',
+        },
+        plasma: {
+          name: 'PLASMA',
+          tier2: '+30% damage to enemy shields and +15% Plasma area radius.',
+          tier3: 'Plasma Instability: hit enemies become Vulnerable (+20% dmg from all sources for 3s).',
+        },
+        heavy: {
+          name: 'HEAVY',
+          tier2: '+18% Heavy weapon damage and +30% knockback force.',
+          tier3: 'Momentum: each Heavy weapon kill shaves 0.2s off Heavy cooldowns.',
+        },
+        tech: {
+          name: 'TECH',
+          tier2: '+20% duration and range for Drones, Turrets, and Power Drain.',
+          tier3: 'Tactical Network: +15% shield regen and an extra -10% global cooldown.',
+        },
+      },
+      upcomingItems: {
+        shotgun: 'M90 SHOTGUN',
+        sniper: 'SRS99 SNIPER RIFLE',
+        rocket: 'M41 SPNKr ROCKET LAUNCHER',
+        hammer: 'GRAVITY HAMMER',
+        turret: 'AIE-486H TURRET',
+        powerDrain: 'POWER DRAIN',
+        crit: 'TACTICAL VISR',
+        cooldown: 'FORERUNNER CAPACITOR',
+        armor: 'TITANIUM-A ARMOR',
+        duration: 'MJOLNIR FUSION CORE',
+      },
+      upcomingEvolutions: {
+        shotgun: {
+          name: 'Z-180 SCATTERSHOT',
+          desc: 'COMING SOON: ricocheting hardlight shards with heavy knockback and a micro speed boost.',
+        },
+        sniper: {
+          name: 'Z-750 BINARY RIFLE',
+          desc: 'COMING SOON: twin piercing beams with guaranteed crits and kill explosions.',
+        },
+        rocket: {
+          name: 'MLRS-2 HYDRA LAUNCHER',
+          desc: 'COMING SOON: rapid volley of 4 multi-lock mini-missiles with area blast and knockback.',
+        },
+        hammer: {
+          name: 'FIST OF RUKT',
+          desc: 'COMING SOON: double heavy gravity wave that knocks back and slows enemies (scales with Armor).',
+        },
+        turret: {
+          name: 'M68 GAUSS TURRET',
+          desc: 'COMING SOON: high-fire-rate piercing Gauss turrets with extended duration (scales with Fusion Core).',
+        },
+        powerDrain: {
+          name: 'REGENERATOR FIELD',
+          desc: 'COMING SOON: faster EMP arc-lightning pulses plus a green healing field tied to Max HP.',
+        },
+      },
     },
     messages: {
       survive: 'SURVIVE THE COVENANT ASSAULT',
@@ -414,6 +934,33 @@ const STRINGS: Record<Lang, Strings> = {
       finalEscapeBanner: '⚠ CUSTODIAN DESTROYED — PHASE 4: FINAL ESCAPE! ⚠',
       autoMedkitOn: 'AUTO MEDKIT ENABLED',
       autoMedkitOff: 'AUTO MEDKIT DISABLED',
+      setActivated: (name, count) => `★ ${name} SET (${count}/3) ACTIVATED ★`,
+    },
+    archetypes: {
+      kinetic: {
+        name: 'KINETIC',
+        short: 'KIN',
+        tier1: '+10% global crit chance and +15% Kinetic weapon cadence.',
+        tier2: 'Crit Shrapnel: crits splash shrapnel damage to nearby enemies.',
+      },
+      plasma: {
+        name: 'PLASMA',
+        short: 'PLS',
+        tier1: '+30% damage to enemy shields and +15% Plasma area radius.',
+        tier2: 'Instability: Plasma hits apply Vulnerable (+20% damage taken).',
+      },
+      heavy: {
+        name: 'HEAVY',
+        short: 'HVY',
+        tier1: '+18% Heavy weapon damage and +30% knockback force.',
+        tier2: 'Momentum: Heavy kills reduce Heavy cooldowns by 0.2s.',
+      },
+      tech: {
+        name: 'TECH',
+        short: 'TCH',
+        tier1: '+20% duration and range for Drones, Turrets & Power Drain.',
+        tier2: 'Tactical Net: +15% shield regen and -10% global cooldown.',
+      },
     },
     phases: {
       landing: { badge: 'PHASE 1 · LANDING', banner: 'PHASE 1 — LANDING' },
@@ -449,8 +996,14 @@ const STRINGS: Record<Lang, Strings> = {
       readyEvo: (partner) => `★ READY TO EVOLVE (${partner})`,
       evoHint: (partner) => `EVO: + ${partner}`,
       synergyEvo: (weapon) => `★ EVOLUTION SYNERGY (${weapon})`,
+      setUnlock: (name, count) => `★ UNLOCKS ${name} SET (${count}/3)`,
       autoMedkitBtn: '[A] ALWAYS AUTO-PICK MEDKIT',
       autoMedkitBtnTouch: 'ALWAYS AUTO-PICK MEDKIT',
+      indexBtn: '◈ INDEX  [I]',
+      indexBtnTouch: '◈ INDEX',
+      skipBtn: 'SKIP CHOICE  [X]',
+      skipBtnTouch: 'SKIP CHOICE',
+      skippedHud: 'UPGRADE SKIPPED',
     },
     gameOver: {
       title: 'SPARTAN DOWN',
@@ -459,6 +1012,8 @@ const STRINGS: Record<Lang, Strings> = {
       stats: (time, level, kills) =>
         `TIME SURVIVED   ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       restart: 'RESTART  [R]',
+      menuBtn: 'COLLECTION MENU',
+      creditsEarned: (amount) => `+${amount} CREDITS`,
     },
     victory: {
       title: 'MISSION COMPLETE',
@@ -466,11 +1021,27 @@ const STRINGS: Record<Lang, Strings> = {
       stats: (time, level, kills) =>
         `MISSION TIME    ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       replay: 'PLAY AGAIN  [R]',
+      menuBtn: 'COLLECTION MENU',
+      creditsEarned: (amount) => `+${amount} CREDITS`,
     },
     items: {
       ma5: {
         name: 'MA5 ASSAULT RIFLE',
         desc: () => '+12% damage and +10% fire rate for the MA5 rifle.',
+      },
+      shotgun: {
+        name: 'M90 SHOTGUN',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'UNLOCKS: close-range pellet cone with heavy knockback.'
+            : '+pellets, +damage, -cooldown.',
+      },
+      sniper: {
+        name: 'SRS99 SNIPER',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'UNLOCKS: targets highest-HP enemy with a piercing shot (+25% crit).'
+            : '+piercing high-crit damage, -cooldown.',
       },
       grenade: {
         name: 'PLASMA GRENADE',
@@ -504,6 +1075,20 @@ const STRINGS: Record<Lang, Strings> = {
               ? 'Fires 2 piercing beams simultaneously! +damage and width.'
               : '+piercing damage, +beam width, -cooldown.',
       },
+      rocket: {
+        name: 'M41 SPNKr ROCKET',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'UNLOCKS: fires explosive rockets at the densest enemy cluster.'
+            : '+damage, +blast radius, -cooldown.',
+      },
+      hammer: {
+        name: 'GRAVITY HAMMER',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'UNLOCKS: close radial slam with knockback (scales with armor).'
+            : '+slam damage, +radius, -cooldown.',
+      },
       drone: {
         name: 'SENTINEL DRONE',
         desc: (lvl) =>
@@ -512,6 +1097,22 @@ const STRINGS: Record<Lang, Strings> = {
             : lvl === 3 || lvl === 5
               ? '+1 orbiting sentinel drone, +damage, +fire rate.'
               : '+damage and fire rate for sentinel drones.',
+      },
+      turret: {
+        name: 'AIE-486H TURRET',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'UNLOCKS: deploys a temporary autonomous UNSC turret.'
+            : lvl === 4
+              ? 'Up to 2 active turrets! +damage and fire rate.'
+              : '+turret damage and fire rate.',
+      },
+      powerDrain: {
+        name: 'POWER DRAIN',
+        desc: (lvl) =>
+          lvl === 1
+            ? 'UNLOCKS: EMP pulses that slow enemies and deal 2x shield damage.'
+            : '+EMP damage, +radius, -cooldown.',
       },
       fireRate: {
         name: 'RAPID MAG',
@@ -545,6 +1146,22 @@ const STRINGS: Record<Lang, Strings> = {
         name: 'AREA AMPLIFIER',
         desc: () => '+18% explosion and orbit radius for weapons.',
       },
+      crit: {
+        name: 'VISR TACTICAL OPTICS',
+        desc: () => '+7% crit chance and +20% crit damage.',
+      },
+      cooldown: {
+        name: 'FORERUNNER CAPACITOR',
+        desc: () => '-9% cooldown for all weapons.',
+      },
+      armor: {
+        name: 'TITANIUM-A PLATING',
+        desc: () => '+1.5 flat armor and +5% damage reduction.',
+      },
+      duration: {
+        name: 'MJOLNIR FUSION CORE',
+        desc: () => '+18% duration for turrets, effects, needles & wells.',
+      },
       medkit: {
         name: 'MEDKIT',
         desc: () => 'Restores 50 health points.',
@@ -554,6 +1171,14 @@ const STRINGS: Record<Lang, Strings> = {
       ma5: {
         name: 'PLASMA MINIGUN',
         desc: 'EVOLUTION: ultra-fast plasma volley with piercing rounds.',
+      },
+      shotgun: {
+        name: 'Z-180 SCATTERSHOT',
+        desc: 'EVOLUTION: ricocheting hardlight pellets with a brief speed boost.',
+      },
+      sniper: {
+        name: 'Z-750 BINARY RIFLE',
+        desc: 'EVOLUTION: twin guaranteed-crit beams that explode on kill.',
       },
       blade: {
         name: 'SUPERNOVA RING',
@@ -571,9 +1196,25 @@ const STRINGS: Record<Lang, Strings> = {
         name: 'ORBITAL MAC CANNON',
         desc: 'EVOLUTION: triple wide piercing beam with +10% damage.',
       },
+      rocket: {
+        name: 'MLRS-2 HYDRA',
+        desc: 'EVOLUTION: rapid salvo of 4 homing micro-missiles.',
+      },
+      hammer: {
+        name: 'FIST OF RUKT',
+        desc: 'EVOLUTION: double gravity shockwave that pushes and slows enemies.',
+      },
       drone: {
         name: 'SENTINEL SWARM',
         desc: 'EVOLUTION: 4 drones with chain lightning and passive shield regeneration.',
+      },
+      turret: {
+        name: 'M68 GAUSS TURRET',
+        desc: 'EVOLUTION: up to 3 long-lasting piercing Gauss turrets.',
+      },
+      powerDrain: {
+        name: 'REGENERATOR FIELD',
+        desc: 'EVOLUTION: faster EMP arcs with periodic micro-healing.',
       },
     },
   },

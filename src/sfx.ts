@@ -22,6 +22,7 @@ export class SoundSynth {
   private lastShootAt = 0;
   private lastNeedlerAt = 0;
   private lastDroneZapAt = 0;
+  private lastTurretAt = 0;
 
   // Nodi persistenti del suono continuo di ricarica scudo (chiusi quando lo scudo è pieno o interrotto)
   private rechargeOsc1: OscillatorNode | null = null;
@@ -48,6 +49,13 @@ export class SoundSynth {
     droneZap: 0,
     alarmPulse: 0,
     victory: 0,
+    activeCamo: 0,
+    shotgun: 0,
+    sniper: 0,
+    rocket: 0,
+    hammer: 0,
+    turret: 0,
+    emp: 0,
   };
 
   constructor() {
@@ -864,6 +872,235 @@ export class SoundSynth {
       shimmer.stop(start + 0.48);
     });
     this.counts.victory++;
+  }
+
+  /** Effetto sonoro Mimetizzazione Attiva dell'Arbiter. */
+  playActiveCamo(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return;
+    const t = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(980, t);
+    osc.frequency.exponentialRampToValueAtTime(280, t + 0.35);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(1480, t);
+    osc2.frequency.exponentialRampToValueAtTime(420, t + 0.32);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.14, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.linearRampToValueAtTime(0.06, t + 0.02);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const nf = ctx.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.Q.value = 3.2;
+    nf.frequency.setValueAtTime(2600, t);
+    nf.frequency.exponentialRampToValueAtTime(700, t + 0.35);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.1, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+
+    osc.connect(g);
+    osc2.connect(g2);
+    g.connect(this.masterGain);
+    g2.connect(this.masterGain);
+    noise.connect(nf);
+    nf.connect(ng);
+    ng.connect(this.masterGain);
+
+    osc.start(t);
+    osc2.start(t);
+    noise.start(t);
+    osc.stop(t + 0.4);
+    osc2.stop(t + 0.36);
+    noise.stop(t + 0.38);
+    this.counts.activeCamo++;
+  }
+
+  /** Colpo ravvicinato del fucile a pompa M90 / Scattershot. */
+  playShotgun(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return;
+    const t = ctx.currentTime;
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(2200, t);
+    f.frequency.exponentialRampToValueAtTime(260, t + 0.16);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.32, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    noise.connect(f);
+    f.connect(ng);
+    ng.connect(this.masterGain);
+    noise.start(t);
+    noise.stop(t + 0.18);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(165, t);
+    osc.frequency.exponentialRampToValueAtTime(48, t + 0.14);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.3, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    osc.connect(og);
+    og.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.16);
+    this.counts.shotgun++;
+  }
+
+  /** Colpo perforante SRS99 / Raggio Binario. */
+  playSniper(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return;
+    const t = ctx.currentTime;
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 1.8;
+    f.frequency.setValueAtTime(2800, t);
+    f.frequency.exponentialRampToValueAtTime(520, t + 0.22);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.3, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.23);
+    noise.connect(f);
+    f.connect(ng);
+    ng.connect(this.masterGain);
+    noise.start(t);
+    noise.stop(t + 0.24);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(920, t);
+    osc.frequency.exponentialRampToValueAtTime(110, t + 0.18);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.22, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.connect(og);
+    og.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.21);
+    this.counts.sniper++;
+  }
+
+  /** Lancio razzo M41 SPNKr / Hydra. */
+  playRocketLaunch(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return;
+    const t = ctx.currentTime;
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 0.9;
+    f.frequency.setValueAtTime(700, t);
+    f.frequency.exponentialRampToValueAtTime(2100, t + 0.14);
+    f.frequency.exponentialRampToValueAtTime(420, t + 0.28);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.24, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    noise.connect(f);
+    f.connect(ng);
+    ng.connect(this.masterGain);
+    noise.start(t);
+    noise.stop(t + 0.31);
+    this.counts.rocket++;
+  }
+
+  /** Schianto del Martello Gravitazionale / Pugno di Rukt. */
+  playHammerSlam(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return;
+    const t = ctx.currentTime;
+
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(135, t);
+    sub.frequency.exponentialRampToValueAtTime(34, t + 0.28);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.42, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    sub.connect(sg);
+    sg.connect(this.masterGain);
+    sub.start(t);
+    sub.stop(t + 0.31);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(420, t);
+    osc.frequency.exponentialRampToValueAtTime(95, t + 0.22);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.18, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    osc.connect(og);
+    og.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.25);
+    this.counts.hammer++;
+  }
+
+  /** Raffica rapida della Torretta AIE-486H / Gauss M68. */
+  playTurretShoot(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastTurretAt < 75) return;
+    this.lastTurretAt = nowMs;
+    const t = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(340 + Math.random() * 60, t);
+    osc.frequency.exponentialRampToValueAtTime(110, t + 0.04);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 1400;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.08, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    osc.connect(f);
+    f.connect(g);
+    g.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.048);
+    this.counts.turret++;
+  }
+
+  /** Impulso EMP del Drenaggio Energetico / Campo Rigeneratore. */
+  playEmpPulse(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain) return;
+    const t = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(640, t);
+    osc.frequency.exponentialRampToValueAtTime(120, t + 0.24);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.27);
+    this.counts.emp++;
   }
 }
 

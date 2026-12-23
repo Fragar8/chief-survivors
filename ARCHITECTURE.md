@@ -29,7 +29,7 @@ Il timer principale in alto è un **conto alla rovescia da `08:30` a `00:00`**:
    - Il timer principale resta bloccato su **`00:00` (rosso)** durante la bossfight.
    - Tutti i nemici normali vengono spazzati via con un'onda d'urto e lo scudo si ricarica al 100%.
    - **Pausa di tensione di `6s`** (`preBossPauseMs`): il Custode tremola tra azzurro e rosso, parte il messaggio radio `(IA)` *"Aspetta! Non vuole fermare i parassiti, vuole distruggere tutto!"* e appare in alto l'avviso `⚠ ANOMALIA CUSTODE — ATTACCO TRA Xs ⚠`.
-   - **Bossfight Custode (`45000 HP`)**: occhio rosso, barra HP in alto con percentuale, laser rossi telegrafati e evocazione periodica di **droni Sentinel scudati (`drone2shield`)** che arrivano **fuori dallo schermo** (alla rottura dello scudo passano a **`drone2`**).
+   - **Bossfight Custode (`75000 HP`)**: occhio rosso, barra HP in alto con percentuale, laser rossi telegrafati e evocazione periodica di **droni Sentinel scudati (`drone2shield`)** che arrivano **fuori dallo schermo** (alla rottura dello scudo passano a **`drone2`**).
    - **Sconfitta del Custode**: esplosione azzurra/rossa, drop di **1 Cassa Evoluzione garantita** e avvio immediato della **Fuga ed Estrazione**:
      - Overlay rosso pulsante ai bordi + scintille arancioni/rosse intense + beep d'allarme periodici.
      - Messaggio radio `(ALLARME)`: *"Reattore critico! Raggiungi il punto d'estrazione!"*
@@ -59,10 +59,12 @@ npm run preview    # Anteprima locale del build in dist/
 
 ### Strategia Git e GitHub Pages
 - **Repository**: `https://github.com/Fragar8/chief-survivors`
-- **URL online**: `https://fragar8.github.io/chief-survivors/`
-- **URL con ambienti di test abilitati**: `https://fragar8.github.io/chief-survivors/?test=1`
-- **Branch**:
-  - **`main`**: branch principale che contiene **tutto il codice aggiornato** (campagna 4 fasi, sprite v2 `chief2`/`grunt2`/`jackal2`/`elite2*`/`hunter2`/`flood2*`/`drone2*`, radio HUD, pausa, bossfight Custode, Fuga Finale e ottimizzazioni mobile).
+- **URL online (standard)**: `https://fragar8.github.io/chief-survivors/` *(modalità produzione, senza menu/preset di test)*
+- **URL con ambienti di test (`?test=1`)**: `https://fragar8.github.io/chief-survivors/?test=1` *(abilita preset nell'Hub e `[T] TEST`)*
+- **Branch e Tag**:
+  - **`main`**: branch pubblicato online su GitHub Pages (include ora `v3-collection`).
+  - **`v3-collection`**: branch di sviluppo attivo della **Chief Survivors Collection**.
+  - Tag **`v2-halo1`**: snapshot stabile pre-Collection (solo Halo 1).
   - Tag **`v1-classic`** (`f7806ae`): snapshot storico della vecchia versione v1 (sprite classici, Brute/Super Brute).
 - **Deploy**: `.github/workflows/deploy-pages.yml` ascolta `branches: ['main']` e pubblica automaticamente `dist/` su GitHub Pages ad ogni push su `main`.
 
@@ -81,6 +83,7 @@ chief_survivors/
 │   ├── manifest.webmanifest   # Metadati PWA / fullscreen mobile
 │   └── assets/                # UNICA sorgente degli sprite runtime (copiati in dist/ da Vite)
 │       ├── chief2.png         # Protagonista (attivo)
+│       ├── arbiter.png        # Arbiter (sbloccabile completando Halo 1)
 │       ├── grunt2.png         # Grunt (attivo)
 │       ├── jackal2.png        # Jackal con scudo (attivo)
 │       ├── elite2fucile.png   # Elite fucile (attivo)
@@ -100,10 +103,19 @@ chief_survivors/
 ├── tsconfig.json              # Configurazione TypeScript
 ├── package.json
 ├── ARCHITECTURE.md            # Questo documento
+├── ROADMAP.md                 # Roadmap evolutiva (Collection, 12x12x4 Halo, future campagne)
+├── PORTING_PLAN.md            # Piano di porting multi-piattaforma (Windows, Linux/SteamOS, Android)
 └── src/
     ├── main.ts                # Bootstrap Phaser, fitViewport() mobile, pulsante fullscreen #fs-btn
     ├── balance.ts             # UNICO file di configurazione per tutti i numeri di bilanciamento, nemici, fasi, drop, armi
-    ├── upgrades.ts            # Catalogo 6 armi, 8 passivi, 6 ricette di evoluzione, chiavi icone
+    ├── characters.ts          # Personaggi giocabili (Master Chief, Arbiter + Active Camo + requisiti sblocco)
+    ├── saveManager.ts         # Salvataggio persistente JSON su localStorage ('chief_survivors_save') + export/import
+    ├── campaigns/
+    │   ├── types.ts           # Interfacce CampaignConfig, CampaignId ('halo1'|'halo2'|'halo3')
+    │   ├── halo1.ts           # Campagna Halo 1 — Installazione 04 (estratta da BALANCE)
+    │   └── index.ts           # Registro campagne (Halo 1 giocabile, Halo 2/3 'coming_soon')
+    ├── upgrades.ts            # Catalogo 12 armi Halo, 12 passivi, 12 evoluzioni, tag Archetipo, chiavi icone
+    ├── grimoire.ts            # Catalogo INDICE (12 evoluzioni attive + 4 Set Archetipo)
     ├── i18n.ts                # Rilevamento lingua browser e dizionari IT / EN
     ├── input.ts               # Tastiera globale (sganciata da pausa Phaser) + joystick touch flottante
     ├── sfx.ts                 # Sintetizzatore Web Audio API (spari, scudo, esplosioni, laser, allarme, vittoria) + bus globale [M]
@@ -118,6 +130,8 @@ chief_survivors/
         ├── CustodianSystem.ts   # Macchina a 5 stati del Custode (inactive/ally/betraying/hostile/defeated)
         ├── EscapeSystem.ts      # Fuga 45s, spawn fitto, cerchio verde estrazione, controllo hold 2s
         ├── ExtraWeapons.ts      # Needler, Spartan Laser, Droni Sentinella e rispettive evoluzioni
+        ├── ArsenalWeapons.ts    # M90 Shotgun, SRS99 Sniper, M41 SPNKr, Hammer, Turret, Power Drain (+ evoluzioni)
+        ├── SynergySystem.ts     # Calcolo puro dei 4 Set di Archetipo (2/3 e 3/3) e modificatori
         └── WorldDrops.ts        # Casse walk-over, pickup Bio-Gel/Scudo/Magnete anti-spam, casse rifornimenti dorate
 ```
 
@@ -178,7 +192,7 @@ Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`
 - `isMiniBoss` / `isCustomBoss`: `hunter` ha barra HP sopra la testa; `custodian` usa IA dedicata (`CustodianSystem`) e barra HP fissa in alto nell'HUD.
 - **Ottimizzazione GPU mobile sui Flood**: in `GameScene.killEnemy()` e `triggerBossPhase()`, qualsiasi nemico con `def.kind.startsWith('flood')` non genera particellari di morte né cerchi esplosivi in `ADD` (restano audio e split dei 4 parassiti dei Carrier).
 - **Targeting visibile a schermo**: `GameScene.isEnemyOnScreen()` filtra il bersaglio in base a `cameras.main.worldView` per evitare che le armi (MA5, Granata, Needler, Laser, Drone, Custode alleato) sparino a nemici ancora fuori schermo su mobile (`zoom: 1.35`).
-- **Menu Pausa**: `HudScene` espone il pulsante `⏸ PAUSA` (a destra della barra Scudo) e i tasti `P` / `ESC` con pulsanti Riprendi, Audio e Ricomincia.
+- **Menu Pausa & Hub**: `HudScene` espone **`◈ INDICE [I]`** sia nell'Hub Collection (schermata iniziale) sia nel Menu Pausa (`⏸ PAUSA` / `P` / `ESC`), insieme a Riprendi, Audio, Musica, Salvataggio JSON, Ricomincia e Menu Collection.
 
 ### 5.3 Drop e Pool Gemme XP (`WorldDrops.ts` + `GameScene.ts`)
 - **Casse sulla mappa**: si aprono camminandoci sopra (no sparo richiesto).
@@ -192,7 +206,7 @@ Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`
 
 ### 5.5 Bilanciamento chiave attuale (`src/balance.ts`)
 - Partita: `510s` (`08:30`) fino al tradimento del Custode.
-- Custode: `45000 HP`, `preBossPauseMs: 6000`, `summonCooldownMs: 3600` (3–5 droni, cap 14, spawnati fuori schermo).
+- Custode: `75000 HP`, `preBossPauseMs: 6000`, `summonCooldownMs: 2200` (5–8 droni, cap 26, spawnati fuori schermo).
 - Fuga finale: `45s`, distanza `2400px`, raggio `115px`, hold `2s`, spawn fitto (`130ms`, batch `11`, burst iniziale `36`, `enemies.maxActive: 950`).
 - Drop/cure: `medkitHealRatio: 0.45`, `maxCrates: 7`, `crateSpawnIntervalMs: 14500`, `maxChests: 4`, `maxActivePickups: 12`, `cratePickupChance: 0.6`.
 

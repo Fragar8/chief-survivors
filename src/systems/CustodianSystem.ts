@@ -130,7 +130,7 @@ export class CustodianSystem {
     this.mode = 'hostile';
     this.charging = false;
     this.laserCd = 1600;
-    this.summonCd = 1800;
+    this.summonCd = 1200;
     this.strafeDir = Math.random() < 0.5 ? 1 : -1;
     this.strafeFlipCd = 4000;
 

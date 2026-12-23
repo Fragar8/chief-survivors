@@ -78,6 +78,11 @@ export class ExtraWeapons {
     }
   }
 
+  /** Riduce il cooldown residuo dello Spartan Laser (bonus Tier 2 Set Pesante 3/3). */
+  reduceHeavyCooldown(ms: number): void {
+    if (this.laserCd > 0) this.laserCd = Math.max(0, this.laserCd - ms);
+  }
+
   hideOnGameOver(): void {
     this.beamGfx.clear();
     this.chargeGfx.clear();
@@ -111,11 +116,16 @@ export class ExtraWeapons {
       if (this.needlerCd <= 0) {
         const enemies = this.getActiveEnemiesInRange(cfg.range);
         if (enemies.length > 0) {
-          this.needlerCd = evolved
+          const baseNeedlerCd = evolved
             ? cfg.evolvedCooldownMs
             : Math.max(cfg.cooldownMinMs, cfg.cooldownBaseMs - lvl * cfg.cooldownPerLvlMs);
+          this.needlerCd = baseNeedlerCd * this.scene.getEffectiveCooldownMul();
           const count = evolved ? cfg.evolvedCount : 1 + Math.min(4, lvl);
-          const dmg = (cfg.damageBase + lvl * cfg.damagePerLvl) * this.scene.stats.damageMul * (evolved ? cfg.evolvedDamageMul : 1);
+          const dmg =
+      (cfg.damageBase + lvl * cfg.damagePerLvl) *
+      this.scene.stats.damageMul *
+      this.scene.synergyMods.heavyDmgMul *
+      (evolved ? cfg.evolvedDamageMul : 1);
           sfx.playNeedler();
           for (let i = 0; i < count; i++) {
             const target = enemies[i % enemies.length];
@@ -134,7 +144,7 @@ export class ExtraWeapons {
               vx: Math.cos(a) * speed,
               vy: Math.sin(a) * speed,
               target,
-              life: cfg.lifeSec,
+              life: cfg.lifeSec * this.scene.stats.durationMul,
               dmg,
               evolved,
             });
@@ -201,7 +211,7 @@ export class ExtraWeapons {
     e.setData('needleStacks', stacks);
 
     this.scene.spawnShardBurst(ex, ey, [0xff5ce6, 0xffffff], 3);
-    this.scene.damageEnemy(e, n.dmg, 'needler');
+    this.scene.damageEnemy(e, n.dmg, 'needler', { weaponArchetype: 'plasma' });
 
     if (stacks >= needStacks) {
       if (e.active) e.setData('needleStacks', 0);
@@ -218,7 +228,10 @@ export class ExtraWeapons {
     const cfg = BALANCE.weapons.needler;
     this.supercombineCount++;
     sfx.playSupercombine();
-    const radius = (evolved ? cfg.evolvedSupercombineRadius : cfg.supercombineRadius) * this.scene.stats.areaMul;
+    const radius =
+      (evolved ? cfg.evolvedSupercombineRadius : cfg.supercombineRadius) *
+      this.scene.stats.areaMul *
+      this.scene.synergyMods.plasmaAreaMul;
     const ring = this.scene.add
       .circle(x, y, radius, 0xff4ce6, 0.34)
       .setStrokeStyle(3, 0xffb8ff, 0.95)
@@ -243,7 +256,7 @@ export class ExtraWeapons {
       if (!e.active) continue;
       const r = radius + (e.getData('def') as { radius: number }).radius;
       if ((e.x - x) ** 2 + (e.y - y) ** 2 <= r * r) {
-        this.scene.damageEnemy(e, dmg, 'needler');
+        this.scene.damageEnemy(e, dmg, 'needler', { weaponArchetype: 'plasma' });
       }
     }
   }
@@ -292,9 +305,10 @@ export class ExtraWeapons {
 
     this.laserCharging = true;
     this.laserChargeTimer = evolved ? cfg.evolvedChargeSec : cfg.chargeSec;
-    this.laserCd = evolved
+    const baseLaserCd = evolved
       ? cfg.evolvedCooldownMs
       : Math.max(cfg.cooldownMinMs, cfg.cooldownBaseMs - lvl * cfg.cooldownPerLvlMs);
+    this.laserCd = baseLaserCd * this.scene.getEffectiveCooldownMul();
   }
 
   private fireLaserBeams(lvl: number, evolved: boolean): void {
@@ -306,7 +320,11 @@ export class ExtraWeapons {
     const py = this.scene.player.y;
     const length = cfg.beamLength;
     const halfWidth = (evolved ? cfg.evolvedHalfWidth : cfg.halfWidthBase + lvl * cfg.halfWidthPerLvl) * this.scene.stats.areaMul;
-    const dmg = (cfg.damageBase + lvl * cfg.damagePerLvl) * this.scene.stats.damageMul * (evolved ? cfg.evolvedDamageMul : 1);
+    const dmg =
+      (cfg.damageBase + lvl * cfg.damagePerLvl) *
+      this.scene.stats.damageMul *
+      this.scene.synergyMods.heavyDmgMul *
+      (evolved ? cfg.evolvedDamageMul : 1);
     const beamColor = evolved ? 0xff9f2e : 0xff3b3b;
 
     const hitEnemies = new Set<Sprite>();
@@ -323,7 +341,7 @@ export class ExtraWeapons {
         if (this.pointToSegmentDist(e.x, e.y, px, py, x2, y2) <= r) {
           hitEnemies.add(e);
           this.scene.spawnShardBurst(e.x, e.y, [beamColor, 0xffffff], 6);
-          this.scene.damageEnemy(e, dmg, 'laser');
+          this.scene.damageEnemy(e, dmg, 'laser', { weaponArchetype: 'heavy' });
         }
       }
     }
@@ -393,11 +411,16 @@ export class ExtraWeapons {
 
     this.droneAngle += (evolved ? cfg.evolvedOrbitSpeed : cfg.orbitSpeed) * dt;
     const orbitR = cfg.orbitRadius;
-    const zapRange = evolved ? cfg.evolvedRange : cfg.range;
-    const zapCd = evolved
+    const zapRange = (evolved ? cfg.evolvedRange : cfg.range) * this.scene.synergyMods.techRangeMul;
+    const baseZapCd = evolved
       ? cfg.evolvedCooldownMs
       : Math.max(cfg.cooldownMinMs, cfg.cooldownBaseMs - lvl * cfg.cooldownPerLvlMs);
-    const dmg = (cfg.damageBase + lvl * cfg.damagePerLvl) * this.scene.stats.damageMul * (evolved ? cfg.evolvedDamageMul : 1);
+    const zapCd = baseZapCd * this.scene.getEffectiveCooldownMul();
+    const dmg =
+      (cfg.damageBase + lvl * cfg.damagePerLvl) *
+      this.scene.stats.damageMul *
+      this.scene.synergyMods.heavyDmgMul *
+      (evolved ? cfg.evolvedDamageMul : 1);
     const zapColor = evolved ? 0xffd35a : 0x38f2b8;
 
     this.drones.forEach((d, i) => {
@@ -416,7 +439,7 @@ export class ExtraWeapons {
         sfx.playDroneZap();
         this.beams.push({ x1: dx, y1: dy, x2: target.x, y2: target.y, halfWidth: 3.2, color: zapColor, age: 0, life: 0.11 });
         this.scene.spawnShardBurst(target.x, target.y, [zapColor, 0xffffff], 3);
-        this.scene.damageEnemy(target, dmg, 'drone');
+        this.scene.damageEnemy(target, dmg, 'drone', { weaponArchetype: 'tech' });
 
         if (evolved) {
           // Chain lightning to extra enemies
@@ -431,7 +454,7 @@ export class ExtraWeapons {
             this.scene.spawnShardBurst(next.x, next.y, [0x4fd8ff, 0xffffff], 2);
             fromX = next.x;
             fromY = next.y;
-            this.scene.damageEnemy(next, dmg * cfg.evolvedChainDamageMul, 'drone');
+            this.scene.damageEnemy(next, dmg * cfg.evolvedChainDamageMul, 'drone', { weaponArchetype: 'tech' });
           }
         }
       } else {

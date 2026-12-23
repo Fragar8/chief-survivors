@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ICON_TEXTURE_KEYS, type UpgradeIcon } from '../upgrades';
+import { GRIMOIRE_ICON_KEYS, type UpcomingPassiveId, type UpcomingWeaponId } from '../grimoire';
 
 type G = Phaser.GameObjects.Graphics;
 
@@ -32,6 +33,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('flood2grosso', 'assets/flood2grosso.png');
     this.load.image('drone2', 'assets/drone2.png');
     this.load.image('drone2shield', 'assets/drone2shield.png');
+    this.load.image('arbiter', 'assets/arbiter.png');
   }
 
   create(): void {
@@ -39,6 +41,7 @@ export class BootScene extends Phaser.Scene {
     this.makeProjectiles();
     this.makeMisc();
     this.makeIcons();
+    this.makeGrimoirePreviewIcons();
     this.scene.start('Game');
   }
 
@@ -159,6 +162,87 @@ export class BootScene extends Phaser.Scene {
       this.poly(g, [0, 3, 5, 0.8, 14, 3, 5, 5.2]);
       g.fillStyle(0xffffff, 1);
       g.fillRect(4, 2.2, 6, 1.6);
+    });
+    this.tex('pellet', 12, 6, (g) => {
+      g.fillStyle(0xffbe55, 0.45);
+      g.fillRoundedRect(0, 0, 12, 6, 3);
+      g.fillStyle(0xfff1c4, 1);
+      g.fillRoundedRect(2, 1.5, 8, 3, 1.5);
+    });
+    this.tex('scatterPellet', 16, 7, (g) => {
+      g.fillStyle(0xff8c2a, 0.45);
+      g.fillEllipse(8, 3.5, 16, 7);
+      g.fillStyle(0xffd35a, 1);
+      this.poly(g, [0, 3.5, 6, 0.8, 16, 3.5, 6, 6.2]);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(5, 2.6, 6, 1.8);
+    });
+    this.tex('rocketProj', 26, 12, (g) => {
+      // exhaust flare
+      g.fillStyle(0xff9f2e, 0.65);
+      g.fillTriangle(0, 6, 8, 2, 8, 10);
+      g.fillStyle(0xfff0b0, 0.95);
+      g.fillTriangle(3, 6, 8, 3.8, 8, 8.2);
+      // UNSC rocket body
+      g.fillStyle(0x4b5c43, 1);
+      g.fillRoundedRect(7, 3, 14, 6, 2);
+      g.fillStyle(0xffc947, 1);
+      g.fillRect(10, 3.5, 3, 5);
+      // nose cone
+      g.fillStyle(0xff5a4a, 1);
+      g.fillTriangle(21, 3, 21, 9, 26, 6);
+    });
+    this.tex('hydraMissile', 18, 8, (g) => {
+      g.fillStyle(0xff6a4a, 0.6);
+      g.fillTriangle(0, 4, 6, 1.5, 6, 6.5);
+      g.fillStyle(0xdfe8ef, 1);
+      g.fillRoundedRect(5, 2, 9, 4, 1.5);
+      g.fillStyle(0xffd35a, 1);
+      g.fillTriangle(14, 2, 14, 6, 18, 4);
+    });
+    this.tex('turretUnit', 34, 34, (g) => {
+      // tripod legs
+      g.lineStyle(3, 0x2c3c4a, 1);
+      g.lineBetween(17, 17, 5, 29);
+      g.lineBetween(17, 17, 29, 29);
+      g.lineBetween(17, 17, 17, 31);
+      // armored UNSC gun pod
+      g.fillStyle(0x3a4d5c, 1);
+      g.fillRoundedRect(7, 9, 20, 14, 4);
+      g.lineStyle(1.8, 0x8fe9ff, 0.85);
+      g.strokeRoundedRect(7, 9, 20, 14, 4);
+      // dual barrel
+      g.fillStyle(0xb9ccd9, 1);
+      g.fillRect(25, 12, 8, 3);
+      g.fillRect(25, 17, 8, 3);
+      // cyan optic
+      g.fillStyle(0x38f2b8, 1);
+      g.fillCircle(17, 16, 4);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(17, 16, 1.8);
+    });
+    this.tex('turretUnitEvo', 38, 38, (g) => {
+      g.fillStyle(0xffd35a, 0.22);
+      g.fillCircle(19, 19, 18);
+      // reinforced base
+      g.lineStyle(3.2, 0x4b4228, 1);
+      g.lineBetween(19, 19, 5, 33);
+      g.lineBetween(19, 19, 33, 33);
+      g.lineBetween(19, 19, 19, 35);
+      // Gauss turret chassis
+      g.fillStyle(0x4b5b6b, 1);
+      g.fillRoundedRect(7, 10, 22, 16, 4);
+      g.lineStyle(2, 0xffd35a, 0.95);
+      g.strokeRoundedRect(7, 10, 22, 16, 4);
+      // Gauss rail barrel
+      g.fillStyle(0x4fd8ff, 1);
+      g.fillRect(27, 14, 10, 8);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(27, 16.5, 10, 3);
+      g.fillStyle(0xffd35a, 1);
+      g.fillCircle(18, 18, 4.5);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(18, 18, 2);
     });
   }
 
@@ -568,16 +652,122 @@ export class BootScene extends Phaser.Scene {
           g.fillStyle(0xffffff, 1);
           g.fillCircle(24, 24, 2.4);
           break;
+        case 'shotgun':
+          g.fillStyle(0xd8e8f0, 1);
+          this.poly(g, [6, 22, 34, 20, 42, 21, 42, 25, 30, 26, 28, 29, 18, 29, 14, 34, 7, 34, 10, 26, 6, 26]);
+          g.fillStyle(color, 1);
+          g.fillRect(20, 24, 14, 3.5);
+          g.fillStyle(0xfff0c0, 1);
+          g.fillCircle(41, 23, 2);
+          break;
+        case 'sniper':
+          g.fillStyle(0xd8e8f0, 1);
+          g.fillRect(5, 22, 38, 4.5);
+          g.fillRect(10, 26, 8, 6);
+          g.fillStyle(color, 1);
+          g.fillRect(18, 15, 11, 5);
+          g.fillStyle(0x4fd8ff, 1);
+          g.fillCircle(29, 17.5, 2.2);
+          g.fillStyle(0x2c3c4a, 1);
+          g.fillRect(36, 27, 3, 7);
+          break;
+        case 'rocket':
+          g.fillStyle(0x88997a, 1);
+          g.fillRoundedRect(6, 17, 30, 14, 3);
+          g.fillStyle(color, 1);
+          g.fillTriangle(36, 19, 36, 29, 44, 24);
+          g.fillRect(13, 17, 4, 14);
+          g.fillStyle(0xffd35a, 1);
+          g.fillRect(22, 19, 3, 10);
+          g.fillStyle(0x2c3c4a, 1);
+          g.fillRect(18, 31, 6, 6);
+          break;
+        case 'hammer':
+          g.lineStyle(5, 0x9fb8c9, 1);
+          g.lineBetween(11, 37, 31, 17);
+          g.fillStyle(0x52657a, 1);
+          this.poly(g, [22, 10, 34, 6, 42, 14, 38, 26, 26, 30, 18, 22]);
+          g.lineStyle(2, color, 1);
+          this.poly(g, [22, 10, 34, 6, 42, 14, 38, 26, 26, 30, 18, 22], true);
+          g.fillStyle(color, 0.9);
+          g.fillCircle(30, 18, 4.5);
+          break;
+        case 'turret':
+          g.lineStyle(3, 0x8ea4b5, 1);
+          g.lineBetween(24, 26, 12, 38);
+          g.lineBetween(24, 26, 36, 38);
+          g.lineBetween(24, 26, 24, 40);
+          g.fillStyle(0xd8e8f0, 1);
+          g.fillRoundedRect(13, 14, 20, 14, 4);
+          g.fillStyle(color, 1);
+          g.fillRect(32, 17, 10, 3.2);
+          g.fillRect(32, 22, 10, 3.2);
+          g.fillStyle(0xffffff, 1);
+          g.fillCircle(23, 21, 3.2);
+          break;
+        case 'powerDrain':
+          g.fillStyle(color, 0.25);
+          g.fillCircle(24, 24, 17);
+          g.lineStyle(2.5, color, 0.9);
+          g.strokeCircle(24, 24, 14);
+          g.strokeCircle(24, 24, 8);
+          g.fillStyle(0xffffff, 1);
+          this.poly(g, [25, 9, 17, 25, 23, 25, 21, 39, 31, 21, 25, 21]);
+          break;
+        case 'crit':
+          g.lineStyle(2.5, color, 1);
+          g.strokeCircle(24, 24, 14);
+          g.lineBetween(24, 6, 24, 15);
+          g.lineBetween(24, 33, 24, 42);
+          g.lineBetween(6, 24, 15, 24);
+          g.lineBetween(33, 24, 42, 24);
+          g.fillStyle(0xffffff, 1);
+          g.fillCircle(24, 24, 3.5);
+          break;
+        case 'cooldown':
+          g.lineStyle(3.5, color, 1);
+          g.beginPath();
+          g.arc(24, 24, 14, -Math.PI * 0.4, Math.PI * 1.15, false);
+          g.strokePath();
+          g.fillStyle(color, 1);
+          g.fillTriangle(24, 5, 24, 16, 34, 10);
+          g.fillStyle(0xffffff, 1);
+          g.fillRect(22.5, 16, 3, 9);
+          g.fillRect(22.5, 22, 8, 3);
+          break;
+        case 'armor':
+          g.fillStyle(color, 0.32);
+          this.poly(g, [24, 7, 38, 12, 36, 28, 24, 40, 12, 28, 10, 12]);
+          g.lineStyle(2.8, color, 1);
+          this.poly(g, [24, 7, 38, 12, 36, 28, 24, 40, 12, 28, 10, 12], true);
+          g.fillStyle(0xd8e8f0, 0.9);
+          g.fillRect(21.5, 15, 5, 15);
+          break;
+        case 'duration':
+          g.lineStyle(2.8, color, 1);
+          g.strokeRoundedRect(13, 8, 22, 32, 3);
+          g.fillStyle(color, 1);
+          g.fillTriangle(15, 10, 33, 10, 24, 23);
+          g.fillTriangle(24, 25, 15, 38, 33, 38);
+          g.fillStyle(0xffffff, 0.9);
+          g.fillCircle(24, 24, 2.2);
+          break;
       }
     };
 
     const colors: Record<UpgradeIcon, number> = {
       ma5: 0xffd35a,
+      shotgun: 0xffbe55,
+      sniper: 0xffe48f,
       grenade: 0x5aa8ff,
       blade: 0x8fe9ff,
       needler: 0xff5ce6,
       spartanLaser: 0xff3b3b,
+      rocket: 0xff7b42,
+      hammer: 0xff5c70,
       drone: 0x38f2b8,
+      turret: 0x5be8ff,
+      powerDrain: 0x4da6ff,
       fireRate: 0xffd35a,
       damage: 0xff7a4f,
       speed: 0x9dff6a,
@@ -586,6 +776,10 @@ export class BootScene extends Phaser.Scene {
       magnet: 0x7fffff,
       multishot: 0xffb347,
       area: 0xb980ff,
+      crit: 0xffe45e,
+      cooldown: 0x62e6ff,
+      armor: 0xaebbc9,
+      duration: 0x5ef2a8,
       medkit: 0xff5a6a,
     };
 
@@ -593,6 +787,168 @@ export class BootScene extends Phaser.Scene {
       const key = ICON_TEXTURE_KEYS[id];
       if (this.textures.exists(key)) continue;
       this.tex(key, 48, 48, (g) => drawIcon(g, id, colors[id]));
+    }
+  }
+
+  /** Icone procedurali 48x48 per armi e passivi Step 2 mostrati in anteprima nell'Indice. */
+  private makeGrimoirePreviewIcons(): void {
+    type PreviewId = UpcomingWeaponId | UpcomingPassiveId;
+    const drawPreview = (g: G, id: PreviewId, color: number): void => {
+      switch (id) {
+        case 'shotgun':
+          // M90 Shotgun silhouette + muzzle pellet cone
+          g.fillStyle(0xd8e8f0, 1);
+          this.poly(g, [5, 22, 30, 21, 30, 25, 16, 26, 12, 32, 6, 31, 9, 26, 5, 26]);
+          g.fillStyle(0x6b7f8e, 1);
+          g.fillRect(20, 24, 9, 3.5);
+          g.fillStyle(color, 1);
+          g.fillRect(10, 19, 20, 2.5);
+          g.fillCircle(36, 18, 2.3);
+          g.fillCircle(41, 22, 2.5);
+          g.fillCircle(36, 27, 2.2);
+          g.fillCircle(42, 14, 1.8);
+          break;
+        case 'sniper':
+          // SRS99 long-barrel sniper + cyan optic
+          g.fillStyle(0xd8e8f0, 1);
+          g.fillRect(4, 24, 40, 3.5);
+          g.fillRect(8, 26, 11, 5);
+          g.fillStyle(0x526473, 1);
+          g.fillRect(15, 18, 12, 5);
+          g.fillStyle(0x4fd8ff, 1);
+          g.fillCircle(26, 20.5, 2.2);
+          g.fillStyle(color, 1);
+          g.fillRect(39, 22.5, 5, 2);
+          g.lineStyle(1.5, color, 0.8);
+          g.lineBetween(27, 27.5, 31, 34);
+          break;
+        case 'rocket':
+          // M41 SPNKr twin-tube launcher + thruster glow
+          g.fillStyle(0x5f7382, 1);
+          g.fillRect(7, 15, 26, 7);
+          g.fillRect(7, 25, 26, 7);
+          g.fillStyle(0xbacbd6, 1);
+          g.fillRect(16, 13, 6, 21);
+          g.fillStyle(color, 1);
+          this.poly(g, [33, 15, 43, 18.5, 33, 22]);
+          this.poly(g, [33, 25, 43, 28.5, 33, 32]);
+          g.fillStyle(0xffd35a, 0.9);
+          this.poly(g, [7, 17, 2, 18.5, 7, 20]);
+          break;
+        case 'hammer':
+          // Gravity Hammer head + handle + shockwave arc
+          g.fillStyle(0x8899a8, 1);
+          this.poly(g, [8, 37, 12, 40, 31, 18, 27, 15]);
+          g.fillStyle(0xd8e8f0, 1);
+          this.poly(g, [18, 9, 32, 6, 40, 16, 28, 24]);
+          g.fillStyle(color, 1);
+          this.poly(g, [28, 24, 40, 16, 42, 23, 34, 29]);
+          g.lineStyle(2.5, 0x7fffff, 0.85);
+          g.beginPath();
+          g.arc(32, 20, 14, -0.4, 1.5, false);
+          g.strokePath();
+          break;
+        case 'turret':
+          // AIE-486H tripod turret
+          g.lineStyle(2.5, 0x8aa0b0, 1);
+          g.lineBetween(20, 27, 11, 39);
+          g.lineBetween(20, 27, 29, 39);
+          g.lineBetween(20, 27, 20, 39);
+          g.fillStyle(0xc5d8e5, 1);
+          g.fillRoundedRect(10, 17, 18, 11, 3);
+          g.fillStyle(0x6c8090, 1);
+          g.fillRect(28, 18, 13, 3.5);
+          g.fillRect(28, 23, 13, 3.5);
+          g.fillStyle(color, 1);
+          g.fillCircle(42, 22, 3.2);
+          g.fillStyle(0xffffff, 0.9);
+          g.fillCircle(17, 22, 2.2);
+          break;
+        case 'powerDrain':
+          // Forerunner EMP sphere + electric rings
+          g.fillStyle(color, 0.22);
+          g.fillCircle(24, 24, 17);
+          g.lineStyle(2, 0x4fd8ff, 0.85);
+          g.strokeCircle(24, 24, 14);
+          g.fillStyle(0x163847, 1);
+          g.fillCircle(24, 24, 9);
+          g.lineStyle(2, color, 1);
+          g.strokeCircle(24, 24, 9);
+          g.fillStyle(0xffffff, 0.95);
+          g.fillCircle(24, 24, 4);
+          g.lineStyle(2, 0x7fffff, 1);
+          g.lineBetween(8, 14, 14, 18);
+          g.lineBetween(40, 34, 34, 30);
+          g.lineBetween(38, 12, 33, 17);
+          g.lineBetween(10, 36, 15, 31);
+          break;
+        case 'crit':
+          // VISR tactical crosshair reticle
+          g.lineStyle(2.5, color, 1);
+          g.strokeCircle(24, 24, 12);
+          g.lineBetween(24, 5, 24, 15);
+          g.lineBetween(24, 33, 24, 43);
+          g.lineBetween(5, 24, 15, 24);
+          g.lineBetween(33, 24, 43, 24);
+          g.fillStyle(0xffffff, 0.95);
+          g.fillCircle(24, 24, 3.5);
+          break;
+        case 'cooldown':
+          // Forerunner capacitor / quick-recharge bolt
+          g.lineStyle(2.5, color, 0.9);
+          g.beginPath();
+          g.arc(24, 24, 15, -Math.PI * 0.8, Math.PI * 0.85, false);
+          g.strokePath();
+          g.fillStyle(color, 1);
+          this.poly(g, [27, 10, 17, 25, 24, 25, 21, 38, 32, 22, 24.5, 22]);
+          g.fillStyle(0xffffff, 0.85);
+          g.fillCircle(14, 15, 2.4);
+          break;
+        case 'armor':
+          // Titanium-A heavy chestplate shield
+          g.fillStyle(color, 0.35);
+          this.poly(g, [24, 7, 39, 13, 36, 30, 24, 41, 12, 30, 9, 13]);
+          g.lineStyle(2.5, color, 1);
+          this.poly(g, [24, 7, 39, 13, 36, 30, 24, 41, 12, 30, 9, 13], true);
+          g.fillStyle(0xd8e8f0, 0.9);
+          this.poly(g, [24, 13, 32, 17, 30, 27, 24, 34, 18, 27, 16, 17]);
+          break;
+        case 'duration':
+          // MJOLNIR fusion core / timer ring
+          g.lineStyle(2.5, color, 0.85);
+          g.strokeCircle(24, 24, 15);
+          g.fillStyle(0x0b2a2b, 1);
+          g.fillCircle(24, 24, 10);
+          g.fillStyle(color, 1);
+          g.fillCircle(24, 24, 6);
+          g.fillStyle(0xffffff, 0.95);
+          g.fillCircle(24, 24, 2.8);
+          g.lineStyle(2.5, 0x7fffff, 1);
+          g.lineBetween(24, 9, 24, 13);
+          g.lineBetween(39, 24, 35, 24);
+          g.lineBetween(24, 39, 24, 35);
+          g.lineBetween(9, 24, 13, 24);
+          break;
+      }
+    };
+
+    const colors: Record<PreviewId, number> = {
+      shotgun: 0xffd35a,
+      sniper: 0xffd35a,
+      rocket: 0xff6a4a,
+      hammer: 0xff6a4a,
+      turret: 0x38f2b8,
+      powerDrain: 0x38f2b8,
+      crit: 0xffd35a,
+      cooldown: 0x7fffff,
+      armor: 0xff8c5a,
+      duration: 0x38f2b8,
+    };
+
+    for (const id of Object.keys(colors) as PreviewId[]) {
+      const key = GRIMOIRE_ICON_KEYS[id];
+      if (this.textures.exists(key)) continue;
+      this.tex(key, 48, 48, (g) => drawPreview(g, id, colors[id]));
     }
   }
 }

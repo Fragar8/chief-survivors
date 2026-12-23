@@ -1,8 +1,36 @@
 import Phaser from 'phaser';
 import type { GameScene, InventorySlotData } from './GameScene';
 import { GAME_W, GAME_H } from './GameScene';
-import { ICON_TEXTURE_KEYS, getWeaponDisplayName, type UpgradeChoice, type UpgradeIcon } from '../upgrades';
+import {
+  ARCHETYPE_COLORS,
+  ARCHETYPE_ORDER,
+  ICON_TEXTURE_KEYS,
+  getItemName,
+  getWeaponDisplayName,
+  type PassiveId,
+  type UpgradeChoice,
+  type UpgradeIcon,
+  type WeaponId,
+} from '../upgrades';
 import { BALANCE, type RadioSpeaker } from '../balance';
+import {
+  GRIMOIRE_ARCHETYPES,
+  GRIMOIRE_EVOLUTIONS,
+  GRIMOIRE_ICON_KEYS,
+  getArchetypeMeta,
+  getGrimoireEvoDesc,
+  getGrimoireEvoName,
+  getGrimoireItemName,
+} from '../grimoire';
+import { CAMPAIGNS, type CampaignId } from '../campaigns/index';
+import { CHARACTERS, getCharacter, type CharacterId } from '../characters';
+import {
+  exportSaveCode,
+  getSave,
+  importSaveCode,
+  isCharacterUnlocked,
+  setCharacterUnlockedForDev,
+} from '../saveManager';
 import { getLang, t } from '../i18n';
 import { sfx } from '../sfx';
 import { music } from '../music';
@@ -46,6 +74,8 @@ interface GameOverStats {
   level: number;
   kills: number;
   subtitle?: string;
+  creditsEarned?: number;
+  newlyUnlockedCharacters?: CharacterId[];
 }
 
 const fmtTime = (ms: number): string => {
@@ -75,6 +105,7 @@ export class HudScene extends Phaser.Scene {
   private warnText!: Phaser.GameObjects.Text;
   private preBossText!: Phaser.GameObjects.Text;
   private rechargeText!: Phaser.GameObjects.Text;
+  private camoText!: Phaser.GameObjects.Text;
   private msgText!: Phaser.GameObjects.Text;
   private audioText!: Phaser.GameObjects.Text;
   private musicText!: Phaser.GameObjects.Text;
@@ -103,13 +134,24 @@ export class HudScene extends Phaser.Scene {
   private escapeArrowText!: Phaser.GameObjects.Text;
   private weaponSlots: HudSlotView[] = [];
   private passiveSlots: HudSlotView[] = [];
+  private archetypeStripContainer!: Phaser.GameObjects.Container;
   private lastInvVersion = -1;
   private overlay?: Phaser.GameObjects.Container;
   private levelUpChoices: UpgradeChoice[] = [];
   private onPick?: (choice: UpgradeChoice) => void;
   private onAutoMedkit?: () => void;
+  private onSkip?: () => void;
   private gameOverActive = false;
   private startPending = false;
+  private startScreenMode: 'none' | 'hub' | 'roster' | 'save' | 'index' = 'none';
+  private saveModalReturnTo: 'hub' | 'pause' = 'hub';
+  private saveModalOpen = false;
+  private indexModalReturnTo: 'hub' | 'pause' | 'levelUp' = 'pause';
+  private indexModalOpen = false;
+  private indexTab: 'evolutions' | 'archetypes' = 'evolutions';
+  private indexSelectedId: string | null = null;
+  private selectedCampaignId: CampaignId = 'halo1';
+  private selectedCharacterId: CharacterId = 'chief';
   private testMenuOpen = false;
   private levelUpReadyAt = 0;
   private gameOverReadyAt = 0;
@@ -131,11 +173,17 @@ export class HudScene extends Phaser.Scene {
     this.levelUpChoices = [];
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
+    this.onSkip = undefined;
     this.gameOverActive = false;
     this.testMenuOpen = false;
     this.paused = false;
+    this.indexModalOpen = false;
+    this.indexModalReturnTo = 'pause';
     this.pauseAudioBtnText = undefined;
     this.pauseMusicBtnText = undefined;
+    this.startScreenMode = 'none';
+    this.selectedCampaignId = this.gs.activeCampaignId;
+    this.selectedCharacterId = isCharacterUnlocked(this.gs.activeCharacterId) ? this.gs.activeCharacterId : 'chief';
 
     this.add.tileSprite(0, 0, GAME_W, GAME_H, 'scan').setOrigin(0).setAlpha(0.18);
     this.drawVisorFrame();
@@ -151,7 +199,7 @@ export class HudScene extends Phaser.Scene {
 
     this.timerText = this.glow(
       this.add
-        .text(GAME_W / 2, 26, fmtTime(BALANCE.match.durationMs), {
+        .text(GAME_W / 2, 26, fmtTime(this.gs.campaign.durationMs), {
           fontFamily: FONT,
           fontSize: mobile ? '42px' : '34px',
           color: '#dff8ff',
@@ -200,7 +248,19 @@ export class HudScene extends Phaser.Scene {
       '#ff5a4a',
     );
     this.rechargeText = this.add
-      .text(30, 78, t().hud.shieldRecharging, { fontFamily: FONT, fontSize: mobile ? '13px' : '11px', color: CYAN_HEX })
+      .text(30, 84, t().hud.shieldRecharging, {
+        fontFamily: FONT,
+        fontSize: mobile ? '13px' : '11px',
+        color: this.gs.character.visorHex,
+      })
+      .setVisible(false);
+    this.camoText = this.add
+      .text(170, 84, '', {
+        fontFamily: FONT,
+        fontSize: mobile ? '13px' : '11px',
+        fontStyle: 'bold',
+        color: '#d9b3ff',
+      })
       .setVisible(false);
     this.msgText = this.glow(
       this.add
@@ -295,8 +355,9 @@ export class HudScene extends Phaser.Scene {
   }
 
   private drawVisorFrame(): void {
+    const visorColor = this.gs?.character?.visorColor ?? CYAN;
     const g = this.add.graphics();
-    g.lineStyle(2, CYAN, 0.45);
+    g.lineStyle(2, visorColor, 0.45);
     const m = 12;
     const L = 46;
     const corners: [number, number, number, number][] = [
@@ -310,11 +371,11 @@ export class HudScene extends Phaser.Scene {
       g.lineBetween(x, y, x, y + L * sy);
     }
     // subtle top arc under the timer
-    g.lineStyle(1, CYAN, 0.35);
+    g.lineStyle(1, visorColor, 0.35);
     g.lineBetween(GAME_W / 2 - 140, 90, GAME_W / 2 - 40, 90);
     g.lineBetween(GAME_W / 2 + 40, 90, GAME_W / 2 + 140, 90);
     // center reticle hint
-    g.lineStyle(1, CYAN, 0.12);
+    g.lineStyle(1, visorColor, 0.12);
     g.strokeCircle(GAME_W / 2, GAME_H / 2, 46);
   }
 
@@ -324,6 +385,7 @@ export class HudScene extends Phaser.Scene {
     const g = this.gfx;
     g.clear();
 
+    const visorCol = gs.character?.visorColor ?? CYAN;
     // --- Shield bar (above) ---
     const x = 30;
     const w = 300;
@@ -332,13 +394,13 @@ export class HudScene extends Phaser.Scene {
     const blink = Math.floor(this.time.now / 250) % 2 === 0;
     g.fillStyle(0x06121a, 0.8);
     g.fillRect(x, 40, w, 14);
-    g.fillStyle(CYAN, 1);
+    g.fillStyle(visorCol, 1);
     g.fillRect(x + 2, 42, (w - 4) * sr, 10);
     g.fillStyle(0xffffff, 0.35);
     g.fillRect(x + 2, 42, (w - 4) * sr, 2);
     g.lineStyle(1, 0x06121a, 0.9);
     for (let i = 1; i < 10; i++) g.lineBetween(x + (w * i) / 10, 41, x + (w * i) / 10, 53);
-    g.lineStyle(1, depleted && blink ? 0xff5a4a : CYAN, depleted ? 0.9 : 0.6);
+    g.lineStyle(1, depleted && blink ? 0xff5a4a : visorCol, depleted ? 0.9 : 0.6);
     g.strokeRect(x, 40, w, 14);
 
     // --- Health bar (below) ---
@@ -406,7 +468,20 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.warnText.setY(bossHp || extracting || preBossActive ? 186 : 120).setVisible(depleted && !gs.isGameOver).setAlpha(blink ? 1 : 0.35);
-    this.rechargeText.setVisible(gs.isShieldRecharging()).setY(84);
+    const recharging = gs.isShieldRecharging();
+    this.rechargeText.setVisible(recharging).setY(84).setColor(gs.character.visorHex);
+    if (gs.character.activeCamo && !gs.isGameOver) {
+      this.camoText.setVisible(true).setX(recharging ? 180 : 30);
+      if (gs.camoRemainingMs > 0) {
+        this.camoText.setText(t().hud.camoActive((gs.camoRemainingMs / 1000).toFixed(1))).setColor('#e2b8ff');
+      } else if (gs.camoCooldownMs > 0) {
+        this.camoText.setText(t().hud.camoCooldown(Math.ceil(gs.camoCooldownMs / 1000))).setColor('#9f8ab8');
+      } else {
+        this.camoText.setText(t().hud.camoReady).setColor('#b98aff');
+      }
+    } else {
+      this.camoText.setVisible(false);
+    }
     this.autoMedkitText.setVisible(Boolean(gs.autoMedkit) && !gs.isGameOver).setText(t().hud.autoMedkitOn);
     this.pauseBtn.setVisible(
       !this.startPending && !this.gameOverActive && !this.onPick && !this.testMenuOpen && !this.paused && !gs.isGameOver,
@@ -437,7 +512,7 @@ export class HudScene extends Phaser.Scene {
       this.timerText.setText(text).setColor(pulseHex);
       this.phaseText.setText(t().hud.extractionPhaseBadge).setColor('#ff5a4a');
     } else {
-      const remaining = Math.max(0, BALANCE.match.durationMs - gs.elapsed);
+      const remaining = Math.max(0, gs.campaign.durationMs - gs.elapsed);
       if (gs.bossPhaseTriggered || remaining <= 0) {
         this.timerText.setText('00:00').setColor('#ff5a4a');
       } else {
@@ -517,6 +592,10 @@ export class HudScene extends Phaser.Scene {
 
     makeRow(0, this.weaponSlots);
     makeRow(1, this.passiveSlots);
+
+    // Compact Archetype Set strip directly below the 6x2 inventory panel
+    this.archetypeStripContainer = this.add.container(0, INV_PANEL_H + 6);
+    c.add(this.archetypeStripContainer);
   }
 
   private drawEmptySlot(slot: HudSlotView): void {
@@ -586,6 +665,44 @@ export class HudScene extends Phaser.Scene {
       const data = state.passives[i];
       if (!data) this.drawEmptySlot(slot);
       else this.drawFilledSlot(slot, data, changed === data.id);
+    });
+
+    this.refreshArchetypeStrip(gs);
+  }
+
+  private refreshArchetypeStrip(gs: GameScene): void {
+    const sc = this.archetypeStripContainer;
+    if (!sc) return;
+    sc.removeAll(true);
+    const active = ARCHETYPE_ORDER.map((id) => gs.synergyStatus[id]).filter((e) => e.count > 0);
+    if (active.length === 0) return;
+
+    const pillW = 57;
+    const pillH = 20;
+    const gap = 4;
+    active.forEach((entry, idx) => {
+      const col = ARCHETYPE_COLORS[entry.id];
+      const meta = t().archetypes[entry.id];
+      const px = idx * (pillW + gap);
+      const isTier2 = entry.tier >= 2;
+      const isTier1 = entry.tier === 1;
+
+      const bg = this.add.graphics();
+      bg.fillStyle(isTier2 ? col.color : isTier1 ? 0x102838 : 0x051018, isTier2 ? 0.34 : 0.85);
+      bg.fillRoundedRect(px, 0, pillW, pillH, 4);
+      bg.lineStyle(isTier2 ? 1.8 : isTier1 ? 1.4 : 1, isTier1 || isTier2 ? col.color : 0x4c6272, isTier2 ? 1 : 0.8);
+      bg.strokeRoundedRect(px, 0, pillW, pillH, 4);
+
+      const label = `${meta.short} ${entry.count}/3${isTier2 ? '★' : ''}`;
+      const txt = this.add
+        .text(px + pillW / 2, pillH / 2, label, {
+          fontFamily: FONT,
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: isTier1 || isTier2 ? col.hex : '#9eb2c2',
+        })
+        .setOrigin(0.5);
+      sc.add([bg, txt]);
     });
   }
 
@@ -935,19 +1052,30 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  // ------------------------------------------------------------ start screen
+  // ------------------------------------------------------------ start screen (Hub Collection)
   private showStartOverlay(): void {
+    this.overlay?.destroy();
+    this.startScreenMode = 'hub';
     const devMode = isDevTestMode();
     const isIt = getLang() === 'it';
+    const save = getSave();
+    if (!isCharacterUnlocked(this.selectedCharacterId)) {
+      this.selectedCharacterId = 'chief';
+    }
+    const unlockedCount = save.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
+    const selChar = getCharacter(this.selectedCharacterId);
+
     const c = this.add.container(0, 0).setDepth(150);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x020810, 0.72).setOrigin(0));
+    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x020810, 0.78).setOrigin(0));
+
+    // Title & Collection records
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, devMode ? 170 : 235, 'CHIEF SURVIVORS', {
+          .text(GAME_W / 2, devMode ? 62 : 90, 'CHIEF SURVIVORS', {
             fontFamily: FONT,
-            fontSize: devMode ? '52px' : '58px',
+            fontSize: devMode ? '48px' : '54px',
             color: '#dff8ff',
           })
           .setOrigin(0.5),
@@ -955,59 +1083,228 @@ export class HudScene extends Phaser.Scene {
     );
     c.add(
       this.add
-        .text(GAME_W / 2, devMode ? 228 : 298, t().start.subtitle, {
+        .text(GAME_W / 2, devMode ? 104 : 138, t().collection.subtitle, {
           fontFamily: FONT,
-          fontSize: '16px',
+          fontSize: '15px',
           color: '#8fd6f0',
         })
         .setOrigin(0.5),
     );
-
-    const btn = this.add.container(GAME_W / 2, devMode ? 320 : 415);
-    const bg = this.add.graphics();
-    const draw = (hover: boolean) => {
-      bg.clear();
-      bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.94);
-      bg.fillRoundedRect(-245, -32, 490, 64, 8);
-      bg.lineStyle(2, CYAN, hover ? 1 : 0.78);
-      bg.strokeRoundedRect(-245, -32, 490, 64, 8);
-    };
-    draw(false);
-    const prompt = this.glow(
+    c.add(
       this.add
-        .text(0, 0, isTouchDevice() ? t().start.promptTouch : t().start.prompt, {
+        .text(
+          GAME_W / 2,
+          devMode ? 130 : 168,
+          t().collection.recordsLine(save.credits, save.bestKills, fmtTime(save.bestSurvivalMs)),
+          {
+            fontFamily: FONT,
+            fontSize: '13px',
+            color: GOLD_HEX,
+          },
+        )
+        .setOrigin(0.5),
+    );
+
+    // Campaign cards (Halo 1 playable, Halo 2 & 3 coming soon)
+    const campY = devMode ? 205 : 265;
+    c.add(
+      this.add
+        .text(GAME_W / 2, campY - 50, t().collection.campaignsLabel, {
           fontFamily: FONT,
-          fontSize: '20px',
-          color: '#dff8ff',
+          fontSize: '12px',
+          color: '#8fd6f0',
         })
         .setOrigin(0.5),
     );
-    btn.add([bg, prompt]);
-    this.tweens.add({ targets: prompt, alpha: 0.45, duration: 750, yoyo: true, repeat: -1 });
+    const cw = 250;
+    const ch = 72;
+    const cGap = 20;
+    CAMPAIGNS.forEach((camp, idx) => {
+      const cx = GAME_W / 2 + (idx - 1) * (cw + cGap);
+      const playable = camp.status === 'playable';
+      const selected = playable && this.selectedCampaignId === camp.id;
+      const card = this.add.container(cx, campY);
+      const bg = this.add.graphics();
+      const drawCard = (hover: boolean) => {
+        bg.clear();
+        bg.fillStyle(playable ? (selected || hover ? 0x0d283d : 0x071826) : 0x050b12, playable ? 0.95 : 0.72);
+        bg.fillRoundedRect(-cw / 2, -ch / 2, cw, ch, 8);
+        bg.lineStyle(selected ? 2.5 : 1.5, playable ? camp.accentColor : 0x3a4a58, playable ? (selected || hover ? 1 : 0.7) : 0.45);
+        bg.strokeRoundedRect(-cw / 2, -ch / 2, cw, ch, 8);
+      };
+      drawCard(false);
+      const cText = t().collection.campaigns[camp.id];
+      const title = this.add
+        .text(0, -14, cText.name, {
+          fontFamily: FONT,
+          fontSize: '19px',
+          fontStyle: 'bold',
+          color: playable ? camp.accentHex : '#5a6e80',
+        })
+        .setOrigin(0.5);
+      const sub = this.add
+        .text(0, 8, cText.subtitle, {
+          fontFamily: FONT,
+          fontSize: '11px',
+          color: playable ? '#cfefff' : '#4a5a68',
+        })
+        .setOrigin(0.5);
+      card.add([bg, title, sub]);
+      if (!playable) {
+        card.add(
+          this.add
+            .text(0, 25, t().collection.comingSoon, {
+              fontFamily: FONT,
+              fontSize: '10px',
+              fontStyle: 'bold',
+              color: '#8899aa',
+            })
+            .setOrigin(0.5),
+        );
+      } else {
+        const hit = this.add.zone(0, 0, cw, ch).setInteractive({ useHandCursor: true });
+        hit.on('pointerover', () => drawCard(true));
+        hit.on('pointerout', () => drawCard(false));
+        hit.on('pointerdown', () => {
+          this.selectedCampaignId = camp.id;
+          this.showStartOverlay();
+        });
+        card.add(hit);
+      }
+      c.add(card);
+    });
+
+    // Equipped character summary strip + buttons to open Roster / Index / Save Data
+    const rowY = devMode ? 294 : 368;
+    const stripW = 290;
+    const stripH = 56;
+    const stripX = GAME_W / 2 - 285;
+    const strip = this.add.container(stripX, rowY);
+    const sBg = this.add.graphics();
+    sBg.fillStyle(0x061522, 0.92);
+    sBg.fillRoundedRect(-stripW / 2, -stripH / 2, stripW, stripH, 8);
+    sBg.lineStyle(1.5, selChar.visorColor, 0.8);
+    sBg.strokeRoundedRect(-stripW / 2, -stripH / 2, stripW, stripH, 8);
+    const sKey = this.textures.exists(selChar.spriteKey) ? selChar.spriteKey : 'player';
+    const sImg = this.textures.get(sKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const preview = this.add.image(-stripW / 2 + 32, 0, sKey).setScale(44 / sImg.height);
+    const cInfo = t().characters[selChar.id];
+    const eqLabel = this.add
+      .text(-stripW / 2 + 62, -15, t().collection.equippedLabel, {
+        fontFamily: FONT,
+        fontSize: '10px',
+        color: '#8fd6f0',
+      })
+      .setOrigin(0, 0.5);
+    const eqName = this.add
+      .text(-stripW / 2 + 62, 2, cInfo.name, {
+        fontFamily: FONT,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: selChar.visorHex,
+      })
+      .setOrigin(0, 0.5);
+    const eqWeapon = this.add
+      .text(-stripW / 2 + 62, 17, getItemName(selChar.startingWeapon), {
+        fontFamily: FONT,
+        fontSize: '10px',
+        color: '#cfefff',
+      })
+      .setOrigin(0, 0.5);
+    strip.add([sBg, preview, eqLabel, eqName, eqWeapon]);
+    c.add(strip);
+
+    const makeHubBtn = (x: number, y: number, w: number, h: number, label: string, color: number, onClick: () => void) => {
+      const b = this.add.container(x, y);
+      const bg = this.add.graphics();
+      const draw = (hover: boolean) => {
+        bg.clear();
+        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.95);
+        bg.fillRoundedRect(-w / 2, -h / 2, w, h, 8);
+        bg.lineStyle(hover ? 2.5 : 1.8, color, hover ? 1 : 0.8);
+        bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 8);
+      };
+      draw(false);
+      const txt = this.add
+        .text(0, 0, label, {
+          fontFamily: FONT,
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#' + color.toString(16).padStart(6, '0'),
+        })
+        .setOrigin(0.5);
+      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+      z.on('pointerover', () => draw(true));
+      z.on('pointerout', () => draw(false));
+      z.on('pointerdown', onClick);
+      b.add([bg, txt, z]);
+      c.add(b);
+      return txt;
+    };
+
+    makeHubBtn(
+      GAME_W / 2 - 18,
+      rowY,
+      216,
+      56,
+      t().collection.charactersBtn(unlockedCount, CHARACTERS.length),
+      GOLD,
+      () => this.showCharacterSelectOverlay(),
+    );
+    makeHubBtn(GAME_W / 2 + 180, rowY, 152, 56, t().collection.indexBtn, 0x38f2b8, () => this.showIndexModal('hub'));
+    makeHubBtn(GAME_W / 2 + 350, rowY, 160, 56, t().collection.saveBtn, CYAN, () => this.showSaveModal('hub'));
+
+    // Primary deploy button
+    const deployY = devMode ? 372 : 464;
+    const btn = this.add.container(GAME_W / 2, deployY);
+    const dbg = this.add.graphics();
+    const drawDeploy = (hover: boolean) => {
+      dbg.clear();
+      dbg.fillStyle(hover ? 0x154a66 : 0x0c2d42, 0.96);
+      dbg.fillRoundedRect(-210, -29, 420, 58, 8);
+      dbg.lineStyle(2.5, selChar.visorColor, hover ? 1 : 0.85);
+      dbg.strokeRoundedRect(-210, -29, 420, 58, 8);
+    };
+    drawDeploy(false);
+    const prompt = this.glow(
+      this.add
+        .text(0, 0, t().collection.deployBtn, {
+          fontFamily: FONT,
+          fontSize: '21px',
+          fontStyle: 'bold',
+          color: '#dff8ff',
+        })
+        .setOrigin(0.5),
+      selChar.visorHex,
+    );
+    const dHit = this.add.zone(0, 0, 420, 58).setInteractive({ useHandCursor: true });
+    dHit.on('pointerover', () => drawDeploy(true));
+    dHit.on('pointerout', () => drawDeploy(false));
+    dHit.on('pointerdown', () => this.dismissStart());
+    btn.add([dbg, prompt, dHit]);
+    this.tweens.add({ targets: prompt, alpha: 0.65, duration: 750, yoyo: true, repeat: -1 });
     c.add(btn);
 
     c.add(
       this.add
-        .text(GAME_W / 2, devMode ? 390 : 515, isTouchDevice() ? t().start.controlsTouch : t().start.controls, {
-          fontFamily: FONT,
-          fontSize: '13px',
-          color: '#8fd6f0',
-        })
+        .text(
+          GAME_W / 2,
+          devMode ? 422 : 530,
+          isTouchDevice() ? t().start.controlsTouch : t().start.controls,
+          {
+            fontFamily: FONT,
+            fontSize: '12px',
+            color: '#8fd6f0',
+          },
+        )
         .setOrigin(0.5)
-        .setAlpha(0.85),
+        .setAlpha(0.82),
     );
-
-    // Add full-screen deploy zone BEFORE preset buttons so preset clicks take priority
-    const hit = this.add.zone(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H).setInteractive({ useHandCursor: true });
-    hit.on('pointerover', () => draw(true));
-    hit.on('pointerout', () => draw(false));
-    hit.on('pointerdown', () => this.dismissStart());
-    c.add(hit);
 
     if (devMode) {
       c.add(
         this.add
-          .text(GAME_W / 2, 445, isIt ? 'AMBIENTI DI TEST (DEV)' : 'TEST PRESETS (DEV)', {
+          .text(GAME_W / 2, 458, isIt ? 'AMBIENTI DI TEST (DEV)' : 'TEST PRESETS (DEV)', {
             fontFamily: FONT,
             fontSize: '13px',
             color: GOLD_HEX,
@@ -1015,15 +1312,17 @@ export class HudScene extends Phaser.Scene {
           .setOrigin(0.5),
       );
       const devPresets = TEST_PRESETS.filter((p) => p.id !== 'normal');
+    // Reset saveModalOpen in case of scene restart
+    this.saveModalOpen = false;
       const bw = 276;
       const bh = 48;
       const gapX = 18;
-      const gapY = 16;
+      const gapY = 14;
       devPresets.forEach((p, idx) => {
         const col = idx % 3;
         const row = Math.floor(idx / 3);
         const bx = GAME_W / 2 + (col - 1) * (bw + gapX);
-        const by = 495 + row * (bh + gapY);
+        const by = 502 + row * (bh + gapY);
         const pBtn = this.add.container(bx, by);
         const pBg = this.add.graphics();
         const drawP = (hover: boolean) => {
@@ -1059,15 +1358,385 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  // ------------------------------------------------ dedicated character roster page
+  private showCharacterSelectOverlay(): void {
+    this.overlay?.destroy();
+    this.startScreenMode = 'roster';
+    const save = getSave();
+    const unlockedCount = save.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
+
+    const c = this.add.container(0, 0).setDepth(155);
+    this.overlay = c;
+    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x020810, 0.88).setOrigin(0));
+
+    c.add(
+      this.glow(
+        this.add
+          .text(GAME_W / 2, 66, t().roster.title, {
+            fontFamily: FONT,
+            fontSize: '38px',
+            color: '#dff8ff',
+          })
+          .setOrigin(0.5),
+      ),
+    );
+    c.add(
+      this.add
+        .text(GAME_W / 2, 108, `${t().roster.subtitle}   ·   ${t().roster.unlockedCount(unlockedCount, CHARACTERS.length)}`, {
+          fontFamily: FONT,
+          fontSize: '14px',
+          color: '#8fd6f0',
+        })
+        .setOrigin(0.5),
+    );
+
+    const feedbackText = this.add
+      .text(GAME_W / 2, 588, '', {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#ffb627',
+      })
+      .setOrigin(0.5);
+    c.add(feedbackText);
+
+    const cardW = 410;
+    const cardH = 400;
+    const cardGap = 48;
+    const cardY = 342;
+
+    CHARACTERS.forEach((ch, idx) => {
+      const unlocked = isCharacterUnlocked(ch.id);
+      const selected = unlocked && this.selectedCharacterId === ch.id;
+      const cx = GAME_W / 2 + (idx - (CHARACTERS.length - 1) / 2) * (cardW + cardGap);
+      const card = this.add.container(cx, cardY);
+      const bg = this.add.graphics();
+      const borderCol = unlocked ? (selected ? ch.visorColor : 0x4c738a) : 0x2c3642;
+
+      const drawCard = (hover: boolean) => {
+        bg.clear();
+        if (selected && unlocked) {
+          bg.lineStyle(6, ch.visorColor, 0.25);
+          bg.strokeRoundedRect(-cardW / 2 - 4, -cardH / 2 - 4, cardW + 8, cardH + 8, 14);
+        }
+        bg.fillStyle(unlocked ? (selected || hover ? 0x0b2236 : 0x071522) : 0x04070c, unlocked ? 0.96 : 0.9);
+        bg.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 12);
+        bg.lineStyle(selected ? 3 : 2, unlocked ? (hover ? ch.visorColor : borderCol) : 0x384452, unlocked ? 1 : 0.65);
+        bg.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 12);
+        // top highlight bar
+        bg.fillStyle(unlocked ? ch.visorColor : 0x384452, unlocked ? (selected ? 0.45 : 0.22) : 0.14);
+        bg.fillRect(-cardW / 2 + 2, -cardH / 2 + 2, cardW - 4, 6);
+      };
+      drawCard(false);
+
+      // status badge
+      const badgeLabel = unlocked
+        ? selected
+          ? t().roster.selectedBadge
+          : t().roster.availableBadge
+        : t().roster.lockedBadge;
+      const badgeCol = unlocked ? (selected ? GOLD_HEX : '#8fd6f0') : '#ff7b6b';
+      const badge = this.add
+        .text(0, -cardH / 2 + 28, badgeLabel, {
+          fontFamily: FONT,
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: badgeCol,
+        })
+        .setOrigin(0.5);
+
+      // sprite frame & portrait
+      const frame = this.add.graphics();
+      frame.fillStyle(unlocked ? ch.visorColor : 0x101822, unlocked ? 0.1 : 0.4);
+      frame.fillCircle(0, -76, 66);
+      frame.lineStyle(2, unlocked ? ch.visorColor : 0x33404e, unlocked ? 0.72 : 0.45);
+      frame.strokeCircle(0, -76, 66);
+
+      const sKey = this.textures.exists(ch.spriteKey) ? ch.spriteKey : 'player';
+      const srcImg = this.textures.get(sKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+      const portrait = this.add.image(0, -76, sKey).setScale(106 / srcImg.height);
+      if (!unlocked) {
+        portrait.setTint(0x111720).setAlpha(0.58);
+      }
+
+      const info = t().characters[ch.id];
+      const name = this.add
+        .text(0, 14, info.name, {
+          fontFamily: FONT,
+          fontSize: '24px',
+          fontStyle: 'bold',
+          color: unlocked ? ch.visorHex : '#6d7885',
+        })
+        .setOrigin(0.5);
+      const subTitle = this.add
+        .text(0, 39, info.title, {
+          fontFamily: FONT,
+          fontSize: '12px',
+          color: unlocked ? '#9fd8ee' : '#4f5a66',
+        })
+        .setOrigin(0.5);
+
+      const weaponLine = this.add
+        .text(0, 68, `${t().roster.startingWeapon}: ${getItemName(ch.startingWeapon)}`, {
+          fontFamily: FONT,
+          fontSize: '12px',
+          color: unlocked ? '#ffd35a' : '#5e6873',
+        })
+        .setOrigin(0.5);
+
+      const speedPct = Math.round(ch.baseStats.speedMul * 100);
+      const statsLine = this.add
+        .text(0, 90, `HP ${ch.baseStats.maxHp}   ·   SHD ${ch.baseStats.maxShield}   ·   VEL ${speedPct}%`, {
+          fontFamily: FONT,
+          fontSize: '11px',
+          color: unlocked ? '#cfefff' : '#4d5863',
+        })
+        .setOrigin(0.5);
+
+      const perk = this.add
+        .text(0, 122, `${t().roster.perkLabel}: ${info.perk}`, {
+          fontFamily: FONT,
+          fontSize: '11px',
+          color: unlocked ? '#b8dceb' : '#48525d',
+          align: 'center',
+          wordWrap: { width: cardW - 44 },
+          lineSpacing: 3,
+        })
+        .setOrigin(0.5);
+
+      card.add([bg, badge, frame, portrait, name, subTitle, weaponLine, statsLine, perk]);
+
+      if (!unlocked) {
+        // Darkened lock overlay box with explicit unlock requirement
+        const reqBox = this.add.graphics();
+        reqBox.fillStyle(0x160a0e, 0.9);
+        reqBox.fillRoundedRect(-cardW / 2 + 22, 144, cardW - 44, 42, 6);
+        reqBox.lineStyle(1.5, 0xff5a4a, 0.8);
+        reqBox.strokeRoundedRect(-cardW / 2 + 22, 144, cardW - 44, 42, 6);
+        const reqText = this.add
+          .text(0, 165, `${t().roster.requirementPrefix}: ${t().roster.unlockReqHalo1}`, {
+            fontFamily: FONT,
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: '#ff9d94',
+            align: 'center',
+            wordWrap: { width: cardW - 60 },
+          })
+          .setOrigin(0.5);
+        card.add([reqBox, reqText]);
+
+        const lockHit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
+        lockHit.on('pointerdown', () => {
+          feedbackText.setText(t().roster.lockedToast);
+          this.tweens.killTweensOf(reqText);
+          reqText.setScale(1.08);
+          this.tweens.add({ targets: reqText, scale: 1, duration: 220, ease: 'Back.easeOut' });
+        });
+        card.add(lockHit);
+      } else {
+        const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
+        hit.on('pointerover', () => {
+          drawCard(true);
+          card.setScale(1.02);
+        });
+        hit.on('pointerout', () => {
+          drawCard(false);
+          card.setScale(1);
+        });
+        hit.on('pointerdown', () => {
+          this.selectedCharacterId = ch.id;
+          sfx.playUpgradePick();
+          this.showCharacterSelectOverlay();
+        });
+        card.add(hit);
+      }
+
+      c.add(card);
+    });
+
+    // Bottom navigation buttons
+    const makeBtn = (x: number, y: number, w: number, h: number, label: string, color: number, onClick: () => void) => {
+      const b = this.add.container(x, y);
+      const bg = this.add.graphics();
+      const draw = (hover: boolean) => {
+        bg.clear();
+        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.96);
+        bg.fillRoundedRect(-w / 2, -h / 2, w, h, 8);
+        bg.lineStyle(hover ? 2.5 : 1.8, color, hover ? 1 : 0.8);
+        bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 8);
+      };
+      draw(false);
+      const txt = this.add
+        .text(0, 0, label, {
+          fontFamily: FONT,
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#' + color.toString(16).padStart(6, '0'),
+        })
+        .setOrigin(0.5);
+      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+      z.on('pointerover', () => draw(true));
+      z.on('pointerout', () => draw(false));
+      z.on('pointerdown', onClick);
+      b.add([bg, txt, z]);
+      c.add(b);
+    };
+
+    makeBtn(GAME_W / 2 - 170, 646, 220, 50, t().roster.backBtn, CYAN, () => this.showStartOverlay());
+    makeBtn(GAME_W / 2 + 120, 646, 300, 50, t().roster.deployBtn, getCharacter(this.selectedCharacterId).visorColor, () =>
+      this.dismissStart(),
+    );
+  }
+
+  // ------------------------------------------------ save data export / import modal
+  private showSaveModal(returnTo: 'hub' | 'pause'): void {
+    this.overlay?.destroy();
+    this.saveModalReturnTo = returnTo;
+    this.saveModalOpen = true;
+    this.pauseAudioBtnText = undefined;
+    this.pauseMusicBtnText = undefined;
+    if (returnTo === 'hub') this.startScreenMode = 'save';
+
+    const save = getSave();
+    const c = this.add.container(0, 0).setDepth(160);
+    this.overlay = c;
+    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.84).setOrigin(0));
+
+    const pw = 560;
+    const ph = 420;
+    const panel = this.add.graphics();
+    panel.fillStyle(0x06131f, 0.97);
+    panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
+    panel.lineStyle(2, CYAN, 0.85);
+    panel.strokeRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
+    c.add(panel);
+
+    c.add(
+      this.glow(
+        this.add
+          .text(GAME_W / 2, GAME_H / 2 - 168, t().saveModal.title, {
+            fontFamily: FONT,
+            fontSize: '26px',
+            color: '#dff8ff',
+          })
+          .setOrigin(0.5),
+      ),
+    );
+
+    const unlockedCount = save.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
+    const statsText = this.add
+      .text(
+        GAME_W / 2,
+        GAME_H / 2 - 80,
+        `${t().saveModal.credits}: ${save.credits}\n` +
+          `${t().saveModal.unlocked}: ${unlockedCount} / ${CHARACTERS.length}\n` +
+          `${t().saveModal.bestKills}: ${save.bestKills}\n` +
+          `${t().saveModal.bestTime}: ${fmtTime(save.bestSurvivalMs)}`,
+        {
+          fontFamily: FONT,
+          fontSize: '16px',
+          color: '#cfefff',
+          lineSpacing: 10,
+          align: 'center',
+        },
+      )
+      .setOrigin(0.5);
+    c.add(statsText);
+
+    const statusText = this.add
+      .text(GAME_W / 2, GAME_H / 2 + 12, '', {
+        fontFamily: FONT,
+        fontSize: '13px',
+        color: '#5dff7a',
+        align: 'center',
+        wordWrap: { width: pw - 60 },
+      })
+      .setOrigin(0.5);
+    c.add(statusText);
+
+    const makeModalBtn = (y: number, label: string, color: number, onClick: () => void) => {
+      const bw = 340;
+      const bh = 46;
+      const b = this.add.container(GAME_W / 2, y);
+      const bg = this.add.graphics();
+      const draw = (hover: boolean) => {
+        bg.clear();
+        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.96);
+        bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
+        bg.lineStyle(hover ? 2 : 1.5, color, hover ? 1 : 0.8);
+        bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
+      };
+      draw(false);
+      const txt = this.add
+        .text(0, 0, label, {
+          fontFamily: FONT,
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#' + color.toString(16).padStart(6, '0'),
+        })
+        .setOrigin(0.5);
+      const z = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
+      z.on('pointerover', () => draw(true));
+      z.on('pointerout', () => draw(false));
+      z.on('pointerdown', onClick);
+      b.add([bg, txt, z]);
+      c.add(b);
+    };
+
+    makeModalBtn(GAME_H / 2 + 54, t().saveModal.exportBtn, GOLD, () => {
+      const code = exportSaveCode();
+      navigator.clipboard?.writeText?.(code).catch(() => {});
+      statusText.setColor('#5dff7a').setText(t().saveModal.exportCopied);
+      window.prompt(t().saveModal.exportPrompt, code);
+    });
+
+    makeModalBtn(GAME_H / 2 + 110, t().saveModal.importBtn, CYAN, () => {
+      const raw = window.prompt(t().saveModal.importPrompt, '');
+      if (raw === null) return;
+      const res = importSaveCode(raw);
+      if (res.ok && res.data) {
+        if (!isCharacterUnlocked(this.selectedCharacterId)) this.selectedCharacterId = 'chief';
+        const nextUnlocked = res.data.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
+        statsText.setText(
+          `${t().saveModal.credits}: ${res.data.credits}\n` +
+            `${t().saveModal.unlocked}: ${nextUnlocked} / ${CHARACTERS.length}\n` +
+            `${t().saveModal.bestKills}: ${res.data.bestKills}\n` +
+            `${t().saveModal.bestTime}: ${fmtTime(res.data.bestSurvivalMs)}`,
+        );
+        statusText.setColor('#5dff7a').setText(t().saveModal.importSuccess);
+      } else {
+        statusText.setColor('#ff7b6b').setText(t().saveModal.importInvalid);
+      }
+    });
+
+    makeModalBtn(GAME_H / 2 + 168, t().saveModal.closeBtn, 0x8fd6f0, () => this.closeSaveModal());
+  }
+
+  private closeSaveModal(): void {
+    this.saveModalOpen = false;
+    this.overlay?.destroy();
+    this.overlay = undefined;
+    if (this.saveModalReturnTo === 'hub' && this.startPending) {
+      this.showStartOverlay();
+    } else if (this.saveModalReturnTo === 'pause' && this.paused) {
+      this.renderPauseOverlay();
+    }
+  }
+
   private dismissStart(presetId?: TestPresetId): void {
     if (!this.startPending) return;
     this.startPending = false;
+    this.startScreenMode = 'none';
     sfx.unlock();
     this.overlay?.destroy();
     this.overlay = undefined;
     sfx.playUpgradePick();
     setTouchJoystickEnabled(true);
-    this.gs.beginMission(presetId);
+    this.gs.beginMission({
+      presetId,
+      campaignId: this.selectedCampaignId,
+      characterId: this.selectedCharacterId,
+    });
   }
 
   // --------------------------------------------------------- dev test menu
@@ -1089,7 +1758,7 @@ export class HudScene extends Phaser.Scene {
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
 
     const pw = 960;
-    const ph = 430;
+    const ph = 480;
     const panel = this.add.graphics();
     panel.fillStyle(0x06131f, 0.96);
     panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
@@ -1100,7 +1769,7 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, GAME_H / 2 - 175, isIt ? 'AMBIENTI DI TEST & COMANDI DEV' : 'TEST PRESETS & DEV TOOLS', {
+          .text(GAME_W / 2, GAME_H / 2 - 200, isIt ? 'AMBIENTI DI TEST & COMANDI DEV' : 'TEST PRESETS & DEV TOOLS', {
             fontFamily: FONT,
             fontSize: '24px',
             color: GOLD_HEX,
@@ -1233,7 +1902,28 @@ export class HudScene extends Phaser.Scene {
       godBtn.draw(false, godColor());
     });
 
-    makeBtn(GAME_W / 2, GAME_H / 2 + 165, 220, 42, isIt ? 'CHIUDI  [T / ESC]' : 'CLOSE  [T / ESC]', CYAN, () => {
+    let arbBtn!: { txt: Phaser.GameObjects.Text; draw: (hover: boolean, col?: number) => void };
+    const arbLabel = () =>
+      isCharacterUnlocked('arbiter')
+        ? isIt
+          ? 'ARBITER: ON'
+          : 'ARBITER: ON'
+        : isIt
+          ? 'ARBITER: OFF'
+          : 'ARBITER: OFF';
+    const arbColor = () => (isCharacterUnlocked('arbiter') ? 0xc27bff : 0x8090a0);
+    arbBtn = makeBtn(GAME_W / 2 - 160, GAME_H / 2 + 144, 210, 42, arbLabel(), arbColor(), () => {
+      const next = !isCharacterUnlocked('arbiter');
+      setCharacterUnlockedForDev('arbiter', next);
+      arbBtn.txt.setText(arbLabel()).setColor('#' + arbColor().toString(16).padStart(6, '0'));
+      arbBtn.draw(false, arbColor());
+    });
+    makeBtn(GAME_W / 2 + 160, GAME_H / 2 + 144, 210, 42, isIt ? 'VITTORIA TEST' : 'TEST VICTORY', 0x5dff7a, () => {
+      this.closeTestMenu();
+      this.gs.triggerVictory();
+    });
+
+    makeBtn(GAME_W / 2, GAME_H / 2 + 202, 220, 42, isIt ? 'CHIUDI  [T / ESC]' : 'CLOSE  [T / ESC]', CYAN, () => {
       this.closeTestMenu();
     });
   }
@@ -1254,12 +1944,20 @@ export class HudScene extends Phaser.Scene {
     choices: UpgradeChoice[],
     onPick: (choice: UpgradeChoice) => void,
     onAutoMedkit?: () => void,
+    onSkip?: () => void,
   ): void {
     setTouchJoystickEnabled(false);
-    this.levelUpReadyAt = this.time.now + 260;
     this.levelUpChoices = choices;
     this.onPick = onPick;
     this.onAutoMedkit = onAutoMedkit;
+    this.onSkip = onSkip;
+    this.renderLevelUpOverlay(true);
+  }
+
+  private renderLevelUpOverlay(animate: boolean): void {
+    this.overlay?.destroy();
+    this.levelUpReadyAt = this.time.now + (animate ? 260 : 180);
+    const choices = this.levelUpChoices;
     const c = this.add.container(0, 0).setDepth(100);
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
@@ -1338,9 +2036,41 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const items: Phaser.GameObjects.GameObject[] = [bg, icon, iconImg, name, lvl, desc];
+      if (ch.archetype) {
+        const aCol = ARCHETYPE_COLORS[ch.archetype];
+        const aName = t().archetypes[ch.archetype].name;
+        const pill = this.add.graphics();
+        pill.fillStyle(0x06131f, 0.9);
+        pill.fillRoundedRect(-56, -168, 112, 20, 10);
+        pill.lineStyle(1.4, aCol.color, 0.9);
+        pill.strokeRoundedRect(-56, -168, 112, 20, 10);
+        const pillTxt = this.add
+          .text(0, -158, aName, {
+            fontFamily: FONT,
+            fontSize: '10px',
+            fontStyle: 'bold',
+            color: aCol.hex,
+          })
+          .setOrigin(0.5);
+        items.push(pill, pillTxt);
+      }
+      if (ch.setUnlockLabel && ch.archetype) {
+        const aCol = ARCHETYPE_COLORS[ch.archetype];
+        const setTxt = this.add
+          .text(0, ch.synergyLabel ? 106 : 122, ch.setUnlockLabel, {
+            fontFamily: FONT,
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: aCol.hex,
+            align: 'center',
+            wordWrap: { width: 260 },
+          })
+          .setOrigin(0.5);
+        items.push(setTxt);
+      }
       if (ch.synergyLabel) {
         const syn = this.add
-          .text(0, 122, ch.synergyLabel, {
+          .text(0, 126, ch.synergyLabel, {
             fontFamily: FONT,
             fontSize: '11px',
             color: ch.synergyReady ? GOLD_HEX : '#8fd6f0',
@@ -1365,33 +2095,45 @@ export class HudScene extends Phaser.Scene {
       hit.on('pointerdown', () => this.pick(i, false));
       items.push(key, hit);
       card.add(items);
-      card.setAlpha(0).setY(cy + 40);
-      this.tweens.add({ targets: card, alpha: 1, y: cy, duration: 250, delay: i * 70, ease: 'Back.easeOut' });
+      if (animate) {
+        card.setAlpha(0).setY(cy + 40);
+        this.tweens.add({ targets: card, alpha: 1, y: cy, duration: 250, delay: i * 70, ease: 'Back.easeOut' });
+      }
       c.add(card);
     });
 
-    if (onAutoMedkit) {
-      const btn = this.add.container(GAME_W / 2, 628);
+    const makeActionBtn = (
+      bx: number,
+      by: number,
+      bw: number,
+      bh: number,
+      text: string,
+      color: number,
+      textHex: string,
+      fillHex: number,
+      hoverHex: number,
+      onClick: () => void,
+    ) => {
+      const btn = this.add.container(bx, by);
       const bg = this.add.graphics();
-      const bw = 540;
-      const bh = 52;
       const drawBtn = (hover: boolean) => {
         bg.clear();
-        bg.fillStyle(hover ? 0x104026 : 0x082616, 0.96);
+        bg.fillStyle(hover ? hoverHex : fillHex, 0.96);
         bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
-        bg.lineStyle(2, 0x5dff7a, hover ? 1 : 0.8);
+        bg.lineStyle(2, color, hover ? 1 : 0.8);
         bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
       };
       drawBtn(false);
       const label = this.glow(
         this.add
-          .text(0, 0, isTouchDevice() ? t().levelUp.autoMedkitBtnTouch : t().levelUp.autoMedkitBtn, {
+          .text(0, 0, text, {
             fontFamily: FONT,
-            fontSize: '15px',
-            color: '#b8ffcb',
+            fontSize: bw <= 210 ? '13px' : '15px',
+            fontStyle: 'bold',
+            color: textHex,
           })
           .setOrigin(0.5),
-        '#5dff7a',
+        '#' + color.toString(16).padStart(6, '0'),
       );
       const hit = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => {
@@ -1402,12 +2144,102 @@ export class HudScene extends Phaser.Scene {
         drawBtn(false);
         btn.setScale(1);
       });
-      hit.on('pointerdown', () => this.enableAutoMedkit(false));
+      hit.on('pointerdown', onClick);
       btn.add([bg, label, hit]);
-      btn.setAlpha(0);
-      this.tweens.add({ targets: btn, alpha: 1, duration: 220, delay: 160 });
+      if (animate) {
+        btn.setAlpha(0);
+        this.tweens.add({ targets: btn, alpha: 1, duration: 220, delay: 160 });
+      }
       c.add(btn);
+    };
+
+    const touch = isTouchDevice();
+    const rowY = 632;
+    const openIdx = () => {
+      if (this.time.now < this.levelUpReadyAt) return;
+      sfx.playUpgradePick();
+      this.showIndexModal('levelUp');
+    };
+    const skipCb = () => this.skipLevelUp(false);
+
+    if (this.onAutoMedkit) {
+      makeActionBtn(
+        GAME_W / 2 - 365,
+        rowY,
+        200,
+        48,
+        touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn,
+        0x38f2b8,
+        '#c2ffea',
+        0x07241e,
+        0x0f3b32,
+        openIdx,
+      );
+      makeActionBtn(
+        GAME_W / 2,
+        rowY,
+        480,
+        48,
+        touch ? t().levelUp.autoMedkitBtnTouch : t().levelUp.autoMedkitBtn,
+        0x5dff7a,
+        '#b8ffcb',
+        0x082616,
+        0x104026,
+        () => this.enableAutoMedkit(false),
+      );
+      makeActionBtn(
+        GAME_W / 2 + 365,
+        rowY,
+        200,
+        48,
+        touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn,
+        0xff8a7a,
+        '#ffd6cf',
+        0x261012,
+        0x421a1e,
+        skipCb,
+      );
+    } else {
+      makeActionBtn(
+        GAME_W / 2 - 150,
+        rowY,
+        260,
+        48,
+        touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn,
+        0x38f2b8,
+        '#c2ffea',
+        0x07241e,
+        0x0f3b32,
+        openIdx,
+      );
+      makeActionBtn(
+        GAME_W / 2 + 150,
+        rowY,
+        260,
+        48,
+        touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn,
+        0xff8a7a,
+        '#ffd6cf',
+        0x261012,
+        0x421a1e,
+        skipCb,
+      );
     }
+  }
+
+  private skipLevelUp(fromKeyboard = false): void {
+    if (!fromKeyboard && this.time.now < this.levelUpReadyAt) return;
+    if (!this.onSkip) return;
+    const cb = this.onSkip;
+    this.onPick = undefined;
+    this.onAutoMedkit = undefined;
+    this.onSkip = undefined;
+    this.levelUpChoices = [];
+    this.overlay?.destroy();
+    this.overlay = undefined;
+    sfx.playUpgradePick();
+    setTouchJoystickEnabled(true);
+    cb();
   }
 
   private enableAutoMedkit(fromKeyboard = false): void {
@@ -1416,6 +2248,7 @@ export class HudScene extends Phaser.Scene {
     const cb = this.onAutoMedkit;
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
+    this.onSkip = undefined;
     this.levelUpChoices = [];
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -1431,6 +2264,7 @@ export class HudScene extends Phaser.Scene {
     const cb = this.onPick;
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
+    this.onSkip = undefined;
     this.levelUpChoices = [];
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -1471,30 +2305,47 @@ export class HudScene extends Phaser.Scene {
       this.add
         .text(
           GAME_W / 2,
-          360,
+          355,
           t().gameOver.stats(fmtTime(stats.time), stats.level, stats.kills),
           { fontFamily: FONT, fontSize: '20px', color: '#dff8ff', lineSpacing: 10 },
         )
         .setOrigin(0.5),
     );
+    if (stats.creditsEarned && stats.creditsEarned > 0) {
+      c.add(
+        this.add
+          .text(GAME_W / 2, 424, t().gameOver.creditsEarned(stats.creditsEarned), {
+            fontFamily: FONT,
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: GOLD_HEX,
+          })
+          .setOrigin(0.5),
+      );
+    }
 
-    const btn = this.add.container(GAME_W / 2, 500);
-    const bg = this.add.graphics();
-    const draw = (hover: boolean) => {
-      bg.clear();
-      bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 1);
-      bg.fillRoundedRect(-130, -30, 260, 60, 8);
-      bg.lineStyle(2, CYAN, hover ? 1 : 0.7);
-      bg.strokeRoundedRect(-130, -30, 260, 60, 8);
+    const makeEndBtn = (x: number, y: number, w: number, label: string, color: number, onClick: () => void) => {
+      const btn = this.add.container(x, y);
+      const bg = this.add.graphics();
+      const draw = (hover: boolean) => {
+        bg.clear();
+        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 1);
+        bg.fillRoundedRect(-w / 2, -28, w, 56, 8);
+        bg.lineStyle(2, color, hover ? 1 : 0.78);
+        bg.strokeRoundedRect(-w / 2, -28, w, 56, 8);
+      };
+      draw(false);
+      const txt = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '19px', color: '#dff8ff' }).setOrigin(0.5);
+      const hit = this.add.zone(0, 0, w, 56).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => draw(true));
+      hit.on('pointerout', () => draw(false));
+      hit.on('pointerdown', onClick);
+      btn.add([bg, txt, hit]);
+      c.add(btn);
     };
-    draw(false);
-    const txt = this.add.text(0, 0, t().gameOver.restart, { fontFamily: FONT, fontSize: '22px', color: '#dff8ff' }).setOrigin(0.5);
-    const hit = this.add.zone(0, 0, 260, 60).setInteractive({ useHandCursor: true });
-    hit.on('pointerover', () => draw(true));
-    hit.on('pointerout', () => draw(false));
-    hit.on('pointerdown', () => this.restartGame(false));
-    btn.add([bg, txt, hit]);
-    c.add(btn);
+
+    makeEndBtn(GAME_W / 2 - 150, 500, 260, t().gameOver.restart, CYAN, () => this.restartGame(false));
+    makeEndBtn(GAME_W / 2 + 150, 500, 260, t().gameOver.menuBtn, GOLD, () => this.returnToCollectionMenu(false));
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 400 });
   }
@@ -1513,19 +2364,19 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, 210, t().victory.title, { fontFamily: FONT, fontSize: '54px', color: '#5dff7a' })
+          .text(GAME_W / 2, 185, t().victory.title, { fontFamily: FONT, fontSize: '54px', color: '#5dff7a' })
           .setOrigin(0.5),
         '#28ff6a',
       ),
     );
     c.add(
       this.add
-        .text(GAME_W / 2, 272, t().victory.subtitle, { fontFamily: FONT, fontSize: '18px', color: '#baffc9' })
+        .text(GAME_W / 2, 245, t().victory.subtitle, { fontFamily: FONT, fontSize: '18px', color: '#baffc9' })
         .setOrigin(0.5),
     );
     c.add(
       this.add
-        .text(GAME_W / 2, 360, t().victory.stats(fmtTime(stats.time), stats.level, stats.kills), {
+        .text(GAME_W / 2, 330, t().victory.stats(fmtTime(stats.time), stats.level, stats.kills), {
           fontFamily: FONT,
           fontSize: '20px',
           color: '#e8fff0',
@@ -1534,25 +2385,66 @@ export class HudScene extends Phaser.Scene {
         .setOrigin(0.5),
     );
 
-    const btn = this.add.container(GAME_W / 2, 500);
-    const bg = this.add.graphics();
-    const draw = (hover: boolean) => {
-      bg.clear();
-      bg.fillStyle(hover ? 0x104622 : 0x092914, 1);
-      bg.fillRoundedRect(-140, -30, 280, 60, 8);
-      bg.lineStyle(2, 0x5dff7a, hover ? 1 : 0.78);
-      bg.strokeRoundedRect(-140, -30, 280, 60, 8);
+    let extraY = 398;
+    if (stats.creditsEarned && stats.creditsEarned > 0) {
+      c.add(
+        this.add
+          .text(GAME_W / 2, extraY, t().victory.creditsEarned(stats.creditsEarned), {
+            fontFamily: FONT,
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: GOLD_HEX,
+          })
+          .setOrigin(0.5),
+      );
+      extraY += 36;
+    }
+
+    if (stats.newlyUnlockedCharacters && stats.newlyUnlockedCharacters.length > 0) {
+      const unlockNames = stats.newlyUnlockedCharacters.map((id) => t().characters[id].name).join(', ');
+      const bannerBg = this.add.graphics();
+      bannerBg.fillStyle(0x28173d, 0.94);
+      bannerBg.fillRoundedRect(GAME_W / 2 - 290, extraY - 22, 580, 44, 8);
+      bannerBg.lineStyle(2, GOLD, 0.95);
+      bannerBg.strokeRoundedRect(GAME_W / 2 - 290, extraY - 22, 580, 44, 8);
+      const bannerTxt = this.glow(
+        this.add
+          .text(GAME_W / 2, extraY, t().roster.unlockedVictoryBanner(unlockNames), {
+            fontFamily: FONT,
+            fontSize: '17px',
+            fontStyle: 'bold',
+            color: GOLD_HEX,
+          })
+          .setOrigin(0.5),
+        GOLD_HEX,
+      );
+      c.add([bannerBg, bannerTxt]);
+    }
+
+    const makeVicBtn = (x: number, y: number, w: number, label: string, color: number, onClick: () => void) => {
+      const btn = this.add.container(x, y);
+      const bg = this.add.graphics();
+      const draw = (hover: boolean) => {
+        bg.clear();
+        bg.fillStyle(hover ? 0x104622 : 0x092914, 1);
+        bg.fillRoundedRect(-w / 2, -28, w, 56, 8);
+        bg.lineStyle(2, color, hover ? 1 : 0.82);
+        bg.strokeRoundedRect(-w / 2, -28, w, 56, 8);
+      };
+      draw(false);
+      const txt = this.add
+        .text(0, 0, label, { fontFamily: FONT, fontSize: '19px', color: '#e8fff0' })
+        .setOrigin(0.5);
+      const hit = this.add.zone(0, 0, w, 56).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => draw(true));
+      hit.on('pointerout', () => draw(false));
+      hit.on('pointerdown', onClick);
+      btn.add([bg, txt, hit]);
+      c.add(btn);
     };
-    draw(false);
-    const txt = this.add
-      .text(0, 0, t().victory.replay, { fontFamily: FONT, fontSize: '22px', color: '#e8fff0' })
-      .setOrigin(0.5);
-    const hit = this.add.zone(0, 0, 280, 60).setInteractive({ useHandCursor: true });
-    hit.on('pointerover', () => draw(true));
-    hit.on('pointerout', () => draw(false));
-    hit.on('pointerdown', () => this.restartGame(false));
-    btn.add([bg, txt, hit]);
-    c.add(btn);
+
+    makeVicBtn(GAME_W / 2 - 155, 535, 270, t().victory.replay, 0x5dff7a, () => this.restartGame(false));
+    makeVicBtn(GAME_W / 2 + 155, 535, 270, t().victory.menuBtn, GOLD, () => this.returnToCollectionMenu(false));
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 400 });
   }
@@ -1561,7 +2453,20 @@ export class HudScene extends Phaser.Scene {
     if (!fromKeyboard && this.time.now < this.gameOverReadyAt) return;
     if (!this.gameOverActive) return;
     this.gameOverActive = false;
-    this.gs.scene.restart({ presetId: this.gs.activePresetId, godMode: this.gs.godMode });
+    this.gs.scene.restart({
+      presetId: this.gs.activePresetId,
+      godMode: this.gs.godMode,
+      campaignId: this.gs.activeCampaignId,
+      characterId: this.gs.activeCharacterId,
+      showStart: false,
+    });
+  }
+
+  private returnToCollectionMenu(fromKeyboard = false): void {
+    if (!fromKeyboard && this.time.now < this.gameOverReadyAt) return;
+    if (!this.gameOverActive) return;
+    this.gameOverActive = false;
+    this.gs.returnToMenu();
   }
 
   // ------------------------------------------------------------ pause menu
@@ -1605,13 +2510,17 @@ export class HudScene extends Phaser.Scene {
     sfx.stopShieldRecharge();
     music.setDucked(true);
     this.gs.scene.pause();
+    this.renderPauseOverlay();
+  }
 
+  private renderPauseOverlay(): void {
+    this.overlay?.destroy();
     const c = this.add.container(0, 0).setDepth(135);
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
 
     const pw = 420;
-    const ph = 382;
+    const ph = 476;
     const panel = this.add.graphics();
     panel.fillStyle(0x06131f, 0.96);
     panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
@@ -1622,7 +2531,7 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, GAME_H / 2 - 146, t().pause.title, {
+          .text(GAME_W / 2, GAME_H / 2 - 200, t().pause.title, {
             fontFamily: FONT,
             fontSize: '34px',
             color: '#dff8ff',
@@ -1632,7 +2541,7 @@ export class HudScene extends Phaser.Scene {
     );
     c.add(
       this.add
-        .text(GAME_W / 2, GAME_H / 2 - 104, t().hud.levelKills(this.gs.level, this.gs.kills), {
+        .text(GAME_W / 2, GAME_H / 2 - 164, t().hud.levelKills(this.gs.level, this.gs.kills), {
           fontFamily: FONT,
           fontSize: '13px',
           color: '#8fd6f0',
@@ -1641,8 +2550,8 @@ export class HudScene extends Phaser.Scene {
     );
 
     const makePauseBtn = (y: number, label: string, color: number, onClick: () => void) => {
-      const bw = 290;
-      const bh = 48;
+      const bw = 300;
+      const bh = 42;
       const b = this.add.container(GAME_W / 2, y);
       const bg = this.add.graphics();
       const draw = (hover: boolean) => {
@@ -1656,7 +2565,7 @@ export class HudScene extends Phaser.Scene {
       const txt = this.add
         .text(0, 0, label, {
           fontFamily: FONT,
-          fontSize: '17px',
+          fontSize: '15px',
           color: '#' + color.toString(16).padStart(6, '0'),
         })
         .setOrigin(0.5);
@@ -1670,32 +2579,560 @@ export class HudScene extends Phaser.Scene {
     };
 
     makePauseBtn(
-      GAME_H / 2 - 44,
+      GAME_H / 2 - 112,
       isTouchDevice() ? t().pause.resumeTouch : t().pause.resume,
       CYAN,
       () => this.resumeFromPause(),
     );
+    makePauseBtn(GAME_H / 2 - 64, t().pause.indexBtn, 0x38f2b8, () => this.showIndexModal('pause'));
     const muted = sfx.isMuted();
     this.pauseAudioBtnText = makePauseBtn(
-      GAME_H / 2 + 18,
+      GAME_H / 2 - 16,
       muted ? t().pause.audioMuted : t().pause.audioOn,
       muted ? 0xff7a6b : 0x8fd6f0,
       () => this.toggleAudio(),
     );
     const musicMuted = music.isMuted();
     this.pauseMusicBtnText = makePauseBtn(
-      GAME_H / 2 + 80,
+      GAME_H / 2 + 32,
       musicMuted ? t().pause.musicOff : t().pause.musicOn,
       musicMuted ? 0xff7a6b : 0x8fd6f0,
       () => this.toggleMusic(),
     );
     this.pauseMusicBtnText.setAlpha(muted ? 0.55 : 1);
-    makePauseBtn(GAME_H / 2 + 142, t().pause.restart, 0xffd35a, () => this.restartFromPause());
+    makePauseBtn(GAME_H / 2 + 80, t().pause.saveBtn, 0x7fffff, () => this.showSaveModal('pause'));
+    makePauseBtn(GAME_H / 2 + 128, t().pause.restart, 0xffd35a, () => this.restartFromPause());
+    makePauseBtn(GAME_H / 2 + 176, t().pause.menuBtn, 0xc27bff, () => {
+      this.paused = false;
+      this.indexModalOpen = false;
+      this.pauseAudioBtnText = undefined;
+      this.pauseMusicBtnText = undefined;
+      this.overlay?.destroy();
+      this.overlay = undefined;
+      this.gs.returnToMenu();
+    });
+  }
+
+  // ------------------------------------------------ Forerunner INDICE (Synergy Grimoire)
+  private showIndexModal(returnTo: 'hub' | 'pause' | 'levelUp' = this.indexModalReturnTo): void {
+    this.overlay?.destroy();
+    this.pauseAudioBtnText = undefined;
+    this.pauseMusicBtnText = undefined;
+    this.indexModalReturnTo = returnTo;
+    this.indexModalOpen = true;
+    const inRun = returnTo === 'pause' || returnTo === 'levelUp';
+    if (returnTo === 'hub') this.startScreenMode = 'index';
+
+    const c = this.add.container(0, 0).setDepth(160);
+    this.overlay = c;
+    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.86).setOrigin(0));
+
+    const pw = 1140;
+    const ph = 620;
+    const px = GAME_W / 2 - pw / 2;
+    const py = GAME_H / 2 - ph / 2;
+    const INDEX_COL = 0x38f2b8;
+    const INDEX_HEX = '#38f2b8';
+
+    const panel = this.add.graphics();
+    panel.fillStyle(0x05111b, 0.97);
+    panel.fillRoundedRect(px, py, pw, ph, 12);
+    panel.lineStyle(2, INDEX_COL, 0.88);
+    panel.strokeRoundedRect(px, py, pw, ph, 12);
+    // Subtle top accent line
+    panel.fillStyle(INDEX_COL, 0.45);
+    panel.fillRect(px + 24, py + 2, pw - 48, 2);
+    c.add(panel);
+
+    c.add(
+      this.glow(
+        this.add
+          .text(GAME_W / 2, 82, t().index.title, {
+            fontFamily: FONT,
+            fontSize: '28px',
+            fontStyle: 'bold',
+            color: '#dffef5',
+          })
+          .setOrigin(0.5),
+        INDEX_HEX,
+      ),
+    );
+    c.add(
+      this.add
+        .text(GAME_W / 2, 109, t().index.subtitle, {
+          fontFamily: FONT,
+          fontSize: '12px',
+          color: '#8fd6f0',
+        })
+        .setOrigin(0.5),
+    );
+
+    const activeCount = GRIMOIRE_EVOLUTIONS.filter((e) => e.status === 'active').length;
+    const makeTab = (x: number, label: string, selected: boolean, onClick: () => void) => {
+      const tw = 270;
+      const th = 34;
+      const tb = this.add.container(x, 142);
+      const tbg = this.add.graphics();
+      const drawTab = (hover: boolean) => {
+        tbg.clear();
+        tbg.fillStyle(selected ? 0x103b38 : hover ? 0x0b2533 : 0x071722, 0.96);
+        tbg.fillRoundedRect(-tw / 2, -th / 2, tw, th, 7);
+        tbg.lineStyle(selected ? 2 : 1.3, selected ? INDEX_COL : hover ? CYAN : 0x2c4b5f, selected ? 1 : 0.8);
+        tbg.strokeRoundedRect(-tw / 2, -th / 2, tw, th, 7);
+      };
+      drawTab(false);
+      const txt = this.add
+        .text(0, 0, label, {
+          fontFamily: FONT,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: selected ? INDEX_HEX : '#8aa8b8',
+        })
+        .setOrigin(0.5);
+      const z = this.add.zone(0, 0, tw, th).setInteractive({ useHandCursor: true });
+      z.on('pointerover', () => drawTab(true));
+      z.on('pointerout', () => drawTab(false));
+      z.on('pointerdown', () => {
+        sfx.playUpgradePick();
+        onClick();
+      });
+      tb.add([tbg, txt, z]);
+      c.add(tb);
+    };
+
+    makeTab(GAME_W / 2 - 146, t().index.tabEvolutions(activeCount, GRIMOIRE_EVOLUTIONS.length), this.indexTab === 'evolutions', () => {
+      this.indexTab = 'evolutions';
+      this.showIndexModal(returnTo);
+    });
+    makeTab(GAME_W / 2 + 146, t().index.tabArchetypes(GRIMOIRE_ARCHETYPES.length), this.indexTab === 'archetypes', () => {
+      this.indexTab = 'archetypes';
+      this.showIndexModal(returnTo);
+    });
+
+    if (this.indexTab === 'evolutions') {
+      const cw = 537;
+      const ch = 58;
+      const gapX = 18;
+      const gapY = 8;
+      const startX = px + 24;
+      const startY = 172;
+      const detailY = 584;
+      const detailW = pw - 48;
+      const detailH = 40;
+
+      const detailBg = this.add.graphics();
+      detailBg.fillStyle(0x040d15, 0.94);
+      detailBg.fillRoundedRect(GAME_W / 2 - detailW / 2, detailY - detailH / 2, detailW, detailH, 7);
+      detailBg.lineStyle(1.2, 0x26485a, 0.85);
+      detailBg.strokeRoundedRect(GAME_W / 2 - detailW / 2, detailY - detailH / 2, detailW, detailH, 7);
+      c.add(detailBg);
+
+      const detailText = this.add
+        .text(GAME_W / 2, detailY, t().index.detailHint, {
+          fontFamily: FONT,
+          fontSize: '12px',
+          color: '#b8dce8',
+          align: 'center',
+          wordWrap: { width: detailW - 28 },
+        })
+        .setOrigin(0.5);
+      c.add(detailText);
+
+      const updateDetail = (entry: (typeof GRIMOIRE_EVOLUTIONS)[number]) => {
+        const archName = t().index.archetypes[entry.archetype].name;
+        const evoName = getGrimoireEvoName(entry.weaponId);
+        const evoDesc = getGrimoireEvoDesc(entry.weaponId);
+        const colorHex = entry.status === 'coming_soon' ? '#9bb3c4' : '#ffd35a';
+        detailText.setText(`${evoName}  [${archName}]  —  ${evoDesc}`).setColor(colorHex);
+        detailText.setScale(1);
+        if (detailText.height > detailH - 6) {
+          detailText.setScale(Math.max(0.8, (detailH - 6) / detailText.height));
+        }
+      };
+
+      const cardRedraws: Map<string, (selected: boolean, hover: boolean) => void> = new Map();
+
+      GRIMOIRE_EVOLUTIONS.forEach((entry, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = startX + col * (cw + gapX);
+        const y = startY + row * (ch + gapY);
+        const card = this.add.container(x, y);
+
+        const arch = getArchetypeMeta(entry.archetype);
+        const isActive = entry.status === 'active';
+        const wLv = inRun && isActive ? (this.gs.upgradeLevels[entry.weaponId as WeaponId] ?? 0) : 0;
+        const pLv = inRun && isActive ? (this.gs.upgradeLevels[entry.passiveId as PassiveId] ?? 0) : 0;
+        const evolved = inRun && isActive && Boolean(this.gs.evolvedWeapons[entry.weaponId as WeaponId]);
+        const ready =
+          isActive &&
+          !evolved &&
+          wLv >= BALANCE.upgrades.evolutionRequirements.weaponLevel &&
+          pLv >= BALANCE.upgrades.evolutionRequirements.passiveLevel;
+
+        const baseBorder = evolved ? GOLD : ready ? 0x5dff7a : isActive ? 0x2c5268 : 0x243442;
+        const baseFill = isActive ? (evolved ? 0x1e1909 : ready ? 0x0a2417 : 0x081a28) : 0x061019;
+
+        const bg = this.add.graphics();
+        const drawCard = (selected: boolean, hover: boolean) => {
+          bg.clear();
+          const border = selected || hover ? (isActive ? CYAN : 0x7ea2b8) : baseBorder;
+          bg.fillStyle(hover ? (isActive ? 0x0d283b : 0x0a1a27) : baseFill, isActive ? 0.95 : 0.78);
+          bg.fillRoundedRect(0, 0, cw, ch, 7);
+          bg.lineStyle(selected || evolved || ready ? 2 : 1.2, border, selected || hover ? 1 : isActive ? 0.9 : 0.65);
+          bg.strokeRoundedRect(0, 0, cw, ch, 7);
+          // Left archetype color strip
+          bg.fillStyle(arch.color, isActive ? 0.95 : 0.52);
+          bg.fillRect(0, 5, 4, ch - 10);
+        };
+        const isInitiallySelected = this.indexSelectedId === entry.weaponId;
+        drawCard(isInitiallySelected, false);
+        cardRedraws.set(entry.weaponId, drawCard);
+        card.add(bg);
+
+        // Weapon / Passive icon box
+        const drawIconBox = (bx: number, key: string, owned: boolean, pill?: string, pillColor?: string) => {
+          const boxG = this.add.graphics();
+          boxG.fillStyle(0x040d15, isActive ? 0.95 : 0.72);
+          boxG.fillRoundedRect(bx - 19, ch / 2 - 19, 38, 38, 6);
+          boxG.lineStyle(owned ? 1.8 : 1, evolved && pill === '★' ? GOLD : owned ? 0x5dff7a : 0x294456, owned ? 0.95 : 0.7);
+          boxG.strokeRoundedRect(bx - 19, ch / 2 - 19, 38, 38, 6);
+          card.add(boxG);
+          if (this.textures.exists(key)) {
+            const img = this.add.image(bx, ch / 2, key).setDisplaySize(30, 30);
+            if (!isActive) img.setAlpha(0.65);
+            card.add(img);
+          }
+          if (pill && pillColor) {
+            const pTxt = this.add
+              .text(bx + 17, ch / 2 + 17, pill, {
+                fontFamily: FONT,
+                fontSize: '9px',
+                fontStyle: 'bold',
+                color: pillColor,
+                backgroundColor: '#040c14',
+              })
+              .setOrigin(1, 1)
+              .setPadding(2, 0, 2, 0);
+            card.add(pTxt);
+          }
+        };
+
+        const wPill = evolved ? '★' : wLv >= 5 ? 'MAX' : wLv > 0 ? `L${wLv}` : undefined;
+        const wPillCol = evolved ? '#ffd35a' : wLv >= 5 ? '#5dff7a' : '#cfefff';
+        drawIconBox(30, GRIMOIRE_ICON_KEYS[entry.weaponId], wLv > 0, wPill, wPillCol);
+        card.add(
+          this.add
+            .text(59, ch / 2, '+', { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: isActive ? '#8fd6f0' : '#587082' })
+            .setOrigin(0.5),
+        );
+        const pPill = pLv > 0 ? `L${pLv}` : undefined;
+        drawIconBox(88, GRIMOIRE_ICON_KEYS[entry.passiveId], pLv > 0, pPill, '#5dff7a');
+        card.add(
+          this.add
+            .text(117, ch / 2, '=', { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: isActive ? '#ffd35a' : '#587082' })
+            .setOrigin(0.5),
+        );
+
+        // Badge top-right
+        let badgeLabel = t().index.archetypes[entry.archetype].name;
+        let badgeHex = arch.hex;
+        let badgeBg = 0x0b1f2c;
+        if (evolved) {
+          badgeLabel = t().index.badgeEvolved;
+          badgeHex = '#ffd35a';
+          badgeBg = 0x3a2e08;
+        } else if (ready) {
+          badgeLabel = t().index.badgeReady;
+          badgeHex = '#5dff7a';
+          badgeBg = 0x0b331b;
+        } else if (!isActive) {
+          badgeLabel = t().index.badgeComingSoon;
+          badgeHex = '#9bb3c4';
+          badgeBg = 0x16222e;
+        }
+        const badgeText = this.add
+          .text(cw - 14, 17, badgeLabel, {
+            fontFamily: FONT,
+            fontSize: '9px',
+            fontStyle: 'bold',
+            color: badgeHex,
+          })
+          .setOrigin(1, 0.5);
+        const bw = Math.ceil(badgeText.width + 12);
+        const bbg = this.add.graphics();
+        bbg.fillStyle(badgeBg, 0.95);
+        bbg.fillRoundedRect(cw - 14 - bw + 6, 8, bw, 18, 4);
+        bbg.lineStyle(1, Phaser.Display.Color.HexStringToColor(badgeHex).color, 0.7);
+        bbg.strokeRoundedRect(cw - 14 - bw + 6, 8, bw, 18, 4);
+        card.add([bbg, badgeText]);
+
+        // Evolved weapon name (top-left of text block)
+        const maxNameW = cw - 134 - bw - 18;
+        const evoNameTxt = this.add
+          .text(134, 17, getGrimoireEvoName(entry.weaponId), {
+            fontFamily: FONT,
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: isActive ? '#ffd35a' : '#9bb3c4',
+          })
+          .setOrigin(0, 0.5);
+        if (evoNameTxt.width > maxNameW) evoNameTxt.setScale(maxNameW / evoNameTxt.width);
+        card.add(evoNameTxt);
+
+        // Component names (bottom line)
+        const compStr = `${getGrimoireItemName(entry.weaponId)}  +  ${getGrimoireItemName(entry.passiveId)}`;
+        const maxCompW = cw - 148;
+        const compTxt = this.add
+          .text(134, 40, compStr, {
+            fontFamily: FONT,
+            fontSize: '11px',
+            color: isActive ? '#b8dce8' : '#6f8699',
+          })
+          .setOrigin(0, 0.5);
+        if (compTxt.width > maxCompW) compTxt.setScale(maxCompW / compTxt.width);
+        card.add(compTxt);
+
+        const selectEntry = (hover: boolean) => {
+          const prev = this.indexSelectedId;
+          this.indexSelectedId = entry.weaponId;
+          if (prev && prev !== entry.weaponId) cardRedraws.get(prev)?.(false, false);
+          drawCard(true, hover);
+          updateDetail(entry);
+        };
+
+        const z = this.add.zone(cw / 2, ch / 2, cw, ch).setInteractive({ useHandCursor: true });
+        z.on('pointerover', () => selectEntry(true));
+        z.on('pointerout', () => drawCard(this.indexSelectedId === entry.weaponId, false));
+        z.on('pointerdown', () => {
+          sfx.playUpgradePick();
+          selectEntry(false);
+        });
+        card.add(z);
+
+        if (isInitiallySelected) updateDetail(entry);
+        c.add(card);
+      });
+    } else {
+      // Tab 2: 4 Archetype Sets (2x2 grid)
+      const cw = 537;
+      const ch = 198;
+      const gapX = 18;
+      const gapY = 14;
+      const startX = px + 24;
+      const startY = 182;
+
+      GRIMOIRE_ARCHETYPES.forEach((arch, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = startX + col * (cw + gapX);
+        const y = startY + row * (ch + gapY);
+        const card = this.add.container(x, y);
+        const aText = t().index.archetypes[arch.id];
+
+        const ownedCount = inRun
+          ? arch.weapons.filter((wId) => {
+              const entry = GRIMOIRE_EVOLUTIONS.find((e) => e.weaponId === wId);
+              return entry?.status === 'active' && (this.gs.upgradeLevels[wId as WeaponId] ?? 0) > 0;
+            }).length
+          : 0;
+
+        const bg = this.add.graphics();
+        bg.fillStyle(0x071723, 0.94);
+        bg.fillRoundedRect(0, 0, cw, ch, 9);
+        bg.lineStyle(1.6, arch.color, 0.8);
+        bg.strokeRoundedRect(0, 0, cw, ch, 9);
+        bg.fillStyle(arch.color, 0.92);
+        bg.fillRect(0, 8, 5, ch - 16);
+        card.add(bg);
+
+        card.add(
+          this.add
+            .text(20, 26, aText.name, {
+              fontFamily: FONT,
+              fontSize: '18px',
+              fontStyle: 'bold',
+              color: arch.hex,
+            })
+            .setOrigin(0, 0.5),
+        );
+        if (inRun) {
+          card.add(
+            this.add
+              .text(146, 26, t().index.ownedCount(ownedCount, 3), {
+                fontFamily: FONT,
+                fontSize: '11px',
+                fontStyle: 'bold',
+                color: ownedCount > 0 ? '#5dff7a' : '#8fa6b8',
+              })
+              .setOrigin(0, 0.5),
+          );
+        }
+
+        let pillLabel = t().index.badgeActive;
+        let pillHex = '#8fd6f0';
+        let pillBg = 0x0b1f2c;
+        let pillBorder = 0x3b667d;
+        if (inRun && ownedCount >= 3) {
+          pillLabel = `★ SET 3/3`;
+          pillHex = arch.hex;
+          pillBg = 0x162b38;
+          pillBorder = arch.color;
+        } else if (inRun && ownedCount >= 2) {
+          pillLabel = `SET 2/3`;
+          pillHex = arch.hex;
+          pillBg = 0x112230;
+          pillBorder = arch.color;
+        }
+        const stepTxt = this.add
+          .text(cw - 16, 26, pillLabel, {
+            fontFamily: FONT,
+            fontSize: '9.5px',
+            fontStyle: 'bold',
+            color: pillHex,
+          })
+          .setOrigin(1, 0.5);
+        const sw = Math.ceil(stepTxt.width + 12);
+        const sbg = this.add.graphics();
+        sbg.fillStyle(pillBg, 0.95);
+        sbg.fillRoundedRect(cw - 16 - sw + 6, 16, sw, 20, 4);
+        sbg.lineStyle(1, pillBorder, 0.85);
+        sbg.strokeRoundedRect(cw - 16 - sw + 6, 16, sw, 20, 4);
+        card.add([sbg, stepTxt]);
+
+        // 3 weapon chips across the card
+        const chipW = 160;
+        const chipH = 44;
+        const chipGap = 10;
+        arch.weapons.forEach((wId, wi) => {
+          const cx = 19 + wi * (chipW + chipGap);
+          const cy = 50;
+          const evoEntry = GRIMOIRE_EVOLUTIONS.find((e) => e.weaponId === wId);
+          const isAct = evoEntry?.status === 'active';
+          const lv = inRun && isAct ? (this.gs.upgradeLevels[wId as WeaponId] ?? 0) : 0;
+
+          const cg = this.add.graphics();
+          cg.fillStyle(lv > 0 ? 0x0d2b20 : 0x050e17, isAct ? 0.95 : 0.75);
+          cg.fillRoundedRect(cx, cy, chipW, chipH, 6);
+          cg.lineStyle(lv > 0 ? 1.6 : 1, lv > 0 ? 0x5dff7a : isAct ? 0x2c4c60 : 0x233240, isAct ? 0.9 : 0.65);
+          cg.strokeRoundedRect(cx, cy, chipW, chipH, 6);
+          card.add(cg);
+
+          const iconKey = GRIMOIRE_ICON_KEYS[wId];
+          if (this.textures.exists(iconKey)) {
+            const img = this.add.image(cx + 21, cy + chipH / 2, iconKey).setDisplaySize(28, 28);
+            if (!isAct) img.setAlpha(0.65);
+            card.add(img);
+          }
+
+          const wName = this.add
+            .text(cx + 41, cy + chipH / 2, getGrimoireItemName(wId), {
+              fontFamily: FONT,
+              fontSize: '10px',
+              fontStyle: 'bold',
+              color: lv > 0 ? '#5dff7a' : isAct ? '#cfefff' : '#859bab',
+              wordWrap: { width: chipW - 47 },
+            })
+            .setOrigin(0, 0.5);
+          if (wName.height > chipH - 8) wName.setScale((chipH - 8) / wName.height);
+          card.add(wName);
+        });
+
+        // 2/3 and 3/3 tier bonus lines
+        const drawTierRow = (ty: number, tag: string, desc: string, unlocked: boolean) => {
+          const tg = this.add.graphics();
+          tg.fillStyle(unlocked ? arch.color : 0x040d15, unlocked ? 0.16 : 0.9);
+          tg.fillRoundedRect(19, ty, cw - 38, 40, 6);
+          tg.lineStyle(unlocked ? 1.5 : 1, arch.color, unlocked ? 0.95 : 0.35);
+          tg.strokeRoundedRect(19, ty, cw - 38, 40, 6);
+          tg.fillStyle(arch.color, unlocked ? 0.38 : 0.2);
+          tg.fillRoundedRect(25, ty + 9, 36, 22, 4);
+          card.add(tg);
+          card.add(
+            this.add
+              .text(43, ty + 20, tag, {
+                fontFamily: FONT,
+                fontSize: '11px',
+                fontStyle: 'bold',
+                color: unlocked ? '#ffffff' : arch.hex,
+              })
+              .setOrigin(0.5),
+          );
+          const dTxt = this.add
+            .text(70, ty + 20, desc, {
+              fontFamily: FONT,
+              fontSize: '11px',
+              color: unlocked ? '#f0fbff' : '#cfe2ed',
+              wordWrap: { width: cw - 102 },
+            })
+            .setOrigin(0, 0.5);
+          if (dTxt.height > 34) dTxt.setScale(34 / dTxt.height);
+          card.add(dTxt);
+        };
+
+        drawTierRow(105, t().index.tier2Label, aText.tier2, inRun && ownedCount >= 2);
+        drawTierRow(150, t().index.tier3Label, aText.tier3, inRun && ownedCount >= 3);
+
+        c.add(card);
+      });
+    }
+
+    // Bottom back button
+    const bbw = 230;
+    const bbh = 36;
+    const backBtn = this.add.container(GAME_W / 2, 640);
+    const bbg = this.add.graphics();
+    const drawBack = (hover: boolean) => {
+      bbg.clear();
+      bbg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.96);
+      bbg.fillRoundedRect(-bbw / 2, -bbh / 2, bbw, bbh, 7);
+      bbg.lineStyle(hover ? 2 : 1.5, CYAN, hover ? 1 : 0.85);
+      bbg.strokeRoundedRect(-bbw / 2, -bbh / 2, bbw, bbh, 7);
+    };
+    drawBack(false);
+    const bTxt = this.add
+      .text(
+        0,
+        0,
+        returnTo === 'hub'
+          ? t().index.backHubBtn
+          : returnTo === 'levelUp'
+            ? t().index.backLevelUpBtn
+            : t().index.backBtn,
+        {
+          fontFamily: FONT,
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#8fd6f0',
+        },
+      )
+      .setOrigin(0.5);
+    const bz = this.add.zone(0, 0, bbw, bbh).setInteractive({ useHandCursor: true });
+    bz.on('pointerover', () => drawBack(true));
+    bz.on('pointerout', () => drawBack(false));
+    bz.on('pointerdown', () => this.closeIndexModal());
+    backBtn.add([bbg, bTxt, bz]);
+    c.add(backBtn);
+  }
+
+  private closeIndexModal(): void {
+    this.indexModalOpen = false;
+    this.overlay?.destroy();
+    this.overlay = undefined;
+    if (this.indexModalReturnTo === 'hub' && this.startPending) {
+      this.showStartOverlay();
+    } else if (this.indexModalReturnTo === 'levelUp' && this.onPick) {
+      this.renderLevelUpOverlay(false);
+    } else if (this.indexModalReturnTo === 'pause' && this.paused) {
+      this.renderPauseOverlay();
+    }
   }
 
   private resumeFromPause(): void {
     if (!this.paused) return;
     this.paused = false;
+    this.indexModalOpen = false;
+    this.indexModalReturnTo = 'pause';
     this.pauseAudioBtnText = undefined;
     this.pauseMusicBtnText = undefined;
     this.overlay?.destroy();
@@ -1707,11 +3144,19 @@ export class HudScene extends Phaser.Scene {
 
   private restartFromPause(): void {
     this.paused = false;
+    this.indexModalOpen = false;
+    this.indexModalReturnTo = 'pause';
     this.pauseAudioBtnText = undefined;
     this.pauseMusicBtnText = undefined;
     this.overlay?.destroy();
     this.overlay = undefined;
-    this.gs.scene.restart({ presetId: this.gs.activePresetId, godMode: this.gs.godMode });
+    this.gs.scene.restart({
+      presetId: this.gs.activePresetId,
+      godMode: this.gs.godMode,
+      campaignId: this.gs.activeCampaignId,
+      characterId: this.gs.activeCharacterId,
+      showStart: false,
+    });
   }
 
   private toggleAudio(): void {
@@ -1758,6 +3203,18 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (this.paused) {
+      if (this.saveModalOpen) {
+        if (ev.key === 'Escape') this.closeSaveModal();
+        return;
+      }
+      if (this.indexModalOpen) {
+        if (ev.key === 'Escape' || ev.key === 'i' || ev.key === 'I') this.closeIndexModal();
+        return;
+      }
+      if (ev.key === 'i' || ev.key === 'I') {
+        this.showIndexModal('pause');
+        return;
+      }
       if (ev.key === 'Escape' || ev.key === 'p' || ev.key === 'P') {
         this.resumeFromPause();
       }
@@ -1777,8 +3234,32 @@ export class HudScene extends Phaser.Scene {
       }
     }
     if (this.startPending) {
-      this.dismissStart();
+      if (this.startScreenMode === 'index') {
+        if (ev.key === 'Escape' || ev.key === 'i' || ev.key === 'I') this.closeIndexModal();
+      } else if (this.startScreenMode === 'roster' || this.startScreenMode === 'save') {
+        if (ev.key === 'Escape') this.showStartOverlay();
+      } else if (ev.key === 'i' || ev.key === 'I') {
+        this.showIndexModal('hub');
+      } else if (ev.key === 'Enter' || ev.key === ' ') {
+        this.dismissStart();
+      }
       return;
+    }
+    if (this.indexModalOpen && this.indexModalReturnTo === 'levelUp') {
+      if (ev.key === 'Escape' || ev.key === 'i' || ev.key === 'I') {
+        this.closeIndexModal();
+      }
+      return;
+    }
+    if (this.onPick) {
+      if (ev.key === 'i' || ev.key === 'I') {
+        this.showIndexModal('levelUp');
+        return;
+      }
+      if (ev.key === 'x' || ev.key === 'X') {
+        this.skipLevelUp(true);
+        return;
+      }
     }
     if (this.onAutoMedkit && (ev.key === 'a' || ev.key === 'A')) {
       this.enableAutoMedkit(true);

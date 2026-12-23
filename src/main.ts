@@ -6,6 +6,7 @@ import { isTouchDevice } from './input';
 import { t } from './i18n';
 import { sfx } from './sfx';
 import { music } from './music';
+import * as saveManager from './saveManager';
 
 /**
  * Entry point dell'applicazione:
@@ -161,7 +162,12 @@ setupMobileFullscreenButton();
 // Debug hook (dev only) for automated testing from the console
 if (import.meta.env.DEV) {
   Object.assign(
-    window as unknown as { __game: Phaser.Game; __sfx: typeof sfx; __music: typeof music },
-    { __game: game, __sfx: sfx, __music: music },
+    window as unknown as {
+      __game: Phaser.Game;
+      __sfx: typeof sfx;
+      __music: typeof music;
+      __saveManager: typeof saveManager;
+    },
+    { __game: game, __sfx: sfx, __music: music, __saveManager: saveManager },
   );
 }
