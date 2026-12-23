@@ -163,6 +163,87 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0xffffff, 1);
       g.fillRect(4, 2.2, 6, 1.6);
     });
+    this.tex('pellet', 12, 6, (g) => {
+      g.fillStyle(0xffbe55, 0.45);
+      g.fillRoundedRect(0, 0, 12, 6, 3);
+      g.fillStyle(0xfff1c4, 1);
+      g.fillRoundedRect(2, 1.5, 8, 3, 1.5);
+    });
+    this.tex('scatterPellet', 16, 7, (g) => {
+      g.fillStyle(0xff8c2a, 0.45);
+      g.fillEllipse(8, 3.5, 16, 7);
+      g.fillStyle(0xffd35a, 1);
+      this.poly(g, [0, 3.5, 6, 0.8, 16, 3.5, 6, 6.2]);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(5, 2.6, 6, 1.8);
+    });
+    this.tex('rocketProj', 26, 12, (g) => {
+      // exhaust flare
+      g.fillStyle(0xff9f2e, 0.65);
+      g.fillTriangle(0, 6, 8, 2, 8, 10);
+      g.fillStyle(0xfff0b0, 0.95);
+      g.fillTriangle(3, 6, 8, 3.8, 8, 8.2);
+      // UNSC rocket body
+      g.fillStyle(0x4b5c43, 1);
+      g.fillRoundedRect(7, 3, 14, 6, 2);
+      g.fillStyle(0xffc947, 1);
+      g.fillRect(10, 3.5, 3, 5);
+      // nose cone
+      g.fillStyle(0xff5a4a, 1);
+      g.fillTriangle(21, 3, 21, 9, 26, 6);
+    });
+    this.tex('hydraMissile', 18, 8, (g) => {
+      g.fillStyle(0xff6a4a, 0.6);
+      g.fillTriangle(0, 4, 6, 1.5, 6, 6.5);
+      g.fillStyle(0xdfe8ef, 1);
+      g.fillRoundedRect(5, 2, 9, 4, 1.5);
+      g.fillStyle(0xffd35a, 1);
+      g.fillTriangle(14, 2, 14, 6, 18, 4);
+    });
+    this.tex('turretUnit', 34, 34, (g) => {
+      // tripod legs
+      g.lineStyle(3, 0x2c3c4a, 1);
+      g.lineBetween(17, 17, 5, 29);
+      g.lineBetween(17, 17, 29, 29);
+      g.lineBetween(17, 17, 17, 31);
+      // armored UNSC gun pod
+      g.fillStyle(0x3a4d5c, 1);
+      g.fillRoundedRect(7, 9, 20, 14, 4);
+      g.lineStyle(1.8, 0x8fe9ff, 0.85);
+      g.strokeRoundedRect(7, 9, 20, 14, 4);
+      // dual barrel
+      g.fillStyle(0xb9ccd9, 1);
+      g.fillRect(25, 12, 8, 3);
+      g.fillRect(25, 17, 8, 3);
+      // cyan optic
+      g.fillStyle(0x38f2b8, 1);
+      g.fillCircle(17, 16, 4);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(17, 16, 1.8);
+    });
+    this.tex('turretUnitEvo', 38, 38, (g) => {
+      g.fillStyle(0xffd35a, 0.22);
+      g.fillCircle(19, 19, 18);
+      // reinforced base
+      g.lineStyle(3.2, 0x4b4228, 1);
+      g.lineBetween(19, 19, 5, 33);
+      g.lineBetween(19, 19, 33, 33);
+      g.lineBetween(19, 19, 19, 35);
+      // Gauss turret chassis
+      g.fillStyle(0x4b5b6b, 1);
+      g.fillRoundedRect(7, 10, 22, 16, 4);
+      g.lineStyle(2, 0xffd35a, 0.95);
+      g.strokeRoundedRect(7, 10, 22, 16, 4);
+      // Gauss rail barrel
+      g.fillStyle(0x4fd8ff, 1);
+      g.fillRect(27, 14, 10, 8);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(27, 16.5, 10, 3);
+      g.fillStyle(0xffd35a, 1);
+      g.fillCircle(18, 18, 4.5);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(18, 18, 2);
+    });
   }
 
   private makeMisc(): void {
@@ -571,16 +652,122 @@ export class BootScene extends Phaser.Scene {
           g.fillStyle(0xffffff, 1);
           g.fillCircle(24, 24, 2.4);
           break;
+        case 'shotgun':
+          g.fillStyle(0xd8e8f0, 1);
+          this.poly(g, [6, 22, 34, 20, 42, 21, 42, 25, 30, 26, 28, 29, 18, 29, 14, 34, 7, 34, 10, 26, 6, 26]);
+          g.fillStyle(color, 1);
+          g.fillRect(20, 24, 14, 3.5);
+          g.fillStyle(0xfff0c0, 1);
+          g.fillCircle(41, 23, 2);
+          break;
+        case 'sniper':
+          g.fillStyle(0xd8e8f0, 1);
+          g.fillRect(5, 22, 38, 4.5);
+          g.fillRect(10, 26, 8, 6);
+          g.fillStyle(color, 1);
+          g.fillRect(18, 15, 11, 5);
+          g.fillStyle(0x4fd8ff, 1);
+          g.fillCircle(29, 17.5, 2.2);
+          g.fillStyle(0x2c3c4a, 1);
+          g.fillRect(36, 27, 3, 7);
+          break;
+        case 'rocket':
+          g.fillStyle(0x88997a, 1);
+          g.fillRoundedRect(6, 17, 30, 14, 3);
+          g.fillStyle(color, 1);
+          g.fillTriangle(36, 19, 36, 29, 44, 24);
+          g.fillRect(13, 17, 4, 14);
+          g.fillStyle(0xffd35a, 1);
+          g.fillRect(22, 19, 3, 10);
+          g.fillStyle(0x2c3c4a, 1);
+          g.fillRect(18, 31, 6, 6);
+          break;
+        case 'hammer':
+          g.lineStyle(5, 0x9fb8c9, 1);
+          g.lineBetween(11, 37, 31, 17);
+          g.fillStyle(0x52657a, 1);
+          this.poly(g, [22, 10, 34, 6, 42, 14, 38, 26, 26, 30, 18, 22]);
+          g.lineStyle(2, color, 1);
+          this.poly(g, [22, 10, 34, 6, 42, 14, 38, 26, 26, 30, 18, 22], true);
+          g.fillStyle(color, 0.9);
+          g.fillCircle(30, 18, 4.5);
+          break;
+        case 'turret':
+          g.lineStyle(3, 0x8ea4b5, 1);
+          g.lineBetween(24, 26, 12, 38);
+          g.lineBetween(24, 26, 36, 38);
+          g.lineBetween(24, 26, 24, 40);
+          g.fillStyle(0xd8e8f0, 1);
+          g.fillRoundedRect(13, 14, 20, 14, 4);
+          g.fillStyle(color, 1);
+          g.fillRect(32, 17, 10, 3.2);
+          g.fillRect(32, 22, 10, 3.2);
+          g.fillStyle(0xffffff, 1);
+          g.fillCircle(23, 21, 3.2);
+          break;
+        case 'powerDrain':
+          g.fillStyle(color, 0.25);
+          g.fillCircle(24, 24, 17);
+          g.lineStyle(2.5, color, 0.9);
+          g.strokeCircle(24, 24, 14);
+          g.strokeCircle(24, 24, 8);
+          g.fillStyle(0xffffff, 1);
+          this.poly(g, [25, 9, 17, 25, 23, 25, 21, 39, 31, 21, 25, 21]);
+          break;
+        case 'crit':
+          g.lineStyle(2.5, color, 1);
+          g.strokeCircle(24, 24, 14);
+          g.lineBetween(24, 6, 24, 15);
+          g.lineBetween(24, 33, 24, 42);
+          g.lineBetween(6, 24, 15, 24);
+          g.lineBetween(33, 24, 42, 24);
+          g.fillStyle(0xffffff, 1);
+          g.fillCircle(24, 24, 3.5);
+          break;
+        case 'cooldown':
+          g.lineStyle(3.5, color, 1);
+          g.beginPath();
+          g.arc(24, 24, 14, -Math.PI * 0.4, Math.PI * 1.15, false);
+          g.strokePath();
+          g.fillStyle(color, 1);
+          g.fillTriangle(24, 5, 24, 16, 34, 10);
+          g.fillStyle(0xffffff, 1);
+          g.fillRect(22.5, 16, 3, 9);
+          g.fillRect(22.5, 22, 8, 3);
+          break;
+        case 'armor':
+          g.fillStyle(color, 0.32);
+          this.poly(g, [24, 7, 38, 12, 36, 28, 24, 40, 12, 28, 10, 12]);
+          g.lineStyle(2.8, color, 1);
+          this.poly(g, [24, 7, 38, 12, 36, 28, 24, 40, 12, 28, 10, 12], true);
+          g.fillStyle(0xd8e8f0, 0.9);
+          g.fillRect(21.5, 15, 5, 15);
+          break;
+        case 'duration':
+          g.lineStyle(2.8, color, 1);
+          g.strokeRoundedRect(13, 8, 22, 32, 3);
+          g.fillStyle(color, 1);
+          g.fillTriangle(15, 10, 33, 10, 24, 23);
+          g.fillTriangle(24, 25, 15, 38, 33, 38);
+          g.fillStyle(0xffffff, 0.9);
+          g.fillCircle(24, 24, 2.2);
+          break;
       }
     };
 
     const colors: Record<UpgradeIcon, number> = {
       ma5: 0xffd35a,
+      shotgun: 0xffbe55,
+      sniper: 0xffe48f,
       grenade: 0x5aa8ff,
       blade: 0x8fe9ff,
       needler: 0xff5ce6,
       spartanLaser: 0xff3b3b,
+      rocket: 0xff7b42,
+      hammer: 0xff5c70,
       drone: 0x38f2b8,
+      turret: 0x5be8ff,
+      powerDrain: 0x4da6ff,
       fireRate: 0xffd35a,
       damage: 0xff7a4f,
       speed: 0x9dff6a,
@@ -589,6 +776,10 @@ export class BootScene extends Phaser.Scene {
       magnet: 0x7fffff,
       multishot: 0xffb347,
       area: 0xb980ff,
+      crit: 0xffe45e,
+      cooldown: 0x62e6ff,
+      armor: 0xaebbc9,
+      duration: 0x5ef2a8,
       medkit: 0xff5a6a,
     };
 

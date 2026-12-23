@@ -31,7 +31,7 @@ Obiettivo: trasformare il prototipo singolo (solo Halo 1 / Master Chief) in una 
 
 ---
 
-## Step 2 — Stratificazione Roguelike Halo *(Prossimo step)*
+## Step 2 — Stratificazione Roguelike Halo *(Completato su `v3-collection`)*
 
 Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario **`6×2`**, portando il pool a **12 Armi Halo × 12 Passivi Halo × 12 Evoluzioni `1:1`** e aggiungendo **4 Set di Archetipo (`2/3` e `3/3`)**.
 
@@ -79,3 +79,12 @@ Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario
 - **Halo 3 — L'Arca**: nuovo modulo `src/campaigns/halo3.ts`.
 - **Nuovi personaggi** (es. ODST / Serg. Johnson) con tratti unici e requisiti di sblocco dedicati in `src/characters.ts`.
 - **Progressione Roguelite originale**: progettazione dedicata che si appoggerà direttamente a `credits` e `permanentUpgrades` già predisposti in `src/saveManager.ts` (senza copiare in modo standard Reroll/Banish/negozio base).
+
+---
+
+## Porting Multi-Piattaforma *(Approvato — vedi [PORTING_PLAN.md](PORTING_PLAN.md))*
+
+Piano approvato per distribuire la stessa codebase (`dist/`) anche fuori dal browser:
+- **Windows (`.exe` portable + setup)** e **Linux / SteamOS (`.AppImage` per Steam Deck)** via **Electron**.
+- **Android (`.apk`)** via **Capacitor** in landscape immersivo.
+- **Gamepad completo** (movement + navigazione menu/Level Up/Indice/Pausa), fix touchscreen Steam Deck, modale JSON in-app al posto di `window.prompt()` e build automatiche su GitHub Actions.

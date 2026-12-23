@@ -93,61 +93,35 @@ export interface GrimoireEvolutionEntry {
   accentColor: number;
 }
 
-/** Tutte le 12 ricette di evoluzione: 6 attive in alto + 6 in arrivo (Step 2) in basso. */
+/** Tutte le 12 ricette di evoluzione attualmente giocabili (12/12). */
 export const GRIMOIRE_EVOLUTIONS: readonly GrimoireEvolutionEntry[] = [
-  // --- Attuali (6 giocabili) ---
+  // --- Cinetico / Plasma / Pesante / Tech (12 attive) ---
   { weaponId: 'ma5', passiveId: 'fireRate', archetype: 'kinetic', status: 'active', accentColor: 0xffd35a },
   { weaponId: 'grenade', passiveId: 'area', archetype: 'plasma', status: 'active', accentColor: 0x5aa8ff },
   { weaponId: 'blade', passiveId: 'magnet', archetype: 'plasma', status: 'active', accentColor: 0x8fe9ff },
   { weaponId: 'needler', passiveId: 'multishot', archetype: 'plasma', status: 'active', accentColor: 0xff5ce6 },
   { weaponId: 'spartanLaser', passiveId: 'damage', archetype: 'heavy', status: 'active', accentColor: 0xff3b3b },
   { weaponId: 'drone', passiveId: 'shield', archetype: 'tech', status: 'active', accentColor: 0x38f2b8 },
-  // --- In arrivo (6 Step 2) ---
-  { weaponId: 'shotgun', passiveId: 'speed', archetype: 'kinetic', status: 'coming_soon', accentColor: 0xffd35a },
-  { weaponId: 'sniper', passiveId: 'crit', archetype: 'kinetic', status: 'coming_soon', accentColor: 0xffd35a },
-  { weaponId: 'rocket', passiveId: 'cooldown', archetype: 'heavy', status: 'coming_soon', accentColor: 0xff6a4a },
-  { weaponId: 'hammer', passiveId: 'armor', archetype: 'heavy', status: 'coming_soon', accentColor: 0xff6a4a },
-  { weaponId: 'turret', passiveId: 'duration', archetype: 'tech', status: 'coming_soon', accentColor: 0x38f2b8 },
-  { weaponId: 'powerDrain', passiveId: 'health', archetype: 'tech', status: 'coming_soon', accentColor: 0x38f2b8 },
+  { weaponId: 'shotgun', passiveId: 'speed', archetype: 'kinetic', status: 'active', accentColor: 0xffd35a },
+  { weaponId: 'sniper', passiveId: 'crit', archetype: 'kinetic', status: 'active', accentColor: 0xffd35a },
+  { weaponId: 'rocket', passiveId: 'cooldown', archetype: 'heavy', status: 'active', accentColor: 0xff6a4a },
+  { weaponId: 'hammer', passiveId: 'armor', archetype: 'heavy', status: 'active', accentColor: 0xff6a4a },
+  { weaponId: 'turret', passiveId: 'duration', archetype: 'tech', status: 'active', accentColor: 0x38f2b8 },
+  { weaponId: 'powerDrain', passiveId: 'health', archetype: 'tech', status: 'active', accentColor: 0x38f2b8 },
 ];
-
-const UPCOMING_WEAPON_SET = new Set<string>([
-  'shotgun',
-  'sniper',
-  'rocket',
-  'hammer',
-  'turret',
-  'powerDrain',
-]);
-
-const UPCOMING_PASSIVE_SET = new Set<string>([
-  'crit',
-  'cooldown',
-  'armor',
-  'duration',
-]);
 
 export function getArchetypeMeta(id: ArchetypeId): GrimoireArchetypeEntry {
   return GRIMOIRE_ARCHETYPES.find((a) => a.id === id) ?? GRIMOIRE_ARCHETYPES[0];
 }
 
 export function getGrimoireItemName(id: GrimoireWeaponId | GrimoirePassiveId): string {
-  if (UPCOMING_WEAPON_SET.has(id) || UPCOMING_PASSIVE_SET.has(id)) {
-    return t().index.upcomingItems[id as UpcomingWeaponId | UpcomingPassiveId];
-  }
   return t().items[id as WeaponId | PassiveId].name;
 }
 
 export function getGrimoireEvoName(weaponId: GrimoireWeaponId): string {
-  if (UPCOMING_WEAPON_SET.has(weaponId)) {
-    return t().index.upcomingEvolutions[weaponId as UpcomingWeaponId].name;
-  }
   return t().evolutions[weaponId as WeaponId].name;
 }
 
 export function getGrimoireEvoDesc(weaponId: GrimoireWeaponId): string {
-  if (UPCOMING_WEAPON_SET.has(weaponId)) {
-    return t().index.upcomingEvolutions[weaponId as UpcomingWeaponId].desc;
-  }
   return t().evolutions[weaponId as WeaponId].desc;
 }

@@ -59,11 +59,12 @@ npm run preview    # Anteprima locale del build in dist/
 
 ### Strategia Git e GitHub Pages
 - **Repository**: `https://github.com/Fragar8/chief-survivors`
-- **URL online**: `https://fragar8.github.io/chief-survivors/`
-- **URL con ambienti di test abilitati**: `https://fragar8.github.io/chief-survivors/?test=1`
+- **URL online (standard)**: `https://fragar8.github.io/chief-survivors/` *(modalità produzione, senza menu/preset di test)*
+- **URL con ambienti di test (`?test=1`)**: `https://fragar8.github.io/chief-survivors/?test=1` *(abilita preset nell'Hub e `[T] TEST`)*
 - **Branch e Tag**:
-  - **`main`** (tag **`v2-halo1`**): snapshot stabile Halo 1 solo attualmente online su GitHub Pages.
-  - **`v3-collection`**: branch di sviluppo della **Chief Survivors Collection** (multi-campagna Halo 1/2/3, multi-personaggio Master Chief/Arbiter con pagina dedicata e sblocchi, `saveManager.ts` JSON su `localStorage`).
+  - **`main`**: branch pubblicato online su GitHub Pages (include ora `v3-collection`).
+  - **`v3-collection`**: branch di sviluppo attivo della **Chief Survivors Collection**.
+  - Tag **`v2-halo1`**: snapshot stabile pre-Collection (solo Halo 1).
   - Tag **`v1-classic`** (`f7806ae`): snapshot storico della vecchia versione v1 (sprite classici, Brute/Super Brute).
 - **Deploy**: `.github/workflows/deploy-pages.yml` ascolta `branches: ['main']` e pubblica automaticamente `dist/` su GitHub Pages ad ogni push su `main`.
 
@@ -102,6 +103,8 @@ chief_survivors/
 ├── tsconfig.json              # Configurazione TypeScript
 ├── package.json
 ├── ARCHITECTURE.md            # Questo documento
+├── ROADMAP.md                 # Roadmap evolutiva (Collection, 12x12x4 Halo, future campagne)
+├── PORTING_PLAN.md            # Piano di porting multi-piattaforma (Windows, Linux/SteamOS, Android)
 └── src/
     ├── main.ts                # Bootstrap Phaser, fitViewport() mobile, pulsante fullscreen #fs-btn
     ├── balance.ts             # UNICO file di configurazione per tutti i numeri di bilanciamento, nemici, fasi, drop, armi
@@ -111,8 +114,8 @@ chief_survivors/
     │   ├── types.ts           # Interfacce CampaignConfig, CampaignId ('halo1'|'halo2'|'halo3')
     │   ├── halo1.ts           # Campagna Halo 1 — Installazione 04 (estratta da BALANCE)
     │   └── index.ts           # Registro campagne (Halo 1 giocabile, Halo 2/3 'coming_soon')
-    ├── upgrades.ts            # Catalogo 6 armi, 8 passivi, 6 ricette di evoluzione, chiavi icone
-    ├── grimoire.ts            # Catalogo INDICE (6 evoluzioni attive + 6 Step 2 + 4 Set Archetipo)
+    ├── upgrades.ts            # Catalogo 12 armi Halo, 12 passivi, 12 evoluzioni, tag Archetipo, chiavi icone
+    ├── grimoire.ts            # Catalogo INDICE (12 evoluzioni attive + 4 Set Archetipo)
     ├── i18n.ts                # Rilevamento lingua browser e dizionari IT / EN
     ├── input.ts               # Tastiera globale (sganciata da pausa Phaser) + joystick touch flottante
     ├── sfx.ts                 # Sintetizzatore Web Audio API (spari, scudo, esplosioni, laser, allarme, vittoria) + bus globale [M]
@@ -127,6 +130,8 @@ chief_survivors/
         ├── CustodianSystem.ts   # Macchina a 5 stati del Custode (inactive/ally/betraying/hostile/defeated)
         ├── EscapeSystem.ts      # Fuga 45s, spawn fitto, cerchio verde estrazione, controllo hold 2s
         ├── ExtraWeapons.ts      # Needler, Spartan Laser, Droni Sentinella e rispettive evoluzioni
+        ├── ArsenalWeapons.ts    # M90 Shotgun, SRS99 Sniper, M41 SPNKr, Hammer, Turret, Power Drain (+ evoluzioni)
+        ├── SynergySystem.ts     # Calcolo puro dei 4 Set di Archetipo (2/3 e 3/3) e modificatori
         └── WorldDrops.ts        # Casse walk-over, pickup Bio-Gel/Scudo/Magnete anti-spam, casse rifornimenti dorate
 ```
 

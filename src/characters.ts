@@ -28,6 +28,7 @@ export interface CharacterConfig {
     shieldDelayMul: number;
     speedMul: number;
     damageMulBonus: number;
+    critChanceBonus: number;
   };
   activeCamo?: CharacterActiveCamoConfig;
 }
@@ -46,6 +47,7 @@ export const CHARACTERS: readonly CharacterConfig[] = [
       shieldDelayMul: 0.85,
       speedMul: 1.0,
       damageMulBonus: 0,
+      critChanceBonus: 0.05,
     },
   },
   {
@@ -62,6 +64,7 @@ export const CHARACTERS: readonly CharacterConfig[] = [
       shieldDelayMul: 1.0,
       speedMul: 1.12,
       damageMulBonus: 0.1,
+      critChanceBonus: 0.08,
     },
     activeCamo: {
       durationMs: 2500,

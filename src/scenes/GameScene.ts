@@ -3,8 +3,12 @@ import {
   UPGRADES,
   MEDKIT,
   EVOLUTIONS,
+  ARCHETYPE_COLORS,
+  ARCHETYPE_ORDER,
   getItemColor,
   getItemName,
+  getWeaponArchetype,
+  type ArchetypeId,
   type EvolutionRecipe,
   type InventoryItemId,
   type PassiveId,
@@ -23,6 +27,14 @@ import { getCharacter, type CharacterConfig, type CharacterId } from '../charact
 import { isCharacterUnlocked, recordMatchEnd } from '../saveManager';
 import { WorldDrops } from '../systems/WorldDrops';
 import { ExtraWeapons } from '../systems/ExtraWeapons';
+import { ArsenalWeapons } from '../systems/ArsenalWeapons';
+import {
+  computeArchetypeStatus,
+  computeSynergyModifiers,
+  previewWeaponSetUnlock,
+  type SynergyModifiers,
+  type SynergyStatus,
+} from '../systems/SynergySystem';
 import { AtmosphereManager } from '../systems/AtmosphereManager';
 import { CustodianSystem } from '../systems/CustodianSystem';
 import { EscapeSystem } from '../systems/EscapeSystem';
@@ -43,7 +55,27 @@ type Body = Phaser.Physics.Arcade.Body;
 type Image = Phaser.GameObjects.Image;
 
 export type EnemyKind = EnemyTypeKey;
-export type DamageSource = 'bullet' | 'plasma' | 'blade' | 'needler' | 'laser' | 'drone';
+export type DamageSource =
+  | 'bullet'
+  | 'plasma'
+  | 'blade'
+  | 'needler'
+  | 'laser'
+  | 'drone'
+  | 'shotgun'
+  | 'sniper'
+  | 'rocket'
+  | 'hammer'
+  | 'turret'
+  | 'emp';
+
+export interface DamageOptions {
+  forceCrit?: boolean;
+  bonusCritChance?: number;
+  weaponArchetype?: ArchetypeId;
+  noSplinter?: boolean;
+  shieldDmgMul?: number;
+}
 
 interface GravityWell {
   x: number;
@@ -109,6 +141,7 @@ export class GameScene extends Phaser.Scene {
   gems!: Phaser.GameObjects.Group;
   worldDrops!: WorldDrops;
   extraWeapons!: ExtraWeapons;
+  arsenal!: ArsenalWeapons;
   atmosphere!: AtmosphereManager;
   custodian!: CustodianSystem;
   escape!: EscapeSystem;
@@ -173,7 +206,25 @@ export class GameScene extends Phaser.Scene {
   evolvedWeapons: Partial<Record<WeaponId, boolean>> = {};
   inventoryVersion = 0;
   lastChangedItemId: InventoryItemId | null = null;
-  stats = { speed: 0, fireRate: 0, damageMul: 0, projectiles: 0, magnet: 0, areaMul: 1 };
+  synergyStatus: SynergyStatus = computeArchetypeStatus(['ma5']);
+  synergyMods: SynergyModifiers = computeSynergyModifiers(computeArchetypeStatus(['ma5']));
+  stats = {
+    speed: 0,
+    fireRate: 0,
+    damageMul: 0,
+    projectiles: 0,
+    magnet: 0,
+    areaMul: 1,
+    critChance: 0.05,
+    critMul: 1.6,
+    cooldownMul: 1,
+    armorFlat: 0,
+    armorPct: 0,
+    durationMul: 1,
+  };
+  private speedBoostMul = 1;
+  private speedBoostUntil = 0;
+  private lastHeavyCdrAt = -9999;
 
   private fireCd = 0;
   private spawnCd = 0;
@@ -252,7 +303,17 @@ export class GameScene extends Phaser.Scene {
       projectiles: BALANCE.player.projectiles,
       magnet: BALANCE.player.magnet,
       areaMul: BALANCE.player.areaMul,
+      critChance: BALANCE.player.critChance + cs.critChanceBonus,
+      critMul: BALANCE.player.critMul,
+      cooldownMul: BALANCE.player.cooldownMul,
+      armorFlat: BALANCE.player.armorFlat,
+      armorPct: BALANCE.player.armorPct,
+      durationMul: BALANCE.player.durationMul,
     };
+    this.speedBoostMul = 1;
+    this.speedBoostUntil = 0;
+    this.lastHeavyCdrAt = -9999;
+    this.refreshSynergies(false);
     this.fireCd = 0;
     this.spawnCd = BALANCE.spawning.initialDelayMs;
     this.grenadeCd = 0;
@@ -347,6 +408,7 @@ export class GameScene extends Phaser.Scene {
     this.initDamagePopups();
     this.worldDrops = new WorldDrops(this);
     this.extraWeapons = new ExtraWeapons(this);
+    this.arsenal = new ArsenalWeapons(this);
     this.atmosphere = new AtmosphereManager(this);
     this.custodian = new CustodianSystem(this);
     this.escape = new EscapeSystem(this);
@@ -485,6 +547,12 @@ export class GameScene extends Phaser.Scene {
       projectiles: BALANCE.player.projectiles,
       magnet: BALANCE.player.magnet,
       areaMul: BALANCE.player.areaMul,
+      critChance: BALANCE.player.critChance + cs.critChanceBonus,
+      critMul: BALANCE.player.critMul,
+      cooldownMul: BALANCE.player.cooldownMul,
+      armorFlat: BALANCE.player.armorFlat,
+      armorPct: BALANCE.player.armorPct,
+      durationMul: BALANCE.player.durationMul,
     };
 
     // Set player level
@@ -516,6 +584,7 @@ export class GameScene extends Phaser.Scene {
 
     this.hp = this.maxHp;
     this.shield = this.maxShield;
+    this.refreshSynergies(false);
     this.inventoryVersion++;
 
     // Spawn Custodian as ally immediately if preset starts during Phase 3 (before 8:30 betrayal)
@@ -614,6 +683,7 @@ export class GameScene extends Phaser.Scene {
     this.updateGravityWells(dt);
     this.updateBlades(dt);
     this.extraWeapons.update(dt, dms);
+    this.arsenal.update(dt, dms);
     this.custodian.update(dt, dms);
     this.escape.update(dt, dms);
     this.updateBullets(dms);
@@ -629,7 +699,8 @@ export class GameScene extends Phaser.Scene {
     const { vx, vy, len } = getMoveVector();
     const camoSpeedMul =
       this.camoRemainingMs > 0 && this.character.activeCamo ? this.character.activeCamo.speedMul : 1;
-    const speed = this.stats.speed * camoSpeedMul;
+    const boostMul = this.elapsed < this.speedBoostUntil ? this.speedBoostMul : 1;
+    const speed = this.stats.speed * camoSpeedMul * boostMul;
     const targetVx = vx * speed;
     const targetVy = vy * speed;
     const rate = len > 0 ? BALANCE.player.accelRate : BALANCE.player.decelRate;
@@ -684,7 +755,7 @@ export class GameScene extends Phaser.Scene {
   private updateShield(dt: number): void {
     const recharging = this.isShieldRecharging();
     if (recharging) {
-      this.shield = Math.min(this.maxShield, this.shield + this.shieldRegen * dt);
+      this.shield = Math.min(this.maxShield, this.shield + this.shieldRegen * this.synergyMods.techShieldRegenMul * dt);
       if (this.shield >= this.maxShield) {
         sfx.stopShieldRecharge();
         sfx.playShieldFull();
@@ -723,7 +794,7 @@ export class GameScene extends Phaser.Scene {
     this.lastDamageAt = this.elapsed;
     sfx.stopShieldRecharge();
     this.wasRecharging = false;
-    let amount = dmg;
+    let amount = Math.max(1, dmg * (1 - Math.min(0.65, this.stats.armorPct)) - this.stats.armorFlat);
     if (this.shield > 0) {
       const absorbed = Math.min(this.shield, amount);
       this.shield -= absorbed;
@@ -865,7 +936,10 @@ export class GameScene extends Phaser.Scene {
         e.setPosition(p.x, p.y);
         continue;
       }
-      const sp = e.getData('speed') as number;
+      const baseSp = e.getData('speed') as number;
+      const slowUntil = (e.getData('slowUntil') as number) ?? 0;
+      const slowMul = this.elapsed < slowUntil ? ((e.getData('slowFactor') as number) ?? 1) : 1;
+      const sp = baseSp * slowMul;
       e.setVelocity((dx / d) * sp, (dy / d) * sp);
       if (dx < -4) e.setFlipX(!def.facesLeft);
       else if (dx > 4) e.setFlipX(Boolean(def.facesLeft));
@@ -977,6 +1051,8 @@ export class GameScene extends Phaser.Scene {
     this.spawnRingBurst(this.player.x, this.player.y, 0x5dff7a, 3);
     this.spawnDeathBurst(this.player.x, this.player.y, 0x5dff7a, 24);
     this.spawnDeathBurst(this.player.x, this.player.y, 0x4fd8ff, 20);
+    this.extraWeapons.hideOnGameOver();
+    this.arsenal.hideOnGameOver();
     this.custodian.hideOnGameOver();
     const saveRes = recordMatchEnd({
       kills: this.kills,
@@ -1142,21 +1218,95 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Infligge danni a un nemico:
-   * - Se ha ancora `shieldHp` (es. Jackal o Droni Sentinel), assorbe prima dallo scudo con flash azzurro.
-   * - Alla rottura dello scudo, se `unshieldedTex` è definito (es. `drone2shield` → `drone2`),
-   *   sostituisce lo sprite e ricalcola scala/hitbox circolare.
+   * Ricalcola conteggi e bonus dei 4 Set di Archetipo in base alle armi in `weaponOrder`.
+   * Se `notify = true` mostra un toast HUD quando un Set raggiunge 2/3 o 3/3.
    */
-  damageEnemy(e: Sprite, dmg: number, source: DamageSource = 'bullet'): void {
+  refreshSynergies(notify = false): void {
+    const prev = this.synergyStatus;
+    const next = computeArchetypeStatus(this.weaponOrder);
+    this.synergyStatus = next;
+    this.synergyMods = computeSynergyModifiers(next);
+    if (notify) {
+      for (const id of ARCHETYPE_ORDER) {
+        if (next[id].tier > prev[id].tier && next[id].tier > 0) {
+          this.hud().showMessage(
+            t().messages.setActivated(t().archetypes[id].name, next[id].count),
+            ARCHETYPE_COLORS[id].color,
+          );
+        }
+      }
+    }
+  }
+
+  getEffectiveCooldownMul(): number {
+    return Math.max(BALANCE.player.minCooldownMul, this.stats.cooldownMul * this.synergyMods.techGlobalCdrMul);
+  }
+
+  grantTemporarySpeedBoost(mul: number, durationMs: number): void {
+    this.speedBoostMul = Math.max(this.speedBoostMul, mul);
+    this.speedBoostUntil = Math.max(this.speedBoostUntil, this.elapsed + durationMs);
+  }
+
+  applyEnemySlow(e: Sprite, factor: number, durationMs: number): void {
     if (!e.active) return;
     const def = e.getData('def') as EnemyDef;
-    let remaining = dmg;
+    const clampedFactor = def.kind === 'custodian' ? Math.max(0.8, factor) : Phaser.Math.Clamp(factor, 0.35, 1);
+    const curUntil = (e.getData('slowUntil') as number) ?? 0;
+    const curFactor = this.elapsed < curUntil ? ((e.getData('slowFactor') as number) ?? 1) : 1;
+    e.setData('slowFactor', Math.min(curFactor, clampedFactor));
+    e.setData('slowUntil', Math.max(curUntil, this.elapsed + durationMs));
+  }
+
+  knockbackEnemy(e: Sprite, dirX: number, dirY: number, force: number): void {
+    if (!e.active) return;
+    const def = e.getData('def') as EnemyDef;
+    if (def.kind === 'custodian') return;
+    const resist = def.isMiniBoss ? 0.35 : def.radius >= 24 ? 0.6 : 1;
+    const len = Math.hypot(dirX, dirY);
+    if (len < 0.001) return;
+    const push = force * resist * 0.28;
+    e.x += (dirX / len) * push;
+    e.y += (dirY / len) * push;
+  }
+
+  reduceHeavyCooldowns(ms: number): void {
+    if (ms <= 0) return;
+    if (this.elapsed - this.lastHeavyCdrAt < BALANCE.archetypes.heavy.tier2KillCdrMinGapMs) return;
+    this.lastHeavyCdrAt = this.elapsed;
+    this.extraWeapons.reduceHeavyCooldown(ms);
+    this.arsenal.reduceHeavyCooldown(ms);
+  }
+
+  /**
+   * Infligge danni a un nemico (pipeline centralizzata):
+   * - Applica Vulnerabile (+20%, Plasma 3/3), Critico (Visore VISR + Cinetico 2/3) e bonus scudi Plasma/EMP.
+   * - Alla rottura dello scudo, se `unshieldedTex` è definito (es. `drone2shield` → `drone2`),
+   *   sostituisce lo sprite e ricalcola scala/hitbox circolare.
+   * - Gestisce Schegge Critiche (Cinetico 3/3), applicazione Vulnerabile (Plasma 3/3) e CDR Pesante (3/3).
+   */
+  damageEnemy(e: Sprite, dmg: number, source: DamageSource = 'bullet', opts?: DamageOptions): void {
+    if (!e.active) return;
+    const def = e.getData('def') as EnemyDef;
+    const vulnUntil = (e.getData('vulnerableUntil') as number) ?? 0;
+    const vulnMul = this.elapsed < vulnUntil ? BALANCE.archetypes.plasma.tier2VulnerableMul : 1;
+
+    const critChance = Math.min(
+      0.95,
+      this.stats.critChance + this.synergyMods.bonusCritChance + (opts?.bonusCritChance ?? 0),
+    );
+    const isCrit = Boolean(opts?.forceCrit) || Math.random() < critChance;
+    const finalDmg = dmg * vulnMul * (isCrit ? this.stats.critMul : 1);
+
+    let remaining = finalDmg;
     let shieldHp = (e.getData('shieldHp') as number) ?? 0;
 
     if (shieldHp > 0) {
-      const absorbed = Math.min(shieldHp, remaining);
+      const shieldMul =
+        (opts?.shieldDmgMul ?? 1) * (opts?.weaponArchetype === 'plasma' ? this.synergyMods.plasmaShieldDmgMul : 1);
+      const effShieldDmg = remaining * shieldMul;
+      const absorbed = Math.min(shieldHp, effShieldDmg);
       shieldHp -= absorbed;
-      remaining -= absorbed;
+      remaining = Math.max(0, remaining - absorbed / Math.max(1, shieldMul));
       e.setData('shieldHp', shieldHp);
       e.setTintFill(0x4fd8ff);
       e.setScale((e.getData('baseScale') as number) * 1.07);
@@ -1177,18 +1327,49 @@ export class GameScene extends Phaser.Scene {
         }
       }
       if (remaining <= 0) {
-        this.spawnDamageNumber(e.x, e.y - def.displayH * 0.45, absorbed, source, false);
+        this.spawnDamageNumber(e.x, e.y - def.displayH * 0.45, absorbed, source, false, isCrit);
         return;
       }
     }
 
+    const ex = e.x;
+    const ey = e.y;
     const hp = (e.getData('hp') as number) - remaining;
     e.setData('hp', hp);
     e.setTintFill(0xffffff);
     e.setScale((e.getData('baseScale') as number) * 1.09);
     e.setData('flashUntil', this.elapsed + 85);
-    this.spawnDamageNumber(e.x, e.y - def.displayH * 0.45, dmg, source, hp <= 0);
-    if (hp <= 0) this.killEnemy(e);
+
+    if (opts?.weaponArchetype === 'plasma' && this.synergyMods.plasmaVulnerableEnabled && hp > 0) {
+      e.setData(
+        'vulnerableUntil',
+        this.elapsed + BALANCE.archetypes.plasma.tier2VulnerableMs * this.stats.durationMul,
+      );
+    }
+
+    const killed = hp <= 0;
+    this.spawnDamageNumber(ex, ey - def.displayH * 0.45, finalDmg, source, killed, isCrit);
+    if (killed) {
+      this.killEnemy(e);
+      if (opts?.weaponArchetype === 'heavy' && this.synergyMods.heavyKillCdrMs > 0) {
+        this.reduceHeavyCooldowns(this.synergyMods.heavyKillCdrMs);
+      }
+    }
+
+    if (isCrit && !opts?.noSplinter && this.synergyMods.critSplinterEnabled) {
+      const r2 = BALANCE.archetypes.kinetic.tier2SplinterRadius ** 2;
+      const splinterDmg = finalDmg * BALANCE.archetypes.kinetic.tier2SplinterDmgMul;
+      let hitCount = 0;
+      for (const obj of this.enemies.getChildren().slice()) {
+        const other = obj as Sprite;
+        if (!other.active || other === e) continue;
+        if ((other.x - ex) ** 2 + (other.y - ey) ** 2 <= r2) {
+          this.damageEnemy(other, splinterDmg, source, { noSplinter: true });
+          hitCount++;
+          if (hitCount >= 3) break;
+        }
+      }
+    }
   }
 
   private killEnemy(e: Sprite): void {
@@ -1312,7 +1493,7 @@ export class GameScene extends Phaser.Scene {
       this.fireCd = 0;
       return;
     }
-    this.fireCd = 1000 / this.stats.fireRate;
+    this.fireCd = (1000 / (this.stats.fireRate * this.synergyMods.kineticCadenceMul)) * this.getEffectiveCooldownMul();
     const base = Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y);
     this.trailFx.setParticleTint(this.evolvedWeapons.ma5 ? 0x6be8ff : 0xffe082);
     this.trailFx.explode(3, this.player.x + Math.cos(base) * 24, this.player.y + Math.sin(base) * 24);
@@ -1337,7 +1518,7 @@ export class GameScene extends Phaser.Scene {
     b.setRotation(a).setDepth(6);
     this.physics.velocityFromRotation(a, evolved ? cfg.evolvedBulletSpeed : BULLET_SPEED, (b.body as Body).velocity);
     b.setData({
-      life: evolved ? cfg.evolvedBulletLifeMs : BULLET_LIFE,
+      life: (evolved ? cfg.evolvedBulletLifeMs : BULLET_LIFE) * this.stats.durationMul,
       pierce: evolved ? cfg.evolvedPierce : 1,
       hitSet: new Set<object>(),
       evolved,
@@ -1365,7 +1546,9 @@ export class GameScene extends Phaser.Scene {
     this.hitFx.setParticleTint(evolved ? 0x6be8ff : 0xffe9a0);
     this.hitFx.explode(3, b.x, b.y);
     const dmgMul = evolved ? BALANCE.weapons.ma5.evolvedBulletDamageMul : 1;
-    this.damageEnemy(e, BULLET_DAMAGE * this.stats.damageMul * dmgMul, evolved ? 'plasma' : 'bullet');
+    this.damageEnemy(e, BULLET_DAMAGE * this.stats.damageMul * dmgMul, evolved ? 'plasma' : 'bullet', {
+      weaponArchetype: 'kinetic',
+    });
     const pierce = ((b.getData('pierce') as number) ?? 1) - 1;
     b.setData('pierce', pierce);
     if (pierce <= 0) b.disableBody(true, true);
@@ -1382,9 +1565,10 @@ export class GameScene extends Phaser.Scene {
       this.grenadeCd = 200;
       return;
     }
-    this.grenadeCd = this.evolvedWeapons.grenade
+    const baseGrenadeCd = this.evolvedWeapons.grenade
       ? Math.max(cfg.evolvedCooldownMinMs, cfg.evolvedCooldownBaseMs - lvl * cfg.evolvedCooldownPerLvlMs)
       : Math.max(cfg.cooldownMinMs, cfg.cooldownBaseMs - lvl * cfg.cooldownPerLvlMs);
+    this.grenadeCd = baseGrenadeCd * this.getEffectiveCooldownMul();
     const count = this.evolvedWeapons.grenade ? cfg.evolvedThrowCount : lvl >= cfg.doubleThrowLevel ? 2 : 1;
     for (let i = 0; i < count; i++) {
       const target = i === 0 ? first : this.randomEnemyNear(cfg.range) ?? first;
@@ -1414,7 +1598,7 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(dur, () => {
       g.destroy();
       const evolved = Boolean(this.evolvedWeapons.grenade);
-      const radius = (cfg.radiusBase + lvl * cfg.radiusPerLvl) * this.stats.areaMul;
+      const radius = (cfg.radiusBase + lvl * cfg.radiusPerLvl) * this.stats.areaMul * this.synergyMods.plasmaAreaMul;
       const dmg = (cfg.damageBase + lvl * cfg.damagePerLvl) * this.stats.damageMul;
       if (evolved) {
         this.spawnGravityWell(
@@ -1440,7 +1624,7 @@ export class GameScene extends Phaser.Scene {
       explodeRadius,
       dmg,
       age: 0,
-      duration: BALANCE.weapons.grenade.gravityDurationSec,
+      duration: BALANCE.weapons.grenade.gravityDurationSec * this.stats.durationMul,
       gfx,
     });
   }
@@ -1522,7 +1706,9 @@ export class GameScene extends Phaser.Scene {
       const e = obj as Sprite;
       if (!e.active) continue;
       const r = radius + (e.getData('def') as EnemyDef).radius;
-      if ((e.x - x) ** 2 + (e.y - y) ** 2 < r * r) this.damageEnemy(e, dmg, 'plasma');
+      if ((e.x - x) ** 2 + (e.y - y) ** 2 < r * r) {
+        this.damageEnemy(e, dmg, 'plasma', { weaponArchetype: 'plasma' });
+      }
     }
   }
 
@@ -1535,7 +1721,10 @@ export class GameScene extends Phaser.Scene {
     while (this.blades.length < count) {
       this.blades.push(this.add.image(0, 0, 'blade').setDepth(9).setBlendMode(Phaser.BlendModes.ADD));
     }
-    const radius = (evolved ? cfg.evolvedRadius : cfg.radiusBase + lvl * cfg.radiusPerLvl) * this.stats.areaMul;
+    const radius =
+      (evolved ? cfg.evolvedRadius : cfg.radiusBase + lvl * cfg.radiusPerLvl) *
+      this.stats.areaMul *
+      this.synergyMods.plasmaAreaMul;
     const speed = evolved ? cfg.evolvedSpeed : cfg.speedBase + lvl * cfg.speedPerLvl;
     const dmg = (cfg.damageBase + lvl * cfg.damagePerLvl) * this.stats.damageMul * (evolved ? cfg.evolvedDamageMul : 1);
     this.bladeAngle += speed * dt;
@@ -1565,7 +1754,7 @@ export class GameScene extends Phaser.Scene {
           if (!e.active) continue;
           const r = radius + (e.getData('def') as EnemyDef).radius;
           if ((e.x - px) ** 2 + (e.y - py) ** 2 <= r * r) {
-            this.damageEnemy(e, ringDmg, 'blade');
+            this.damageEnemy(e, ringDmg, 'blade', { weaponArchetype: 'plasma' });
           }
         }
       }
@@ -1587,7 +1776,7 @@ export class GameScene extends Phaser.Scene {
         this.shardFx.explode(6, e.x, e.y);
         this.hitFx.setParticleTint(0x9ff6ff);
         this.hitFx.explode(3, e.x, e.y);
-        this.damageEnemy(e, dmg, 'blade');
+        this.damageEnemy(e, dmg, 'blade', { weaponArchetype: 'plasma' });
       }
     }
   }
@@ -1612,35 +1801,51 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private spawnDamageNumber(x: number, y: number, dmg: number, source: DamageSource, isKill: boolean): void {
+  private spawnDamageNumber(
+    x: number,
+    y: number,
+    dmg: number,
+    source: DamageSource,
+    isKill: boolean,
+    isCrit = false,
+  ): void {
     if (!this.damagePopups.length) return;
     let slot = this.damagePopups.find((p) => !p.active);
     if (!slot) {
       slot = this.damagePopups[this.damagePopupCursor];
       this.damagePopupCursor = (this.damagePopupCursor + 1) % this.damagePopups.length;
     }
-    const color =
-      source === 'plasma'
+    const color = isCrit
+      ? '#ffe45e'
+      : source === 'plasma'
         ? '#6be2ff'
         : source === 'blade'
           ? '#b8ffff'
           : source === 'needler'
             ? '#ff7bf2'
-            : source === 'laser'
-              ? '#ff5a5a'
-              : source === 'drone'
-                ? '#58ffd2'
-                : isKill
-                  ? '#ffd35a'
-                  : '#fff5cc';
-    const label = String(Math.max(1, Math.round(dmg)));
+            : source === 'laser' || source === 'rocket'
+              ? '#ff6a4a'
+              : source === 'hammer'
+                ? '#ff8599'
+                : source === 'sniper'
+                  ? '#fff0a0'
+                  : source === 'shotgun'
+                    ? '#ffcf70'
+                    : source === 'emp'
+                      ? '#6bb8ff'
+                      : source === 'drone' || source === 'turret'
+                        ? '#58ffd2'
+                        : isKill
+                          ? '#ffd35a'
+                          : '#fff5cc';
+    const label = `${Math.max(1, Math.round(dmg))}${isCrit ? '!' : ''}`;
     const sx = x + Phaser.Math.FloatBetween(-12, 12);
     const sy = y + Phaser.Math.FloatBetween(-6, 4);
     slot.vx = Phaser.Math.FloatBetween(-24, 24);
-    slot.vy = source === 'plasma' || source === 'laser' ? -78 : -62;
+    slot.vy = isCrit || source === 'plasma' || source === 'laser' || source === 'sniper' ? -82 : -62;
     slot.age = 0;
-    slot.life = source === 'plasma' || source === 'laser' ? 0.65 : 0.52;
-    slot.peakScale = source === 'plasma' || source === 'laser' ? 1.38 : isKill ? 1.2 : 1.05;
+    slot.life = isCrit || source === 'plasma' || source === 'laser' ? 0.65 : 0.52;
+    slot.peakScale = isCrit ? 1.48 : source === 'plasma' || source === 'laser' ? 1.38 : isKill ? 1.2 : 1.05;
     slot.active = true;
     slot.text.setText(label).setColor(color).setPosition(sx, sy).setAlpha(1).setScale(0.6).setVisible(true).setActive(true);
   }
@@ -1895,6 +2100,15 @@ export class GameScene extends Phaser.Scene {
       this.supernovaTick = 0;
     } else if (w === 'needler' || w === 'spartanLaser' || w === 'drone') {
       this.extraWeapons.resetCooldowns(w);
+    } else if (
+      w === 'shotgun' ||
+      w === 'sniper' ||
+      w === 'rocket' ||
+      w === 'hammer' ||
+      w === 'turret' ||
+      w === 'powerDrain'
+    ) {
+      this.arsenal.resetCooldowns(w);
     }
     this.lastChangedItemId = w;
     this.inventoryVersion++;
@@ -1940,7 +2154,17 @@ export class GameScene extends Phaser.Scene {
       const nextLevel = (this.upgradeLevels[def.id] ?? 0) + 1;
       let synergyLabel: string | undefined;
       let synergyReady = false;
+      let archetype: ArchetypeId | undefined;
+      let setUnlockLabel: string | undefined;
+      let setUnlockTier: 1 | 2 | undefined;
       if (def.category === 'weapon') {
+        const wid = def.id as WeaponId;
+        archetype = def.archetype ?? getWeaponArchetype(wid);
+        const setPrev = previewWeaponSetUnlock(this.weaponOrder, wid);
+        if (setPrev && setPrev.unlockedTier !== 0) {
+          setUnlockTier = setPrev.unlockedTier;
+          setUnlockLabel = t().levelUp.setUnlock(t().archetypes[setPrev.archetype].name, setPrev.nextCount);
+        }
         const recipe = EVOLUTIONS.find((r) => r.weaponId === def.id && !this.evolvedWeapons[r.weaponId]);
         if (recipe) {
           if ((this.upgradeLevels[recipe.passiveId] ?? 0) > 0) {
@@ -1959,7 +2183,7 @@ export class GameScene extends Phaser.Scene {
           synergyLabel = t().levelUp.synergyEvo(getItemName(recipe.weaponId));
         }
       }
-      choices.push({ def, nextLevel, synergyLabel, synergyReady });
+      choices.push({ def, nextLevel, synergyLabel, synergyReady, archetype, setUnlockLabel, setUnlockTier });
     }
 
     while (choices.length < 3) choices.push({ def: MEDKIT, nextLevel: 1 });
@@ -2002,6 +2226,11 @@ export class GameScene extends Phaser.Scene {
             this.scene.resume();
           }
         : undefined,
+      () => {
+        this.hud().showMessage(t().levelUp.skippedHud, 0x8fd6f0);
+        music.setDucked(false);
+        this.scene.resume();
+      },
     );
   }
 
@@ -2057,6 +2286,20 @@ export class GameScene extends Phaser.Scene {
       case 'area':
         this.stats.areaMul *= b.areaMul;
         break;
+      case 'crit':
+        this.stats.critChance += b.critChanceAdd;
+        this.stats.critMul += b.critMulAdd;
+        break;
+      case 'cooldown':
+        this.stats.cooldownMul = Math.max(BALANCE.player.minCooldownMul, this.stats.cooldownMul * b.cooldownStepMul);
+        break;
+      case 'armor':
+        this.stats.armorFlat += b.armorFlatAdd;
+        this.stats.armorPct = Math.min(0.65, this.stats.armorPct + b.armorPctAdd);
+        break;
+      case 'duration':
+        this.stats.durationMul *= b.durationMul;
+        break;
       case 'grenade':
         this.grenadeCd = 0;
         break;
@@ -2067,9 +2310,20 @@ export class GameScene extends Phaser.Scene {
       case 'drone':
         this.extraWeapons.resetCooldowns(id);
         break;
+      case 'shotgun':
+      case 'sniper':
+      case 'rocket':
+      case 'hammer':
+      case 'turret':
+      case 'powerDrain':
+        this.arsenal.resetCooldowns(id);
+        break;
       case 'medkit':
         this.hp = Math.min(this.maxHp, this.hp + b.medkitHealFlat);
         break;
+    }
+    if (choice.def.category === 'weapon') {
+      this.refreshSynergies(true);
     }
   }
 
@@ -2090,6 +2344,7 @@ export class GameScene extends Phaser.Scene {
     this.supernovaRing?.setVisible(false);
     this.blades.forEach((b) => b.setVisible(false));
     this.extraWeapons.hideOnGameOver();
+    this.arsenal.hideOnGameOver();
     this.custodian.hideOnGameOver();
     this.deathFx.setParticleTint(0x9dff6a);
     this.deathFx.explode(40, this.player.x, this.player.y);

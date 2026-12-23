@@ -410,6 +410,13 @@ export const BALANCE = {
     projectiles: 1, // proiettili iniziali per raffica del fucile MA5
     magnet: 110, // raggio iniziale raccolta gemme XP (px)
     areaMul: 1, // moltiplicatore globale raggio d'area iniziale
+    critChance: 0.05, // probabilità critico base (5%)
+    critMul: 1.6, // moltiplicatore danno critico base
+    cooldownMul: 1, // moltiplicatore cooldown globale iniziale
+    minCooldownMul: 0.45, // limite inferiore di sicurezza per cooldown
+    armorFlat: 0, // riduzione danno piatta iniziale
+    armorPct: 0, // riduzione danno percentuale iniziale
+    durationMul: 1, // moltiplicatore durata effetti/torrette/proiettili iniziale
     hitboxRadius: 15, // raggio hitbox circolare del giocatore (px)
     displayHeight: 60, // altezza visiva dello sprite del giocatore (px)
   },
@@ -472,11 +479,17 @@ export const BALANCE = {
     maxPassiveSlots: 6, // massimo passivi nell'inventario
     maxLevels: {
       ma5: 5,
+      shotgun: 5,
+      sniper: 5,
       grenade: 5,
       blade: 5,
       needler: 5,
       spartanLaser: 5,
+      rocket: 5,
+      hammer: 5,
       drone: 5,
+      turret: 5,
+      powerDrain: 5,
       fireRate: 5,
       damage: 5,
       speed: 5,
@@ -485,6 +498,10 @@ export const BALANCE = {
       magnet: 4,
       multishot: 4,
       area: 5,
+      crit: 5,
+      cooldown: 5,
+      armor: 5,
+      duration: 5,
     },
     evolutionRequirements: {
       weaponLevel: 5, // livello arma richiesto per l'evoluzione
@@ -502,7 +519,41 @@ export const BALANCE = {
       magnetMul: 1.2, // +20% raggio raccolta XP
       multishotAdd: 1, // +1 proiettile (Raffica Multipla)
       areaMul: 1.18, // +18% raggio d'area (Amplificatore d'Area)
+      critChanceAdd: 0.07, // +7% probabilità critico (Visore VISR Tattico)
+      critMulAdd: 0.2, // +0.2x moltiplicatore danno critico
+      cooldownStepMul: 0.91, // -9% cooldown moltiplicativo (Condensatore Forerunner)
+      armorFlatAdd: 1.5, // +1.5 armatura piatta (Corazza in Titanio-A)
+      armorPctAdd: 0.05, // +5% riduzione danno percentuale
+      durationMul: 1.18, // +18% durata effetti/torrette/proiettili (Nucleo a Fusione MJOLNIR)
       medkitHealFlat: 50, // HP ripristinati dal Kit Medico del Level Up
+    },
+  },
+
+  // ------------------------------------------------------- Set di Archetipo
+  archetypes: {
+    kinetic: {
+      tier1CritAdd: 0.1, // +10% critico globale (2/3)
+      tier1CadenceMul: 1.15, // +15% cadenza armi Cinetiche (2/3)
+      tier2SplinterRadius: 78, // raggio micro-scoppio Schegge Critiche (3/3)
+      tier2SplinterDmgMul: 0.35, // danno schegge critiche rispetto al colpo critico (3/3)
+    },
+    plasma: {
+      tier1ShieldDmgMul: 1.3, // +30% danno agli scudi nemici con armi Plasma (2/3)
+      tier1AreaMul: 1.15, // +15% raggio d'area armi Plasma (2/3)
+      tier2VulnerableMul: 1.2, // +20% danno subito dai nemici Vulnerabili (3/3)
+      tier2VulnerableMs: 3000, // durata stato Vulnerabile (ms, scala con duration)
+    },
+    heavy: {
+      tier1DamageMul: 1.18, // +18% danno armi Pesanti (2/3)
+      tier1KnockbackMul: 1.3, // +30% forza di knockback (2/3)
+      tier2KillCdrMs: 200, // riduzione cooldown residuo armi Pesanti per kill (3/3)
+      tier2KillCdrMinGapMs: 120, // rate-limit di sicurezza per evitare azzeramenti istantanei
+    },
+    tech: {
+      tier1DurationMul: 1.2, // +20% durata torrette/droni/EMP (2/3)
+      tier1RangeMul: 1.2, // +20% portata torrette/droni/EMP (2/3)
+      tier2ShieldRegenMul: 1.15, // +15% rigenerazione scudo (3/3)
+      tier2GlobalCdrMul: 0.9, // -10% cooldown globale aggiuntivo (3/3)
     },
   },
 
@@ -618,6 +669,124 @@ export const BALANCE = {
       evolvedChainRange: 105, // raggio di rimbalzo della catena (px)
       evolvedChainDamageMul: 0.4, // danno dei rimbalzi rispetto al colpo iniziale
       evolvedShieldRegenPerSec: 0.45, // rigenerazione passiva scudo/s da evoluto
+    },
+    shotgun: {
+      range: 295,
+      cooldownBaseMs: 1650,
+      cooldownPerLvlMs: 130,
+      cooldownMinMs: 920,
+      pelletsBase: 4,
+      pelletsPerLvl: 0.75,
+      spreadRad: 0.56,
+      speed: 690,
+      lifeSec: 0.42,
+      damageBase: 10,
+      damagePerLvl: 3.5,
+      knockback: 95,
+      evolvedCooldownMs: 980,
+      evolvedPellets: 7,
+      evolvedDamageMul: 1.05,
+      evolvedBounces: 2,
+      evolvedBounceRange: 190,
+      evolvedSpeedBoostMul: 1.18,
+      evolvedSpeedBoostMs: 900,
+    },
+    sniper: {
+      range: 640,
+      beamLength: 820,
+      cooldownBaseMs: 2550,
+      cooldownPerLvlMs: 180,
+      cooldownMinMs: 1500,
+      halfWidth: 9,
+      damageBase: 36,
+      damagePerLvl: 14,
+      bonusCritChance: 0.25,
+      evolvedCooldownMs: 1650,
+      evolvedHalfWidth: 13,
+      evolvedDamageMul: 1.15,
+      evolvedSpreadRad: 0.06,
+      evolvedKillBlastRadius: 72,
+      evolvedKillBlastDmgMul: 0.45,
+    },
+    rocket: {
+      range: 540,
+      cooldownBaseMs: 3200,
+      cooldownPerLvlMs: 240,
+      cooldownMinMs: 1900,
+      speed: 460,
+      lifeSec: 1.7,
+      blastRadiusBase: 88,
+      blastRadiusPerLvl: 11,
+      damageBase: 34,
+      damagePerLvl: 12,
+      knockback: 115,
+      evolvedCooldownMs: 2250,
+      evolvedCount: 4,
+      evolvedSpeed: 520,
+      evolvedTurnRate: 5.5,
+      evolvedBlastRadius: 74,
+      evolvedDamageMul: 0.62,
+    },
+    hammer: {
+      triggerRange: 145,
+      cooldownBaseMs: 2450,
+      cooldownPerLvlMs: 190,
+      cooldownMinMs: 1350,
+      radiusBase: 128,
+      radiusPerLvl: 12,
+      damageBase: 28,
+      damagePerLvl: 10,
+      armorBonusPerFlat: 3.5,
+      knockback: 165,
+      evolvedCooldownMs: 1550,
+      evolvedRadiusMul: 1.18,
+      evolvedEchoDelayMs: 280,
+      evolvedEchoRadiusMul: 1.32,
+      evolvedEchoDamageMul: 0.65,
+      evolvedSlowFactor: 0.55,
+      evolvedSlowMs: 2200,
+    },
+    turret: {
+      deployCooldownBaseMs: 7500,
+      deployCooldownPerLvlMs: 550,
+      deployCooldownMinMs: 4800,
+      durationSec: 10,
+      maxActiveBase: 1,
+      maxActiveLvl4: 2,
+      range: 360,
+      fireIntervalBaseMs: 420,
+      fireIntervalPerLvlMs: 35,
+      fireIntervalMinMs: 220,
+      damageBase: 10,
+      damagePerLvl: 3.5,
+      bulletSpeed: 740,
+      bulletLifeSec: 0.75,
+      evolvedMaxActive: 3,
+      evolvedDurationSec: 14,
+      evolvedRange: 440,
+      evolvedFireIntervalMs: 240,
+      evolvedDamageMul: 1.25,
+      evolvedPierce: 2,
+    },
+    powerDrain: {
+      cooldownBaseMs: 2900,
+      cooldownPerLvlMs: 220,
+      cooldownMinMs: 1650,
+      radiusBase: 142,
+      radiusPerLvl: 14,
+      damageBase: 15,
+      damagePerLvl: 6,
+      shieldDmgMul: 2.0,
+      slowFactor: 0.65,
+      slowMs: 2000,
+      evolvedCooldownMs: 1800,
+      evolvedRadiusMul: 1.2,
+      evolvedDamageMul: 1.15,
+      evolvedArcTargets: 3,
+      evolvedArcRange: 145,
+      evolvedArcDmgMul: 0.6,
+      evolvedHealRatio: 0.025,
+      evolvedHealMaxFlat: 5,
     },
   },
 } as const;

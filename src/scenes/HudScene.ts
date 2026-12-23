@@ -1,7 +1,17 @@
 import Phaser from 'phaser';
 import type { GameScene, InventorySlotData } from './GameScene';
 import { GAME_W, GAME_H } from './GameScene';
-import { ICON_TEXTURE_KEYS, getItemName, getWeaponDisplayName, type PassiveId, type UpgradeChoice, type UpgradeIcon, type WeaponId } from '../upgrades';
+import {
+  ARCHETYPE_COLORS,
+  ARCHETYPE_ORDER,
+  ICON_TEXTURE_KEYS,
+  getItemName,
+  getWeaponDisplayName,
+  type PassiveId,
+  type UpgradeChoice,
+  type UpgradeIcon,
+  type WeaponId,
+} from '../upgrades';
 import { BALANCE, type RadioSpeaker } from '../balance';
 import {
   GRIMOIRE_ARCHETYPES,
@@ -124,17 +134,19 @@ export class HudScene extends Phaser.Scene {
   private escapeArrowText!: Phaser.GameObjects.Text;
   private weaponSlots: HudSlotView[] = [];
   private passiveSlots: HudSlotView[] = [];
+  private archetypeStripContainer!: Phaser.GameObjects.Container;
   private lastInvVersion = -1;
   private overlay?: Phaser.GameObjects.Container;
   private levelUpChoices: UpgradeChoice[] = [];
   private onPick?: (choice: UpgradeChoice) => void;
   private onAutoMedkit?: () => void;
+  private onSkip?: () => void;
   private gameOverActive = false;
   private startPending = false;
   private startScreenMode: 'none' | 'hub' | 'roster' | 'save' | 'index' = 'none';
   private saveModalReturnTo: 'hub' | 'pause' = 'hub';
   private saveModalOpen = false;
-  private indexModalReturnTo: 'hub' | 'pause' = 'pause';
+  private indexModalReturnTo: 'hub' | 'pause' | 'levelUp' = 'pause';
   private indexModalOpen = false;
   private indexTab: 'evolutions' | 'archetypes' = 'evolutions';
   private indexSelectedId: string | null = null;
@@ -161,6 +173,7 @@ export class HudScene extends Phaser.Scene {
     this.levelUpChoices = [];
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
+    this.onSkip = undefined;
     this.gameOverActive = false;
     this.testMenuOpen = false;
     this.paused = false;
@@ -579,6 +592,10 @@ export class HudScene extends Phaser.Scene {
 
     makeRow(0, this.weaponSlots);
     makeRow(1, this.passiveSlots);
+
+    // Compact Archetype Set strip directly below the 6x2 inventory panel
+    this.archetypeStripContainer = this.add.container(0, INV_PANEL_H + 6);
+    c.add(this.archetypeStripContainer);
   }
 
   private drawEmptySlot(slot: HudSlotView): void {
@@ -648,6 +665,44 @@ export class HudScene extends Phaser.Scene {
       const data = state.passives[i];
       if (!data) this.drawEmptySlot(slot);
       else this.drawFilledSlot(slot, data, changed === data.id);
+    });
+
+    this.refreshArchetypeStrip(gs);
+  }
+
+  private refreshArchetypeStrip(gs: GameScene): void {
+    const sc = this.archetypeStripContainer;
+    if (!sc) return;
+    sc.removeAll(true);
+    const active = ARCHETYPE_ORDER.map((id) => gs.synergyStatus[id]).filter((e) => e.count > 0);
+    if (active.length === 0) return;
+
+    const pillW = 57;
+    const pillH = 20;
+    const gap = 4;
+    active.forEach((entry, idx) => {
+      const col = ARCHETYPE_COLORS[entry.id];
+      const meta = t().archetypes[entry.id];
+      const px = idx * (pillW + gap);
+      const isTier2 = entry.tier >= 2;
+      const isTier1 = entry.tier === 1;
+
+      const bg = this.add.graphics();
+      bg.fillStyle(isTier2 ? col.color : isTier1 ? 0x102838 : 0x051018, isTier2 ? 0.34 : 0.85);
+      bg.fillRoundedRect(px, 0, pillW, pillH, 4);
+      bg.lineStyle(isTier2 ? 1.8 : isTier1 ? 1.4 : 1, isTier1 || isTier2 ? col.color : 0x4c6272, isTier2 ? 1 : 0.8);
+      bg.strokeRoundedRect(px, 0, pillW, pillH, 4);
+
+      const label = `${meta.short} ${entry.count}/3${isTier2 ? '★' : ''}`;
+      const txt = this.add
+        .text(px + pillW / 2, pillH / 2, label, {
+          fontFamily: FONT,
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: isTier1 || isTier2 ? col.hex : '#9eb2c2',
+        })
+        .setOrigin(0.5);
+      sc.add([bg, txt]);
     });
   }
 
@@ -1889,12 +1944,20 @@ export class HudScene extends Phaser.Scene {
     choices: UpgradeChoice[],
     onPick: (choice: UpgradeChoice) => void,
     onAutoMedkit?: () => void,
+    onSkip?: () => void,
   ): void {
     setTouchJoystickEnabled(false);
-    this.levelUpReadyAt = this.time.now + 260;
     this.levelUpChoices = choices;
     this.onPick = onPick;
     this.onAutoMedkit = onAutoMedkit;
+    this.onSkip = onSkip;
+    this.renderLevelUpOverlay(true);
+  }
+
+  private renderLevelUpOverlay(animate: boolean): void {
+    this.overlay?.destroy();
+    this.levelUpReadyAt = this.time.now + (animate ? 260 : 180);
+    const choices = this.levelUpChoices;
     const c = this.add.container(0, 0).setDepth(100);
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
@@ -1973,9 +2036,41 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const items: Phaser.GameObjects.GameObject[] = [bg, icon, iconImg, name, lvl, desc];
+      if (ch.archetype) {
+        const aCol = ARCHETYPE_COLORS[ch.archetype];
+        const aName = t().archetypes[ch.archetype].name;
+        const pill = this.add.graphics();
+        pill.fillStyle(0x06131f, 0.9);
+        pill.fillRoundedRect(-56, -168, 112, 20, 10);
+        pill.lineStyle(1.4, aCol.color, 0.9);
+        pill.strokeRoundedRect(-56, -168, 112, 20, 10);
+        const pillTxt = this.add
+          .text(0, -158, aName, {
+            fontFamily: FONT,
+            fontSize: '10px',
+            fontStyle: 'bold',
+            color: aCol.hex,
+          })
+          .setOrigin(0.5);
+        items.push(pill, pillTxt);
+      }
+      if (ch.setUnlockLabel && ch.archetype) {
+        const aCol = ARCHETYPE_COLORS[ch.archetype];
+        const setTxt = this.add
+          .text(0, ch.synergyLabel ? 106 : 122, ch.setUnlockLabel, {
+            fontFamily: FONT,
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: aCol.hex,
+            align: 'center',
+            wordWrap: { width: 260 },
+          })
+          .setOrigin(0.5);
+        items.push(setTxt);
+      }
       if (ch.synergyLabel) {
         const syn = this.add
-          .text(0, 122, ch.synergyLabel, {
+          .text(0, 126, ch.synergyLabel, {
             fontFamily: FONT,
             fontSize: '11px',
             color: ch.synergyReady ? GOLD_HEX : '#8fd6f0',
@@ -2000,33 +2095,45 @@ export class HudScene extends Phaser.Scene {
       hit.on('pointerdown', () => this.pick(i, false));
       items.push(key, hit);
       card.add(items);
-      card.setAlpha(0).setY(cy + 40);
-      this.tweens.add({ targets: card, alpha: 1, y: cy, duration: 250, delay: i * 70, ease: 'Back.easeOut' });
+      if (animate) {
+        card.setAlpha(0).setY(cy + 40);
+        this.tweens.add({ targets: card, alpha: 1, y: cy, duration: 250, delay: i * 70, ease: 'Back.easeOut' });
+      }
       c.add(card);
     });
 
-    if (onAutoMedkit) {
-      const btn = this.add.container(GAME_W / 2, 628);
+    const makeActionBtn = (
+      bx: number,
+      by: number,
+      bw: number,
+      bh: number,
+      text: string,
+      color: number,
+      textHex: string,
+      fillHex: number,
+      hoverHex: number,
+      onClick: () => void,
+    ) => {
+      const btn = this.add.container(bx, by);
       const bg = this.add.graphics();
-      const bw = 540;
-      const bh = 52;
       const drawBtn = (hover: boolean) => {
         bg.clear();
-        bg.fillStyle(hover ? 0x104026 : 0x082616, 0.96);
+        bg.fillStyle(hover ? hoverHex : fillHex, 0.96);
         bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
-        bg.lineStyle(2, 0x5dff7a, hover ? 1 : 0.8);
+        bg.lineStyle(2, color, hover ? 1 : 0.8);
         bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
       };
       drawBtn(false);
       const label = this.glow(
         this.add
-          .text(0, 0, isTouchDevice() ? t().levelUp.autoMedkitBtnTouch : t().levelUp.autoMedkitBtn, {
+          .text(0, 0, text, {
             fontFamily: FONT,
-            fontSize: '15px',
-            color: '#b8ffcb',
+            fontSize: bw <= 210 ? '13px' : '15px',
+            fontStyle: 'bold',
+            color: textHex,
           })
           .setOrigin(0.5),
-        '#5dff7a',
+        '#' + color.toString(16).padStart(6, '0'),
       );
       const hit = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => {
@@ -2037,12 +2144,102 @@ export class HudScene extends Phaser.Scene {
         drawBtn(false);
         btn.setScale(1);
       });
-      hit.on('pointerdown', () => this.enableAutoMedkit(false));
+      hit.on('pointerdown', onClick);
       btn.add([bg, label, hit]);
-      btn.setAlpha(0);
-      this.tweens.add({ targets: btn, alpha: 1, duration: 220, delay: 160 });
+      if (animate) {
+        btn.setAlpha(0);
+        this.tweens.add({ targets: btn, alpha: 1, duration: 220, delay: 160 });
+      }
       c.add(btn);
+    };
+
+    const touch = isTouchDevice();
+    const rowY = 632;
+    const openIdx = () => {
+      if (this.time.now < this.levelUpReadyAt) return;
+      sfx.playUpgradePick();
+      this.showIndexModal('levelUp');
+    };
+    const skipCb = () => this.skipLevelUp(false);
+
+    if (this.onAutoMedkit) {
+      makeActionBtn(
+        GAME_W / 2 - 365,
+        rowY,
+        200,
+        48,
+        touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn,
+        0x38f2b8,
+        '#c2ffea',
+        0x07241e,
+        0x0f3b32,
+        openIdx,
+      );
+      makeActionBtn(
+        GAME_W / 2,
+        rowY,
+        480,
+        48,
+        touch ? t().levelUp.autoMedkitBtnTouch : t().levelUp.autoMedkitBtn,
+        0x5dff7a,
+        '#b8ffcb',
+        0x082616,
+        0x104026,
+        () => this.enableAutoMedkit(false),
+      );
+      makeActionBtn(
+        GAME_W / 2 + 365,
+        rowY,
+        200,
+        48,
+        touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn,
+        0xff8a7a,
+        '#ffd6cf',
+        0x261012,
+        0x421a1e,
+        skipCb,
+      );
+    } else {
+      makeActionBtn(
+        GAME_W / 2 - 150,
+        rowY,
+        260,
+        48,
+        touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn,
+        0x38f2b8,
+        '#c2ffea',
+        0x07241e,
+        0x0f3b32,
+        openIdx,
+      );
+      makeActionBtn(
+        GAME_W / 2 + 150,
+        rowY,
+        260,
+        48,
+        touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn,
+        0xff8a7a,
+        '#ffd6cf',
+        0x261012,
+        0x421a1e,
+        skipCb,
+      );
     }
+  }
+
+  private skipLevelUp(fromKeyboard = false): void {
+    if (!fromKeyboard && this.time.now < this.levelUpReadyAt) return;
+    if (!this.onSkip) return;
+    const cb = this.onSkip;
+    this.onPick = undefined;
+    this.onAutoMedkit = undefined;
+    this.onSkip = undefined;
+    this.levelUpChoices = [];
+    this.overlay?.destroy();
+    this.overlay = undefined;
+    sfx.playUpgradePick();
+    setTouchJoystickEnabled(true);
+    cb();
   }
 
   private enableAutoMedkit(fromKeyboard = false): void {
@@ -2051,6 +2248,7 @@ export class HudScene extends Phaser.Scene {
     const cb = this.onAutoMedkit;
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
+    this.onSkip = undefined;
     this.levelUpChoices = [];
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -2066,6 +2264,7 @@ export class HudScene extends Phaser.Scene {
     const cb = this.onPick;
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
+    this.onSkip = undefined;
     this.levelUpChoices = [];
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -2415,13 +2614,13 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------ Forerunner INDICE (Synergy Grimoire)
-  private showIndexModal(returnTo: 'hub' | 'pause' = this.indexModalReturnTo): void {
+  private showIndexModal(returnTo: 'hub' | 'pause' | 'levelUp' = this.indexModalReturnTo): void {
     this.overlay?.destroy();
     this.pauseAudioBtnText = undefined;
     this.pauseMusicBtnText = undefined;
     this.indexModalReturnTo = returnTo;
     this.indexModalOpen = true;
-    const inRun = returnTo === 'pause';
+    const inRun = returnTo === 'pause' || returnTo === 'levelUp';
     if (returnTo === 'hub') this.startScreenMode = 'index';
 
     const c = this.add.container(0, 0).setDepth(160);
@@ -2770,19 +2969,34 @@ export class HudScene extends Phaser.Scene {
           );
         }
 
+        let pillLabel = t().index.badgeActive;
+        let pillHex = '#8fd6f0';
+        let pillBg = 0x0b1f2c;
+        let pillBorder = 0x3b667d;
+        if (inRun && ownedCount >= 3) {
+          pillLabel = `★ SET 3/3`;
+          pillHex = arch.hex;
+          pillBg = 0x162b38;
+          pillBorder = arch.color;
+        } else if (inRun && ownedCount >= 2) {
+          pillLabel = `SET 2/3`;
+          pillHex = arch.hex;
+          pillBg = 0x112230;
+          pillBorder = arch.color;
+        }
         const stepTxt = this.add
-          .text(cw - 16, 26, t().index.badgeStep2, {
+          .text(cw - 16, 26, pillLabel, {
             fontFamily: FONT,
             fontSize: '9.5px',
             fontStyle: 'bold',
-            color: '#9bb3c4',
+            color: pillHex,
           })
           .setOrigin(1, 0.5);
         const sw = Math.ceil(stepTxt.width + 12);
         const sbg = this.add.graphics();
-        sbg.fillStyle(0x16222e, 0.95);
+        sbg.fillStyle(pillBg, 0.95);
         sbg.fillRoundedRect(cw - 16 - sw + 6, 16, sw, 20, 4);
-        sbg.lineStyle(1, 0x4c6273, 0.75);
+        sbg.lineStyle(1, pillBorder, 0.85);
         sbg.strokeRoundedRect(cw - 16 - sw + 6, 16, sw, 20, 4);
         card.add([sbg, stepTxt]);
 
@@ -2825,13 +3039,13 @@ export class HudScene extends Phaser.Scene {
         });
 
         // 2/3 and 3/3 tier bonus lines
-        const drawTierRow = (ty: number, tag: string, desc: string) => {
+        const drawTierRow = (ty: number, tag: string, desc: string, unlocked: boolean) => {
           const tg = this.add.graphics();
-          tg.fillStyle(0x040d15, 0.9);
+          tg.fillStyle(unlocked ? arch.color : 0x040d15, unlocked ? 0.16 : 0.9);
           tg.fillRoundedRect(19, ty, cw - 38, 40, 6);
-          tg.lineStyle(1, arch.color, 0.35);
+          tg.lineStyle(unlocked ? 1.5 : 1, arch.color, unlocked ? 0.95 : 0.35);
           tg.strokeRoundedRect(19, ty, cw - 38, 40, 6);
-          tg.fillStyle(arch.color, 0.2);
+          tg.fillStyle(arch.color, unlocked ? 0.38 : 0.2);
           tg.fillRoundedRect(25, ty + 9, 36, 22, 4);
           card.add(tg);
           card.add(
@@ -2840,7 +3054,7 @@ export class HudScene extends Phaser.Scene {
                 fontFamily: FONT,
                 fontSize: '11px',
                 fontStyle: 'bold',
-                color: arch.hex,
+                color: unlocked ? '#ffffff' : arch.hex,
               })
               .setOrigin(0.5),
           );
@@ -2848,7 +3062,7 @@ export class HudScene extends Phaser.Scene {
             .text(70, ty + 20, desc, {
               fontFamily: FONT,
               fontSize: '11px',
-              color: '#cfe2ed',
+              color: unlocked ? '#f0fbff' : '#cfe2ed',
               wordWrap: { width: cw - 102 },
             })
             .setOrigin(0, 0.5);
@@ -2856,8 +3070,8 @@ export class HudScene extends Phaser.Scene {
           card.add(dTxt);
         };
 
-        drawTierRow(105, t().index.tier2Label, aText.tier2);
-        drawTierRow(150, t().index.tier3Label, aText.tier3);
+        drawTierRow(105, t().index.tier2Label, aText.tier2, inRun && ownedCount >= 2);
+        drawTierRow(150, t().index.tier3Label, aText.tier3, inRun && ownedCount >= 3);
 
         c.add(card);
       });
@@ -2877,12 +3091,21 @@ export class HudScene extends Phaser.Scene {
     };
     drawBack(false);
     const bTxt = this.add
-      .text(0, 0, returnTo === 'hub' ? t().index.backHubBtn : t().index.backBtn, {
-        fontFamily: FONT,
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#8fd6f0',
-      })
+      .text(
+        0,
+        0,
+        returnTo === 'hub'
+          ? t().index.backHubBtn
+          : returnTo === 'levelUp'
+            ? t().index.backLevelUpBtn
+            : t().index.backBtn,
+        {
+          fontFamily: FONT,
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#8fd6f0',
+        },
+      )
       .setOrigin(0.5);
     const bz = this.add.zone(0, 0, bbw, bbh).setInteractive({ useHandCursor: true });
     bz.on('pointerover', () => drawBack(true));
@@ -2898,6 +3121,8 @@ export class HudScene extends Phaser.Scene {
     this.overlay = undefined;
     if (this.indexModalReturnTo === 'hub' && this.startPending) {
       this.showStartOverlay();
+    } else if (this.indexModalReturnTo === 'levelUp' && this.onPick) {
+      this.renderLevelUpOverlay(false);
     } else if (this.indexModalReturnTo === 'pause' && this.paused) {
       this.renderPauseOverlay();
     }
@@ -3019,6 +3244,22 @@ export class HudScene extends Phaser.Scene {
         this.dismissStart();
       }
       return;
+    }
+    if (this.indexModalOpen && this.indexModalReturnTo === 'levelUp') {
+      if (ev.key === 'Escape' || ev.key === 'i' || ev.key === 'I') {
+        this.closeIndexModal();
+      }
+      return;
+    }
+    if (this.onPick) {
+      if (ev.key === 'i' || ev.key === 'I') {
+        this.showIndexModal('levelUp');
+        return;
+      }
+      if (ev.key === 'x' || ev.key === 'X') {
+        this.skipLevelUp(true);
+        return;
+      }
     }
     if (this.onAutoMedkit && (ev.key === 'a' || ev.key === 'A')) {
       this.enableAutoMedkit(true);

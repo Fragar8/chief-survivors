@@ -4,8 +4,8 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
 
 > **Disclaimer:** Questo progetto è un **passatempo personale senza scopo di lucro**, creato esclusivamente per divertimento e apprendimento. Non ha alcuna finalità commerciale e non è affiliato, sponsorizzato o approvato da Microsoft, 343 Industries o Halo Studios. Tutti i marchi e i riferimenti citati appartengono ai rispettivi proprietari.
 
-**Gioca online (versione stabile solo Halo 1 — `main`):** https://fragar8.github.io/chief-survivors/
-**Con ambienti di test:** https://fragar8.github.io/chief-survivors/?test=1
+**Gioca online (versione standard):** https://fragar8.github.io/chief-survivors/ *(modalità produzione, senza menu/preset di test)*
+**Versione con ambienti di test (`?test=1`):** https://fragar8.github.io/chief-survivors/?test=1 *(abilita i preset rapidi nell'Hub e il menu `[T] TEST`)*
 
 ## Caratteristiche della Collection (condivise)
 - Hub **Collection** multi-campagna pensato per raccogliere Halo 1, Halo 2 e Halo 3 in un'unica app
@@ -14,7 +14,7 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
   - **Arbiter** *(oscurato e bloccato finché non si completa la campagna Halo 1)*: `Lama Energetica`, maggiore velocità/scudo e **Mimetizzazione Attiva** (`2.5s` invisibile, immune ai contatti, `+25%` velocità alla rottura dello scudo)
 - **Salvataggio persistente** (`localStorage`, chiave `chief_survivors_save`) in formato JSON con crediti totali, personaggi sbloccati, campagne completate, potenziamenti permanenti, record uccisioni e miglior tempo + pulsanti **Esporta / Importa codice JSON**
 - Mappa sci-fi procedurale a scorrimento infinito con HUD in stile visore (tema colore dinamico per personaggio) e radar *Motion Tracker*
-- Arsenale base condiviso: 6 armi attive con **Evoluzioni** al livello 5, 8 passivi, casse apribili passandoci sopra, cure/celle scudo/magneti e casse rifornimenti dorate
+- Arsenale condiviso: **12 armi attive Halo** con **12 Evoluzioni** al livello 5, **12 passivi** (inclusi Critico, Cooldown, Armatura e Durata) e **4 Set di Archetipo** (`Cinetico`, `Plasma`, `Pesante`, `Tech` con bonus `2/3` e `3/3`) sull'inventario `6×2`
 - **INDICE (grimorio sinergie)** accessibile sia dal **menu iniziale (Hub Collection)** sia dal **Menu Pausa** (`◈ INDICE [I]`): griglia unica con tutte e **12 le evoluzioni** (6 attive con stato live in partita + 6 Step 2 `IN ARRIVO`) e tab dedicato ai **4 Set di Archetipo** (Cinetico, Plasma, Pesante, Tech)
 - Audio procedurale sintetizzato via Web Audio API + musica 8-bit in loop (`public/assets/music/theme.mp3`, toggle separato `[N]`, attenuazione/filtro automatico in Pausa e Level Up)
 - Localizzazione automatica **IT / EN** in base alla lingua del browser
@@ -41,9 +41,10 @@ Slot predisposto in `src/campaigns/index.ts`.
 - **Desktop:** `WASD` / Frecce per muoversi · `1` / `2` / `3` o clic per i potenziamenti · `P` / `ESC` per la pausa · `I` (in hub o in pausa) per l'**INDICE** · `M` per audio globale on/muto · `N` per musica on/off · `R` per ricominciare · `T` per il menu test (in dev o con `?test=1`)
 - **Mobile:** trascina ovunque per il joystick flottante · tocca carte e pulsanti per potenziamenti, pausa, audio e schermo intero
 
-## Branch
-- **`main`** (tag **`v2-halo1`**): versione stabile solo Halo 1 pubblicata online.
-- **`v3-collection`**: sviluppo attivo della Collection (campagne, personaggi, `saveManager.ts`, futura stratificazione roguelike).
+## Branch e Pubblicazione
+- **`main`**: versione pubblicata automaticamente su GitHub Pages (sia `https://fragar8.github.io/chief-survivors/` standard sia `https://fragar8.github.io/chief-survivors/?test=1` con strumenti di test).
+- **`v3-collection`**: branch di sviluppo attivo della Collection (periodicamente unito in `main` per la pubblicazione).
+- Tag storici: **`v1-classic`** (vecchia versione v1) e **`v2-halo1`** (snapshot solo Halo 1 pre-Collection).
 
 ## Sviluppo locale
 Richiede **Node.js `20.19+` o `22 LTS`** (richiesto da Vite 8 / TypeScript 7):
@@ -57,6 +58,7 @@ npm run build
 
 Per i dettagli su architettura, bilanciamento, asset e linee guida di sviluppo consulta [ARCHITECTURE.md](ARCHITECTURE.md).
 Per la roadmap di sviluppo (`v3-collection`: 12 armi/passivi/evoluzioni Halo, 4 Set di Archetipo e future campagne Halo 2/3) consulta [ROADMAP.md](ROADMAP.md).
+Per il piano di porting multi-piattaforma (**Windows `.exe`**, **Linux / SteamOS / Steam Deck `.AppImage`** e **Android `.apk`**) consulta [PORTING_PLAN.md](PORTING_PLAN.md).
 
 ## Deploy su GitHub Pages
 Il workflow `.github/workflows/deploy-pages.yml` compila e pubblica automaticamente `dist/` su GitHub Pages a ogni push sul branch **`main`**.
