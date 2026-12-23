@@ -89,6 +89,8 @@ export interface Strings {
     levelKills: (level: number, kills: number) => string;
     audioOn: string;
     audioMuted: string;
+    musicOn: string;
+    musicOff: string;
     rotateHint: string;
     fullscreen: string;
     exitFullscreen: string;
@@ -114,6 +116,8 @@ export interface Strings {
     saveBtn: string;
     audioOn: string;
     audioMuted: string;
+    musicOn: string;
+    musicOff: string;
   };
   messages: {
     survive: string;
@@ -181,7 +185,7 @@ const STRINGS: Record<Lang, Strings> = {
   it: {
     start: {
       subtitle: 'DIFESA ORBITALE — MODALITÀ SOPRAVVIVENZA',
-      controls: 'WASD / FRECCE: Muovi   ·   1 / 2 / 3: Potenziamenti   ·   P / ESC: Pausa   ·   M: Audio',
+      controls: 'WASD / FRECCE: Muovi   ·   1 / 2 / 3: Potenziamenti   ·   P / ESC: Pausa   ·   M: Audio   ·   N: Musica',
       controlsTouch: 'TRASCINA OVUNQUE: Muovi   ·   TOCCA: Potenziamenti e Audio',
       prompt: 'CLICCA O PREMI UN TASTO PER INIZIARE',
       promptTouch: 'TOCCA LO SCHERMO PER INIZIARE',
@@ -255,6 +259,8 @@ const STRINGS: Record<Lang, Strings> = {
       levelKills: (level, kills) => `LIVELLO ${level}    UCCISIONI ${kills}`,
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTO  [M]',
+      musicOn: 'MUSICA: ON  [N]',
+      musicOff: 'MUSICA: OFF  [N]',
       rotateHint: '↻ Ruota in orizzontale per giocare a schermo pieno',
       fullscreen: '⛶ SCHERMO INTERO',
       exitFullscreen: '⛶ ESCI',
@@ -280,6 +286,8 @@ const STRINGS: Record<Lang, Strings> = {
       saveBtn: 'SALVATAGGIO JSON',
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTO  [M]',
+      musicOn: 'MUSICA: ON  [N]',
+      musicOff: 'MUSICA: OFF  [N]',
     },
     messages: {
       survive: "SOPRAVVIVI ALL'ASSALTO COVENANT",
@@ -471,7 +479,7 @@ const STRINGS: Record<Lang, Strings> = {
   en: {
     start: {
       subtitle: 'ORBITAL DEFENSE — SURVIVAL MODE',
-      controls: 'WASD / ARROWS: Move   ·   1 / 2 / 3: Upgrades   ·   P / ESC: Pause   ·   M: Audio',
+      controls: 'WASD / ARROWS: Move   ·   1 / 2 / 3: Upgrades   ·   P / ESC: Pause   ·   M: Audio   ·   N: Music',
       controlsTouch: 'DRAG ANYWHERE: Move   ·   TAP: Upgrades & Audio',
       prompt: 'CLICK OR PRESS ANY KEY TO DEPLOY',
       promptTouch: 'TAP ANYWHERE TO DEPLOY',
@@ -545,6 +553,8 @@ const STRINGS: Record<Lang, Strings> = {
       levelKills: (level, kills) => `LEVEL ${level}    KILLS ${kills}`,
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTED  [M]',
+      musicOn: 'MUSIC: ON  [N]',
+      musicOff: 'MUSIC: OFF  [N]',
       rotateHint: '↻ Rotate to landscape for the best experience',
       fullscreen: '⛶ FULLSCREEN',
       exitFullscreen: '⛶ EXIT',
@@ -570,6 +580,8 @@ const STRINGS: Record<Lang, Strings> = {
       saveBtn: 'JSON SAVE DATA',
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTED  [M]',
+      musicOn: 'MUSIC: ON  [N]',
+      musicOff: 'MUSIC: OFF  [N]',
     },
     messages: {
       survive: 'SURVIVE THE COVENANT ASSAULT',

@@ -5,6 +5,7 @@ import { HudScene } from './scenes/HudScene';
 import { isTouchDevice } from './input';
 import { t } from './i18n';
 import { sfx } from './sfx';
+import { music } from './music';
 import * as saveManager from './saveManager';
 
 /**
@@ -161,7 +162,12 @@ setupMobileFullscreenButton();
 // Debug hook (dev only) for automated testing from the console
 if (import.meta.env.DEV) {
   Object.assign(
-    window as unknown as { __game: Phaser.Game; __sfx: typeof sfx; __saveManager: typeof saveManager },
-    { __game: game, __sfx: sfx, __saveManager: saveManager },
+    window as unknown as {
+      __game: Phaser.Game;
+      __sfx: typeof sfx;
+      __music: typeof music;
+      __saveManager: typeof saveManager;
+    },
+    { __game: game, __sfx: sfx, __music: music, __saveManager: saveManager },
   );
 }

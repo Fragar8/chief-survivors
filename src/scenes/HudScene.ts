@@ -14,6 +14,7 @@ import {
 } from '../saveManager';
 import { getLang, t } from '../i18n';
 import { sfx } from '../sfx';
+import { music } from '../music';
 import { isTouchDevice, setTouchJoystickEnabled } from '../input';
 import { TEST_PRESETS, isDevTestMode, type TestPresetId } from '../testPresets';
 import type { EscapeHudState } from '../systems/EscapeSystem';
@@ -88,11 +89,13 @@ export class HudScene extends Phaser.Scene {
   private camoText!: Phaser.GameObjects.Text;
   private msgText!: Phaser.GameObjects.Text;
   private audioText!: Phaser.GameObjects.Text;
+  private musicText!: Phaser.GameObjects.Text;
   private autoMedkitText!: Phaser.GameObjects.Text;
   private testBtn?: Phaser.GameObjects.Text;
   private pauseBtn!: Phaser.GameObjects.Container;
   private paused = false;
   private pauseAudioBtnText?: Phaser.GameObjects.Text;
+  private pauseMusicBtnText?: Phaser.GameObjects.Text;
   private radioContainer!: Phaser.GameObjects.Container;
   private radioBg!: Phaser.GameObjects.Graphics;
   private radioTag!: Phaser.GameObjects.Text;
@@ -149,6 +152,7 @@ export class HudScene extends Phaser.Scene {
     this.testMenuOpen = false;
     this.paused = false;
     this.pauseAudioBtnText = undefined;
+    this.pauseMusicBtnText = undefined;
     this.startScreenMode = 'none';
     this.selectedCampaignId = this.gs.activeCampaignId;
     this.selectedCharacterId = isCharacterUnlocked(this.gs.activeCharacterId) ? this.gs.activeCharacterId : 'chief';
@@ -249,10 +253,21 @@ export class HudScene extends Phaser.Scene {
       .setPadding(10, 8, 10, 8)
       .setInteractive({ useHandCursor: true });
     this.audioText.on('pointerdown', () => this.toggleAudio());
+
+    this.musicText = this.add
+      .text(GAME_W - 28, mobile ? GAME_H - 92 : GAME_H - 84, '', {
+        fontFamily: FONT,
+        fontSize: mobile ? '18px' : '14px',
+        color: '#8fd6f0',
+      })
+      .setOrigin(1, 1)
+      .setPadding(10, 8, 10, 8)
+      .setInteractive({ useHandCursor: true });
+    this.musicText.on('pointerdown', () => this.toggleMusic());
     this.refreshAudioLabel();
 
     this.autoMedkitText = this.add
-      .text(GAME_W - 28, mobile ? GAME_H - 96 : GAME_H - 88, t().hud.autoMedkitOn, {
+      .text(GAME_W - 28, mobile ? GAME_H - 132 : GAME_H - 116, t().hud.autoMedkitOn, {
         fontFamily: FONT,
         fontSize: mobile ? '16px' : '13px',
         color: '#5dff7a',
@@ -270,7 +285,7 @@ export class HudScene extends Phaser.Scene {
 
     if (isDevTestMode()) {
       this.testBtn = this.add
-        .text(GAME_W - 28, mobile ? GAME_H - 134 : GAME_H - 122, mobile ? 'TEST' : '[T] TEST', {
+        .text(GAME_W - 28, mobile ? GAME_H - 170 : GAME_H - 150, mobile ? 'TEST' : '[T] TEST', {
           fontFamily: FONT,
           fontSize: mobile ? '16px' : '13px',
           color: '#ffd35a',
@@ -1508,6 +1523,7 @@ export class HudScene extends Phaser.Scene {
     this.saveModalReturnTo = returnTo;
     this.saveModalOpen = true;
     this.pauseAudioBtnText = undefined;
+    this.pauseMusicBtnText = undefined;
     if (returnTo === 'hub') this.startScreenMode = 'save';
 
     const save = getSave();
@@ -1662,6 +1678,7 @@ export class HudScene extends Phaser.Scene {
     }
     this.testMenuOpen = true;
     setTouchJoystickEnabled(false);
+    music.setDucked(true);
     this.gs.scene.pause();
 
     const isIt = getLang() === 'it';
@@ -1846,6 +1863,7 @@ export class HudScene extends Phaser.Scene {
     this.overlay = undefined;
     if (resume) {
       setTouchJoystickEnabled(true);
+      music.setDucked(false);
       this.gs.scene.resume();
     }
   }
@@ -2275,6 +2293,7 @@ export class HudScene extends Phaser.Scene {
     this.paused = true;
     setTouchJoystickEnabled(false);
     sfx.stopShieldRecharge();
+    music.setDucked(true);
     this.gs.scene.pause();
     this.renderPauseOverlay();
   }
@@ -2286,7 +2305,7 @@ export class HudScene extends Phaser.Scene {
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
 
     const pw = 420;
-    const ph = 424;
+    const ph = 478;
     const panel = this.add.graphics();
     panel.fillStyle(0x06131f, 0.96);
     panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
@@ -2297,7 +2316,7 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, GAME_H / 2 - 168, t().pause.title, {
+          .text(GAME_W / 2, GAME_H / 2 - 196, t().pause.title, {
             fontFamily: FONT,
             fontSize: '34px',
             color: '#dff8ff',
@@ -2307,7 +2326,7 @@ export class HudScene extends Phaser.Scene {
     );
     c.add(
       this.add
-        .text(GAME_W / 2, GAME_H / 2 - 126, t().hud.levelKills(this.gs.level, this.gs.kills), {
+        .text(GAME_W / 2, GAME_H / 2 - 156, t().hud.levelKills(this.gs.level, this.gs.kills), {
           fontFamily: FONT,
           fontSize: '13px',
           color: '#8fd6f0',
@@ -2345,23 +2364,32 @@ export class HudScene extends Phaser.Scene {
     };
 
     makePauseBtn(
-      GAME_H / 2 - 72,
+      GAME_H / 2 - 104,
       isTouchDevice() ? t().pause.resumeTouch : t().pause.resume,
       CYAN,
       () => this.resumeFromPause(),
     );
     const muted = sfx.isMuted();
     this.pauseAudioBtnText = makePauseBtn(
-      GAME_H / 2 - 14,
+      GAME_H / 2 - 50,
       muted ? t().pause.audioMuted : t().pause.audioOn,
       muted ? 0xff7a6b : 0x8fd6f0,
       () => this.toggleAudio(),
     );
-    makePauseBtn(GAME_H / 2 + 44, t().pause.saveBtn, 0x7fffff, () => this.showSaveModal('pause'));
-    makePauseBtn(GAME_H / 2 + 102, t().pause.restart, 0xffd35a, () => this.restartFromPause());
-    makePauseBtn(GAME_H / 2 + 160, t().pause.menuBtn, 0xc27bff, () => {
+    const musicMuted = music.isMuted();
+    this.pauseMusicBtnText = makePauseBtn(
+      GAME_H / 2 + 4,
+      musicMuted ? t().pause.musicOff : t().pause.musicOn,
+      musicMuted ? 0xff7a6b : 0x8fd6f0,
+      () => this.toggleMusic(),
+    );
+    this.pauseMusicBtnText.setAlpha(muted ? 0.55 : 1);
+    makePauseBtn(GAME_H / 2 + 58, t().pause.saveBtn, 0x7fffff, () => this.showSaveModal('pause'));
+    makePauseBtn(GAME_H / 2 + 112, t().pause.restart, 0xffd35a, () => this.restartFromPause());
+    makePauseBtn(GAME_H / 2 + 166, t().pause.menuBtn, 0xc27bff, () => {
       this.paused = false;
       this.pauseAudioBtnText = undefined;
+      this.pauseMusicBtnText = undefined;
       this.overlay?.destroy();
       this.overlay = undefined;
       this.gs.returnToMenu();
@@ -2372,15 +2400,18 @@ export class HudScene extends Phaser.Scene {
     if (!this.paused) return;
     this.paused = false;
     this.pauseAudioBtnText = undefined;
+    this.pauseMusicBtnText = undefined;
     this.overlay?.destroy();
     this.overlay = undefined;
     setTouchJoystickEnabled(true);
+    music.setDucked(false);
     this.gs.scene.resume();
   }
 
   private restartFromPause(): void {
     this.paused = false;
     this.pauseAudioBtnText = undefined;
+    this.pauseMusicBtnText = undefined;
     this.overlay?.destroy();
     this.overlay = undefined;
     this.gs.scene.restart({
@@ -2397,15 +2428,31 @@ export class HudScene extends Phaser.Scene {
     this.refreshAudioLabel();
   }
 
+  private toggleMusic(): void {
+    music.toggleMute();
+    this.refreshAudioLabel();
+  }
+
   private refreshAudioLabel(): void {
     const muted = sfx.isMuted();
+    const musicMuted = music.isMuted();
     if (this.audioText) {
       this.audioText.setText(muted ? t().hud.audioMuted : t().hud.audioOn);
       this.audioText.setColor(muted ? '#ff7a6b' : '#8fd6f0');
     }
+    if (this.musicText) {
+      this.musicText.setText(musicMuted ? t().hud.musicOff : t().hud.musicOn);
+      this.musicText.setColor(musicMuted ? '#ff7a6b' : '#8fd6f0');
+      this.musicText.setAlpha(muted ? 0.55 : 1);
+    }
     if (this.pauseAudioBtnText) {
       this.pauseAudioBtnText.setText(muted ? t().pause.audioMuted : t().pause.audioOn);
       this.pauseAudioBtnText.setColor(muted ? '#ff7a6b' : '#8fd6f0');
+    }
+    if (this.pauseMusicBtnText) {
+      this.pauseMusicBtnText.setText(musicMuted ? t().pause.musicOff : t().pause.musicOn);
+      this.pauseMusicBtnText.setColor(musicMuted ? '#ff7a6b' : '#8fd6f0');
+      this.pauseMusicBtnText.setAlpha(muted ? 0.55 : 1);
     }
   }
 
@@ -2413,6 +2460,10 @@ export class HudScene extends Phaser.Scene {
     if (ev.repeat) return;
     if (ev.key === 'm' || ev.key === 'M') {
       this.toggleAudio();
+      return;
+    }
+    if (ev.key === 'n' || ev.key === 'N') {
+      this.toggleMusic();
       return;
     }
     if (this.paused) {

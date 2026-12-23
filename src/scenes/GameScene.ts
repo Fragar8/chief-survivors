@@ -16,6 +16,7 @@ import { BALANCE, type EnemyTypeConfig, type EnemyTypeKey, type PhaseConfig } fr
 import { getMoveVector, isTouchDevice } from '../input';
 import { getLang, t } from '../i18n';
 import { sfx } from '../sfx';
+import { music } from '../music';
 import { getTestPreset, type TestPresetId } from '../testPresets';
 import { getCampaign, type CampaignConfig, type CampaignId } from '../campaigns/index';
 import { getCharacter, type CharacterConfig, type CharacterId } from '../characters';
@@ -373,14 +374,17 @@ export class GameScene extends Phaser.Scene {
     const showStart = !GameScene.deployedOnce || this.forceShowStart;
     this.scene.launch('Hud', { showStart });
     if (showStart) {
+      music.stop(0.25);
       this.scene.pause();
     } else if (this.activePresetId !== 'normal') {
+      music.play({ restart: true });
       const p = getTestPreset(this.activePresetId);
       if (p) {
         const label = getLang() === 'it' ? p.labelIt : p.labelEn;
         this.time.delayedCall(250, () => this.hud().showMessage(`TEST: ${label}`, p.color));
       }
     } else {
+      music.play({ restart: true });
       this.time.delayedCall(300, () => this.hud().showMessage(t().messages.survive));
     }
   }
@@ -407,6 +411,7 @@ export class GameScene extends Phaser.Scene {
       this.activePresetId = nextPreset;
       this.applyTestPreset(nextPreset);
     }
+    music.play({ restart: true });
     this.scene.resume();
     if (this.activePresetId !== 'normal') {
       const p = getTestPreset(this.activePresetId);
@@ -421,6 +426,7 @@ export class GameScene extends Phaser.Scene {
 
   returnToMenu(): void {
     sfx.stopShieldRecharge();
+    music.stop(0.25);
     this.scene.restart({
       presetId: 'normal',
       campaignId: this.activeCampaignId,
@@ -962,6 +968,7 @@ export class GameScene extends Phaser.Scene {
     this.isVictory = true;
     this.isGameOver = true;
     sfx.stopShieldRecharge();
+    music.stop(0.6);
     this.wasRecharging = false;
     this.atmosphere.setEmergencyPulse(false);
     this.physics.pause();
@@ -1977,11 +1984,13 @@ export class GameScene extends Phaser.Scene {
     sfx.stopShieldRecharge();
     this.wasRecharging = false;
     sfx.playLevelUp();
+    music.setDucked(true);
     this.scene.pause();
     this.hud().showLevelUp(
       choices,
       (choice) => {
         this.applyUpgrade(choice);
+        music.setDucked(false);
         this.scene.resume();
       },
       medkitOnly
@@ -1989,6 +1998,7 @@ export class GameScene extends Phaser.Scene {
             this.autoMedkit = true;
             this.applyUpgrade(choices[0]);
             this.hud().showMessage(t().messages.autoMedkitOn, 0x5dff7a);
+            music.setDucked(false);
             this.scene.resume();
           }
         : undefined,
@@ -2068,6 +2078,7 @@ export class GameScene extends Phaser.Scene {
     if (this.isGameOver) return;
     this.isGameOver = true;
     sfx.stopShieldRecharge();
+    music.stop(0.7);
     this.wasRecharging = false;
     this.atmosphere.setEmergencyPulse(false);
     this.escape.hideOnEnd();

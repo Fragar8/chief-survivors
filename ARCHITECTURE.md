@@ -46,7 +46,7 @@ Il timer principale in alto è un **conto alla rovescia da `08:30` a `00:00`**:
 - **Engine**: Phaser `^3.90.0` (Arcade Physics, WebGL/Canvas auto, `roundPixels: true`, `1280×720` con `Scale.FIT`)
 - **Linguaggio**: TypeScript `^7.1.2`
 - **Bundler**: Vite `^8.4.4` (`base: './'` in `vite.config.ts`)
-- **Audio**: Web Audio API procedurale (nessun file audio esterno)
+- **Audio**: Web Audio API procedurale (SFX) + player musicale gapless in loop (`public/assets/music/theme.mp3` su bus condiviso)
 - **Analytics**: GoatCounter in `index.html` (`https://fragar8.goatcounter.com/count`)
 
 ### Comandi npm (`package.json`)
@@ -94,6 +94,8 @@ chief_survivors/
 │       ├── flood2grosso.png   # Flood Carrier esplosivo (attivo)
 │       ├── drone2shield.png   # Drone Sentinel con scudo azzurro (attivo)
 │       ├── drone2.png         # Drone Sentinel senza scudo (attivo)
+│       ├── music/
+│       │   └── theme.mp3      # Colonna sonora 8-bit in loop (opzionale; supporta anche .ogg/.wav e bgm.*)
 │       └── *.png              # Sprite legacy v1 conservati (player, grunt, elite, brute, super_brute)
 ├── index.html                 # Viewport mobile, CSS #app flexbox, #touch-joystick, #rotate-hint, #fs-btn, GoatCounter
 ├── vite.config.ts             # Configurazione Vite (base: './')
@@ -112,7 +114,8 @@ chief_survivors/
     ├── upgrades.ts            # Catalogo 6 armi, 8 passivi, 6 ricette di evoluzione, chiavi icone
     ├── i18n.ts                # Rilevamento lingua browser e dizionari IT / EN
     ├── input.ts               # Tastiera globale (sganciata da pausa Phaser) + joystick touch flottante
-    ├── sfx.ts                 # Sintetizzatore Web Audio API (spari, scudo, esplosioni, laser, allarme, vittoria)
+    ├── sfx.ts                 # Sintetizzatore Web Audio API (spari, scudo, esplosioni, laser, allarme, vittoria) + bus globale [M]
+    ├── music.ts               # Player musicale gapless in loop (ducking/filtro in pausa & level up, toggle [N] persistente)
     ├── testPresets.ts         # 7 ambienti prefabbricati di test (attivi in DEV o con ?test=1)
     ├── scenes/
     │   ├── BootScene.ts       # Caricamento PNG da public/assets/ + texture procedurali (mappa, FX, icone 48x48)
