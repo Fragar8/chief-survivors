@@ -26,7 +26,7 @@
 
 ---
 
-## Fase 1 — Fondamenta Cross-Platform, Gamepad Completo & Fix Nativi (`src/`)
+## Fase 1 — Fondamenta Cross-Platform, Gamepad Completo & Fix Nativi (`src/`) *(Completata su `v3-collection`)*
 
 1. **Rilevamento Piattaforma & Fix Touchscreen Steam Deck (`src/platform.ts`)**:
    - Espone `getPlatform(): 'web' | 'electron' | 'android'`, `isNativeApp()`, `isNativeDesktop()`, `isNativeAndroid()`, più bridge `quitApp()` / `toggleFullscreen()` verso Electron e listener del **tasto Back hardware** su Android.

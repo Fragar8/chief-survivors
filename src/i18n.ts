@@ -67,6 +67,7 @@ export interface Strings {
     indexBtn: string;
     saveBtn: string;
     deployBtn: string;
+    quitBtn: string;
     recordsLine: (credits: number, bestKills: number, bestTime: string) => string;
     equippedLabel: string;
     campaigns: Record<CampaignId, { name: string; subtitle: string }>;
@@ -94,6 +95,9 @@ export interface Strings {
     unlocked: string;
     bestKills: string;
     bestTime: string;
+    saveLocalBtn: string;
+    saveLocalSuccess: string;
+    saveLocalError: string;
     exportBtn: string;
     importBtn: string;
     closeBtn: string;
@@ -102,6 +106,10 @@ export interface Strings {
     importPrompt: string;
     importSuccess: string;
     importInvalid: string;
+    copyBtn: string;
+    applyImportBtn: string;
+    exportHint: string;
+    importHint: string;
   };
   hud: {
     shield: string;
@@ -143,6 +151,7 @@ export interface Strings {
     audioMuted: string;
     musicOn: string;
     musicOff: string;
+    quitBtn: string;
   };
   index: {
     title: string;
@@ -252,6 +261,7 @@ const STRINGS: Record<Lang, Strings> = {
       indexBtn: '◈ INDICE',
       saveBtn: 'SALVATAGGIO',
       deployBtn: 'INIZIA MISSIONE',
+      quitBtn: 'ESCI DAL GIOCO',
       recordsLine: (credits, bestKills, bestTime) =>
         `CREDITI: ${credits}   ·   RECORD UCCISIONI: ${bestKills}   ·   MIGLIOR TEMPO: ${bestTime}`,
       equippedLabel: 'OPERATIVO',
@@ -295,6 +305,9 @@ const STRINGS: Record<Lang, Strings> = {
       unlocked: 'PERSONAGGI',
       bestKills: 'RECORD UCCISIONI',
       bestTime: 'MIGLIOR TEMPO',
+      saveLocalBtn: 'SALVA ORA (LOCALE)',
+      saveLocalSuccess: 'Salvataggio salvato su localStorage!',
+      saveLocalError: 'Impossibile scrivere su localStorage.',
       exportBtn: 'ESPORTA CODICE JSON',
       importBtn: 'IMPORTA CODICE JSON',
       closeBtn: 'CHIUDI',
@@ -303,6 +316,10 @@ const STRINGS: Record<Lang, Strings> = {
       importPrompt: 'Incolla qui il codice JSON di salvataggio:',
       importSuccess: 'Salvataggio importato con successo!',
       importInvalid: 'Codice JSON non valido o corrotto.',
+      copyBtn: 'COPIA',
+      applyImportBtn: 'IMPORTA',
+      exportHint: 'Copia questo codice JSON per conservare i tuoi progressi:',
+      importHint: 'Incolla qui un codice JSON di salvataggio e premi Importa:',
     },
     hud: {
       shield: 'SCUDO',
@@ -339,11 +356,12 @@ const STRINGS: Record<Lang, Strings> = {
       indexBtn: '◈ INDICE  [I]',
       restart: 'RICOMINCIA',
       menuBtn: 'MENU COLLECTION',
-      saveBtn: 'SALVATAGGIO JSON',
+      saveBtn: 'SALVATAGGIO',
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTO  [M]',
       musicOn: 'MUSICA: ON  [N]',
       musicOff: 'MUSICA: OFF  [N]',
+      quitBtn: 'ESCI DAL GIOCO',
     },
     index: {
       title: '◈ INDICE',
@@ -743,6 +761,7 @@ const STRINGS: Record<Lang, Strings> = {
       indexBtn: '◈ INDEX',
       saveBtn: 'SAVE DATA',
       deployBtn: 'DEPLOY MISSION',
+      quitBtn: 'QUIT GAME',
       recordsLine: (credits, bestKills, bestTime) =>
         `CREDITS: ${credits}   ·   BEST KILLS: ${bestKills}   ·   BEST TIME: ${bestTime}`,
       equippedLabel: 'OPERATIVE',
@@ -786,6 +805,9 @@ const STRINGS: Record<Lang, Strings> = {
       unlocked: 'CHARACTERS',
       bestKills: 'BEST KILLS',
       bestTime: 'BEST TIME',
+      saveLocalBtn: 'SAVE NOW (LOCAL)',
+      saveLocalSuccess: 'Progress saved to localStorage!',
+      saveLocalError: 'Unable to write to localStorage.',
       exportBtn: 'EXPORT JSON CODE',
       importBtn: 'IMPORT JSON CODE',
       closeBtn: 'CLOSE',
@@ -794,6 +816,10 @@ const STRINGS: Record<Lang, Strings> = {
       importPrompt: 'Paste your JSON save code here:',
       importSuccess: 'Save data imported successfully!',
       importInvalid: 'Invalid or corrupted JSON code.',
+      copyBtn: 'COPY',
+      applyImportBtn: 'IMPORT',
+      exportHint: 'Copy this JSON code to back up your progress:',
+      importHint: 'Paste a JSON save code below and click Import:',
     },
     hud: {
       shield: 'SHIELD',
@@ -830,11 +856,12 @@ const STRINGS: Record<Lang, Strings> = {
       indexBtn: '◈ INDEX  [I]',
       restart: 'RESTART',
       menuBtn: 'COLLECTION MENU',
-      saveBtn: 'JSON SAVE DATA',
+      saveBtn: 'SAVE DATA',
       audioOn: 'AUDIO: ON  [M]',
       audioMuted: 'AUDIO: MUTED  [M]',
       musicOn: 'MUSIC: ON  [N]',
       musicOff: 'MUSIC: OFF  [N]',
+      quitBtn: 'QUIT GAME',
     },
     index: {
       title: '◈ INDEX',

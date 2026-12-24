@@ -153,9 +153,97 @@
         height: 20px;
         flex-shrink: 0;
       }
+      #save-json-modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        background: rgba(2, 8, 16, 0.84);
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+        font-family: Consolas, 'Lucida Console', 'Courier New', monospace;
+      }
+      #save-json-modal.open {
+        display: flex;
+      }
+      .save-json-card {
+        width: min(560px, 100%);
+        background: #06131f;
+        border: 2px solid #4fd8ff;
+        border-radius: 12px;
+        padding: 20px 22px;
+        color: #dff8ff;
+        box-shadow: 0 0 28px rgba(79, 216, 255, 0.3);
+        box-sizing: border-box;
+      }
+      .save-json-title {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 700;
+        color: #4fd8ff;
+        letter-spacing: 0.6px;
+      }
+      .save-json-desc {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: #b8dce8;
+        line-height: 1.4;
+      }
+      #save-json-input {
+        width: 100%;
+        height: 132px;
+        background: #030a12;
+        color: #e6f7ff;
+        border: 1.5px solid #2c5268;
+        border-radius: 8px;
+        padding: 10px;
+        font: 12px/1.4 Consolas, 'Courier New', monospace;
+        resize: none;
+        box-sizing: border-box;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      #save-json-input:focus {
+        outline: none;
+        border-color: #4fd8ff;
+      }
+      #save-json-status {
+        min-height: 20px;
+        margin: 8px 0 12px;
+        font-size: 12px;
+        color: #5dff7a;
+      }
+      .save-json-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+      .save-json-btn {
+        min-height: 40px;
+        padding: 0 18px;
+        border-radius: 7px;
+        border: 1.5px solid #4fd8ff;
+        background: #0a2232;
+        color: #dff8ff;
+        font: 700 13px/1 Consolas, monospace;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .save-json-btn:hover {
+        background: #123a52;
+      }
+      .save-json-btn.gold {
+        border-color: #ffd35a;
+        color: #ffd35a;
+      }
+      .save-json-btn.muted {
+        border-color: #5a7384;
+        color: #9fc8dc;
+      }
     </style>
-    <script data-goatcounter="https://fragar8.goatcounter.com/count"
-            async src="//gc.zgo.at/count.js"></script>
   </head>
   <body>
     <div id="app"></div>
@@ -190,6 +278,19 @@
       </svg>
       <span class="fs-label" id="fs-label"></span>
     </button>
+    <div id="save-json-modal" role="dialog" aria-modal="true" aria-labelledby="save-json-title">
+      <div class="save-json-card">
+        <h2 class="save-json-title" id="save-json-title"></h2>
+        <p class="save-json-desc" id="save-json-desc"></p>
+        <textarea id="save-json-input" spellcheck="false"></textarea>
+        <div id="save-json-status"></div>
+        <div class="save-json-actions">
+          <button id="save-json-copy" class="save-json-btn gold" type="button"></button>
+          <button id="save-json-apply" class="save-json-btn" type="button"></button>
+          <button id="save-json-close" class="save-json-btn muted" type="button"></button>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
