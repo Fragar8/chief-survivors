@@ -7,6 +7,8 @@ import { t } from './i18n';
 import { sfx } from './sfx';
 import { music } from './music';
 import * as saveManager from './saveManager';
+import * as platform from './platform';
+import { isNativeApp, isNativeDesktop, toggleNativeFullscreen } from './platform';
 
 /**
  * Entry point dell'applicazione:
@@ -101,7 +103,7 @@ function setupMobileFullscreenButton(): void {
     webkitRequestFullscreen?: () => Promise<void> | void;
   };
   const canFs = Boolean(document.fullscreenEnabled || doc.webkitFullscreenEnabled);
-  if (!isTouchDevice() || !canFs) return;
+  if (isNativeApp() || !isTouchDevice() || !canFs) return;
 
   btn.classList.add('available');
   const isActive = () => Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
@@ -157,7 +159,28 @@ function setupMobileFullscreenButton(): void {
   });
 }
 
+function setupWebAnalytics(): void {
+  if (isNativeApp()) return;
+  const proto = window.location.protocol;
+  if (proto !== 'http:' && proto !== 'https:') return;
+  const script = document.createElement('script');
+  script.dataset.goatcounter = 'https://fragar8.goatcounter.com/count';
+  script.async = true;
+  script.src = '//gc.zgo.at/count.js';
+  document.head.appendChild(script);
+}
+
 setupMobileFullscreenButton();
+setupWebAnalytics();
+
+if (isNativeDesktop()) {
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F11') {
+      e.preventDefault();
+      toggleNativeFullscreen();
+    }
+  });
+}
 
 // Debug hook (dev only) for automated testing from the console
 if (import.meta.env.DEV) {
@@ -167,7 +190,8 @@ if (import.meta.env.DEV) {
       __sfx: typeof sfx;
       __music: typeof music;
       __saveManager: typeof saveManager;
+      __platform: typeof platform;
     },
-    { __game: game, __sfx: sfx, __music: music, __saveManager: saveManager },
+    { __game: game, __sfx: sfx, __music: music, __saveManager: saveManager, __platform: platform },
   );
 }

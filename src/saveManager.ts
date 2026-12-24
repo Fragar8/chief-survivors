@@ -175,6 +175,29 @@ export function saveNow(data?: SaveData): boolean {
   }
 }
 
+/**
+ * Salva subito lo stato corrente su localStorage senza richiedere export/import JSON.
+ * Se viene passato uno snapshot di partita in corso, aggiorna solo eventuali nuovi record
+ * di uccisioni o tempo senza alterare crediti o sblocchi campagna.
+ */
+export function saveCurrentProgress(snapshot?: { kills?: number; survivalMs?: number }): {
+  ok: boolean;
+  data: SaveData;
+} {
+  if (!cachedSave) loadSave();
+  const data = cachedSave!;
+  if (snapshot) {
+    if (snapshot.kills !== undefined) {
+      data.bestKills = Math.max(data.bestKills, clampNonNegInt(snapshot.kills, 0));
+    }
+    if (snapshot.survivalMs !== undefined) {
+      data.bestSurvivalMs = Math.max(data.bestSurvivalMs, clampNonNegInt(snapshot.survivalMs, 0));
+    }
+  }
+  const ok = saveNow(data);
+  return { ok, data: cloneSave(cachedSave!) };
+}
+
 export function isCharacterUnlocked(id: CharacterId): boolean {
   if (id === 'chief') return true;
   const data = cachedSave ?? loadSave();

@@ -29,12 +29,23 @@ import {
   getSave,
   importSaveCode,
   isCharacterUnlocked,
+  saveCurrentProgress,
   setCharacterUnlockedForDev,
+  type SaveData,
 } from '../saveManager';
+import { findNextFocusIndex, type NavDir } from '../uiNav';
 import { getLang, t } from '../i18n';
 import { sfx } from '../sfx';
 import { music } from '../music';
-import { isTouchDevice, setTouchJoystickEnabled } from '../input';
+import {
+  isDomModalOpen,
+  isTouchDevice,
+  pollGamepadActions,
+  setDomModalOpen,
+  setTouchJoystickEnabled,
+  type GamepadAction,
+} from '../input';
+import { isNativeDesktop, onAndroidBackButton, quitApp } from '../platform';
 import { TEST_PRESETS, isDevTestMode, type TestPresetId } from '../testPresets';
 import type { EscapeHudState } from '../systems/EscapeSystem';
 
@@ -146,6 +157,19 @@ export class HudScene extends Phaser.Scene {
   private startScreenMode: 'none' | 'hub' | 'roster' | 'save' | 'index' = 'none';
   private saveModalReturnTo: 'hub' | 'pause' = 'hub';
   private saveModalOpen = false;
+  private focusItems: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    setFocus: (focused: boolean) => void;
+    activate: () => void;
+    onFocus?: () => void;
+  }[] = [];
+  private focusIndex = 0;
+  private focusRing?: Phaser.GameObjects.Graphics;
+  private unsubAndroidBack?: () => void;
+  private domSaveKeyHandler?: (ev: KeyboardEvent) => void;
   private indexModalReturnTo: 'hub' | 'pause' | 'levelUp' = 'pause';
   private indexModalOpen = false;
   private indexTab: 'evolutions' | 'archetypes' = 'evolutions';
@@ -341,8 +365,13 @@ export class HudScene extends Phaser.Scene {
 
     const onKey = (ev: KeyboardEvent) => this.handleKey(ev);
     this.input.keyboard!.on('keydown', onKey);
+    this.unsubAndroidBack = onAndroidBackButton(() => this.handleBackAction());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown', onKey);
+      this.unsubAndroidBack?.();
+      this.unsubAndroidBack = undefined;
+      this.closeDomSaveJsonModal();
+      this.clearFocusItems();
       this.radioHideTimer?.remove(false);
       this.radioQueue = [];
       this.radioActive = false;
@@ -380,6 +409,11 @@ export class HudScene extends Phaser.Scene {
   }
 
   update(): void {
+    const gpActions = pollGamepadActions(this.time.now);
+    for (const action of gpActions) {
+      this.handleGamepadAction(action);
+    }
+
     const gs = this.gs;
     if (!gs || !gs.player) return;
     const g = this.gfx;
@@ -1055,6 +1089,9 @@ export class HudScene extends Phaser.Scene {
   // ------------------------------------------------------------ start screen (Hub Collection)
   private showStartOverlay(): void {
     this.overlay?.destroy();
+    this.closeDomSaveJsonModal();
+    this.saveModalOpen = false;
+    this.clearFocusItems();
     this.startScreenMode = 'hub';
     const devMode = isDevTestMode();
     const isIt = getLang() === 'it';
@@ -1163,8 +1200,14 @@ export class HudScene extends Phaser.Scene {
         );
       } else {
         const hit = this.add.zone(0, 0, cw, ch).setInteractive({ useHandCursor: true });
-        hit.on('pointerover', () => drawCard(true));
-        hit.on('pointerout', () => drawCard(false));
+        const campFocusIdx = this.registerFocusItem(cx, campY, cw, ch, drawCard, () => {
+          this.selectedCampaignId = camp.id;
+          this.showStartOverlay();
+        });
+        this.bindHoverFocus(hit, campFocusIdx);
+        hit.on('pointerout', () => {
+          if (this.focusIndex !== campFocusIdx) drawCard(false);
+        });
         hit.on('pointerdown', () => {
           this.selectedCampaignId = camp.id;
           this.showStartOverlay();
@@ -1234,27 +1277,18 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-      z.on('pointerover', () => draw(true));
-      z.on('pointerout', () => draw(false));
+      const idx = this.registerFocusItem(x, y, w, h, draw, onClick);
+      this.bindHoverFocus(z, idx);
+      z.on('pointerout', () => {
+        if (this.focusIndex !== idx) draw(false);
+      });
       z.on('pointerdown', onClick);
       b.add([bg, txt, z]);
       c.add(b);
       return txt;
     };
 
-    makeHubBtn(
-      GAME_W / 2 - 18,
-      rowY,
-      216,
-      56,
-      t().collection.charactersBtn(unlockedCount, CHARACTERS.length),
-      GOLD,
-      () => this.showCharacterSelectOverlay(),
-    );
-    makeHubBtn(GAME_W / 2 + 180, rowY, 152, 56, t().collection.indexBtn, 0x38f2b8, () => this.showIndexModal('hub'));
-    makeHubBtn(GAME_W / 2 + 350, rowY, 160, 56, t().collection.saveBtn, CYAN, () => this.showSaveModal('hub'));
-
-    // Primary deploy button
+    // Primary deploy button (default gamepad focus)
     const deployY = devMode ? 372 : 464;
     const btn = this.add.container(GAME_W / 2, deployY);
     const dbg = this.add.graphics();
@@ -1262,7 +1296,7 @@ export class HudScene extends Phaser.Scene {
       dbg.clear();
       dbg.fillStyle(hover ? 0x154a66 : 0x0c2d42, 0.96);
       dbg.fillRoundedRect(-210, -29, 420, 58, 8);
-      dbg.lineStyle(2.5, selChar.visorColor, hover ? 1 : 0.85);
+      dbg.lineStyle(hover ? 3.5 : 2.5, selChar.visorColor, hover ? 1 : 0.85);
       dbg.strokeRoundedRect(-210, -29, 420, 58, 8);
     };
     drawDeploy(false);
@@ -1278,12 +1312,31 @@ export class HudScene extends Phaser.Scene {
       selChar.visorHex,
     );
     const dHit = this.add.zone(0, 0, 420, 58).setInteractive({ useHandCursor: true });
-    dHit.on('pointerover', () => drawDeploy(true));
-    dHit.on('pointerout', () => drawDeploy(false));
+    const deployIdx = this.registerFocusItem(GAME_W / 2, deployY, 420, 58, drawDeploy, () => this.dismissStart());
+    this.bindHoverFocus(dHit, deployIdx);
+    dHit.on('pointerout', () => {
+      if (this.focusIndex !== deployIdx) drawDeploy(false);
+    });
     dHit.on('pointerdown', () => this.dismissStart());
     btn.add([dbg, prompt, dHit]);
     this.tweens.add({ targets: prompt, alpha: 0.65, duration: 750, yoyo: true, repeat: -1 });
     c.add(btn);
+
+    makeHubBtn(
+      GAME_W / 2 - 18,
+      rowY,
+      216,
+      56,
+      t().collection.charactersBtn(unlockedCount, CHARACTERS.length),
+      GOLD,
+      () => this.showCharacterSelectOverlay(),
+    );
+    makeHubBtn(GAME_W / 2 + 180, rowY, 152, 56, t().collection.indexBtn, 0x38f2b8, () => this.showIndexModal('hub'));
+    makeHubBtn(GAME_W / 2 + 350, rowY, 160, 56, t().collection.saveBtn, CYAN, () => this.showSaveModal('hub'));
+
+    if (isNativeDesktop()) {
+      makeHubBtn(GAME_W - 120, 44, 180, 38, t().collection.quitBtn, 0xff7a6b, () => quitApp());
+    }
 
     c.add(
       this.add
@@ -1312,8 +1365,6 @@ export class HudScene extends Phaser.Scene {
           .setOrigin(0.5),
       );
       const devPresets = TEST_PRESETS.filter((p) => p.id !== 'normal');
-    // Reset saveModalOpen in case of scene restart
-    this.saveModalOpen = false;
       const bw = 276;
       const bh = 48;
       const gapX = 18;
@@ -1349,18 +1400,23 @@ export class HudScene extends Phaser.Scene {
           })
           .setOrigin(0.5);
         const pHit = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
-        pHit.on('pointerover', () => drawP(true));
-        pHit.on('pointerout', () => drawP(false));
+        const presetFocusIdx = this.registerFocusItem(bx, by, bw, bh, drawP, () => this.dismissStart(p.id));
+        this.bindHoverFocus(pHit, presetFocusIdx);
+        pHit.on('pointerout', () => {
+          if (this.focusIndex !== presetFocusIdx) drawP(false);
+        });
         pHit.on('pointerdown', () => this.dismissStart(p.id));
         pBtn.add([pBg, pLabel, pTag, pHit]);
         c.add(pBtn);
       });
     }
+    this.attachFocusRing(c, deployIdx);
   }
 
   // ------------------------------------------------ dedicated character roster page
   private showCharacterSelectOverlay(): void {
     this.overlay?.destroy();
+    this.clearFocusItems();
     this.startScreenMode = 'roster';
     const save = getSave();
     const unlockedCount = save.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
@@ -1404,6 +1460,7 @@ export class HudScene extends Phaser.Scene {
     const cardH = 400;
     const cardGap = 48;
     const cardY = 342;
+    let initialFocusIdx = 0;
 
     CHARACTERS.forEach((ch, idx) => {
       const unlocked = isCharacterUnlocked(ch.id);
@@ -1525,23 +1582,57 @@ export class HudScene extends Phaser.Scene {
           .setOrigin(0.5);
         card.add([reqBox, reqText]);
 
-        const lockHit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
-        lockHit.on('pointerdown', () => {
+        const triggerLockedFeedback = () => {
           feedbackText.setText(t().roster.lockedToast);
           this.tweens.killTweensOf(reqText);
           reqText.setScale(1.08);
           this.tweens.add({ targets: reqText, scale: 1, duration: 220, ease: 'Back.easeOut' });
+        };
+        const lockHit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
+        const lockFocusIdx = this.registerFocusItem(
+          cx,
+          cardY,
+          cardW,
+          cardH,
+          (focused) => {
+            drawCard(focused);
+            card.setScale(focused ? 1.01 : 1);
+          },
+          triggerLockedFeedback,
+        );
+        this.bindHoverFocus(lockHit, lockFocusIdx);
+        lockHit.on('pointerout', () => {
+          if (this.focusIndex !== lockFocusIdx) {
+            drawCard(false);
+            card.setScale(1);
+          }
         });
+        lockHit.on('pointerdown', triggerLockedFeedback);
         card.add(lockHit);
       } else {
         const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
-        hit.on('pointerover', () => {
-          drawCard(true);
-          card.setScale(1.02);
-        });
+        const charFocusIdx = this.registerFocusItem(
+          cx,
+          cardY,
+          cardW,
+          cardH,
+          (focused) => {
+            drawCard(focused);
+            card.setScale(focused ? 1.02 : 1);
+          },
+          () => {
+            this.selectedCharacterId = ch.id;
+            sfx.playUpgradePick();
+            this.showCharacterSelectOverlay();
+          },
+        );
+        if (selected) initialFocusIdx = charFocusIdx;
+        this.bindHoverFocus(hit, charFocusIdx);
         hit.on('pointerout', () => {
-          drawCard(false);
-          card.setScale(1);
+          if (this.focusIndex !== charFocusIdx) {
+            drawCard(false);
+            card.setScale(1);
+          }
         });
         hit.on('pointerdown', () => {
           this.selectedCharacterId = ch.id;
@@ -1575,8 +1666,11 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-      z.on('pointerover', () => draw(true));
-      z.on('pointerout', () => draw(false));
+      const btnIdx = this.registerFocusItem(x, y, w, h, draw, onClick);
+      this.bindHoverFocus(z, btnIdx);
+      z.on('pointerout', () => {
+        if (this.focusIndex !== btnIdx) draw(false);
+      });
       z.on('pointerdown', onClick);
       b.add([bg, txt, z]);
       c.add(b);
@@ -1586,11 +1680,13 @@ export class HudScene extends Phaser.Scene {
     makeBtn(GAME_W / 2 + 120, 646, 300, 50, t().roster.deployBtn, getCharacter(this.selectedCharacterId).visorColor, () =>
       this.dismissStart(),
     );
+    this.attachFocusRing(c, initialFocusIdx);
   }
 
   // ------------------------------------------------ save data export / import modal
   private showSaveModal(returnTo: 'hub' | 'pause'): void {
     this.overlay?.destroy();
+    this.clearFocusItems();
     this.saveModalReturnTo = returnTo;
     this.saveModalOpen = true;
     this.pauseAudioBtnText = undefined;
@@ -1603,7 +1699,7 @@ export class HudScene extends Phaser.Scene {
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.84).setOrigin(0));
 
     const pw = 560;
-    const ph = 420;
+    const ph = 490;
     const panel = this.add.graphics();
     panel.fillStyle(0x06131f, 0.97);
     panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
@@ -1614,7 +1710,7 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, GAME_H / 2 - 168, t().saveModal.title, {
+          .text(GAME_W / 2, GAME_H / 2 - 204, t().saveModal.title, {
             fontFamily: FONT,
             fontSize: '26px',
             color: '#dff8ff',
@@ -1623,28 +1719,29 @@ export class HudScene extends Phaser.Scene {
       ),
     );
 
-    const unlockedCount = save.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
+    const formatStats = (data: SaveData) => {
+      const nextUnlocked = data.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
+      return (
+        `${t().saveModal.credits}: ${data.credits}\n` +
+        `${t().saveModal.unlocked}: ${nextUnlocked} / ${CHARACTERS.length}\n` +
+        `${t().saveModal.bestKills}: ${data.bestKills}\n` +
+        `${t().saveModal.bestTime}: ${fmtTime(data.bestSurvivalMs)}`
+      );
+    };
+
     const statsText = this.add
-      .text(
-        GAME_W / 2,
-        GAME_H / 2 - 80,
-        `${t().saveModal.credits}: ${save.credits}\n` +
-          `${t().saveModal.unlocked}: ${unlockedCount} / ${CHARACTERS.length}\n` +
-          `${t().saveModal.bestKills}: ${save.bestKills}\n` +
-          `${t().saveModal.bestTime}: ${fmtTime(save.bestSurvivalMs)}`,
-        {
-          fontFamily: FONT,
-          fontSize: '16px',
-          color: '#cfefff',
-          lineSpacing: 10,
-          align: 'center',
-        },
-      )
+      .text(GAME_W / 2, GAME_H / 2 - 120, formatStats(save), {
+        fontFamily: FONT,
+        fontSize: '16px',
+        color: '#cfefff',
+        lineSpacing: 10,
+        align: 'center',
+      })
       .setOrigin(0.5);
     c.add(statsText);
 
     const statusText = this.add
-      .text(GAME_W / 2, GAME_H / 2 + 12, '', {
+      .text(GAME_W / 2, GAME_H / 2 - 32, '', {
         fontFamily: FONT,
         fontSize: '13px',
         color: '#5dff7a',
@@ -1654,9 +1751,15 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5);
     c.add(statusText);
 
+    const popStatus = (text: string, colorHex: string) => {
+      statusText.setColor(colorHex).setText(text).setScale(1.06);
+      this.tweens.killTweensOf(statusText);
+      this.tweens.add({ targets: statusText, scale: 1, duration: 180, ease: 'Back.easeOut' });
+    };
+
     const makeModalBtn = (y: number, label: string, color: number, onClick: () => void) => {
       const bw = 340;
-      const bh = 46;
+      const bh = 44;
       const b = this.add.container(GAME_W / 2, y);
       const bg = this.add.graphics();
       const draw = (hover: boolean) => {
@@ -1676,43 +1779,131 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const z = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
-      z.on('pointerover', () => draw(true));
-      z.on('pointerout', () => draw(false));
+      const idx = this.registerFocusItem(GAME_W / 2, y, bw, bh, draw, onClick);
+      this.bindHoverFocus(z, idx);
+      z.on('pointerout', () => {
+        if (this.focusIndex !== idx) draw(false);
+      });
       z.on('pointerdown', onClick);
       b.add([bg, txt, z]);
       c.add(b);
     };
 
-    makeModalBtn(GAME_H / 2 + 54, t().saveModal.exportBtn, GOLD, () => {
-      const code = exportSaveCode();
-      navigator.clipboard?.writeText?.(code).catch(() => {});
-      statusText.setColor('#5dff7a').setText(t().saveModal.exportCopied);
-      window.prompt(t().saveModal.exportPrompt, code);
-    });
-
-    makeModalBtn(GAME_H / 2 + 110, t().saveModal.importBtn, CYAN, () => {
-      const raw = window.prompt(t().saveModal.importPrompt, '');
-      if (raw === null) return;
-      const res = importSaveCode(raw);
-      if (res.ok && res.data) {
-        if (!isCharacterUnlocked(this.selectedCharacterId)) this.selectedCharacterId = 'chief';
-        const nextUnlocked = res.data.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
-        statsText.setText(
-          `${t().saveModal.credits}: ${res.data.credits}\n` +
-            `${t().saveModal.unlocked}: ${nextUnlocked} / ${CHARACTERS.length}\n` +
-            `${t().saveModal.bestKills}: ${res.data.bestKills}\n` +
-            `${t().saveModal.bestTime}: ${fmtTime(res.data.bestSurvivalMs)}`,
-        );
-        statusText.setColor('#5dff7a').setText(t().saveModal.importSuccess);
+    makeModalBtn(GAME_H / 2 + 16, t().saveModal.saveLocalBtn, 0x5dff7a, () => {
+      const snapshot =
+        returnTo === 'pause'
+          ? { kills: this.gs.kills, survivalMs: this.gs.elapsed }
+          : undefined;
+      const res = saveCurrentProgress(snapshot);
+      statsText.setText(formatStats(res.data));
+      sfx.playUpgradePick();
+      if (res.ok) {
+        popStatus(t().saveModal.saveLocalSuccess, '#5dff7a');
       } else {
-        statusText.setColor('#ff7b6b').setText(t().saveModal.importInvalid);
+        popStatus(t().saveModal.saveLocalError, '#ff7b6b');
       }
     });
 
-    makeModalBtn(GAME_H / 2 + 168, t().saveModal.closeBtn, 0x8fd6f0, () => this.closeSaveModal());
+    makeModalBtn(GAME_H / 2 + 70, t().saveModal.exportBtn, GOLD, () => {
+      const code = exportSaveCode();
+      navigator.clipboard?.writeText?.(code).catch(() => {});
+      popStatus(t().saveModal.exportCopied, '#5dff7a');
+      this.openDomSaveJsonModal('export', code);
+    });
+
+    makeModalBtn(GAME_H / 2 + 124, t().saveModal.importBtn, CYAN, () => {
+      this.openDomSaveJsonModal('import', '', (raw) => {
+        const res = importSaveCode(raw);
+        if (res.ok && res.data) {
+          if (!isCharacterUnlocked(this.selectedCharacterId)) this.selectedCharacterId = 'chief';
+          statsText.setText(formatStats(res.data));
+          popStatus(t().saveModal.importSuccess, '#5dff7a');
+          return { ok: true, message: t().saveModal.importSuccess };
+        }
+        popStatus(t().saveModal.importInvalid, '#ff7b6b');
+        return { ok: false, message: t().saveModal.importInvalid };
+      });
+    });
+
+    makeModalBtn(GAME_H / 2 + 178, t().saveModal.closeBtn, 0x8fd6f0, () => this.closeSaveModal());
+    this.attachFocusRing(c, 0);
+  }
+
+  private openDomSaveJsonModal(
+    mode: 'export' | 'import',
+    initialValue: string,
+    onApply?: (raw: string) => { ok: boolean; message: string },
+  ): void {
+    const modal = document.getElementById('save-json-modal');
+    const titleEl = document.getElementById('save-json-title');
+    const descEl = document.getElementById('save-json-desc');
+    const inputEl = document.getElementById('save-json-input') as HTMLTextAreaElement | null;
+    const statusEl = document.getElementById('save-json-status');
+    const copyBtn = document.getElementById('save-json-copy') as HTMLButtonElement | null;
+    const applyBtn = document.getElementById('save-json-apply') as HTMLButtonElement | null;
+    const closeBtn = document.getElementById('save-json-close') as HTMLButtonElement | null;
+    if (!modal || !titleEl || !descEl || !inputEl || !statusEl || !copyBtn || !applyBtn || !closeBtn) return;
+
+    this.closeDomSaveJsonModal();
+    setDomModalOpen(true);
+    titleEl.textContent = mode === 'export' ? t().saveModal.exportBtn : t().saveModal.importBtn;
+    descEl.textContent = mode === 'export' ? t().saveModal.exportHint : t().saveModal.importHint;
+    inputEl.value = initialValue;
+    inputEl.readOnly = mode === 'export';
+    statusEl.textContent = mode === 'export' ? t().saveModal.exportCopied : '';
+    statusEl.style.color = '#5dff7a';
+    copyBtn.textContent = t().saveModal.copyBtn;
+    applyBtn.textContent = t().saveModal.applyImportBtn;
+    closeBtn.textContent = t().saveModal.closeBtn;
+    copyBtn.style.display = mode === 'export' ? 'inline-block' : 'none';
+    applyBtn.style.display = mode === 'import' ? 'inline-block' : 'none';
+
+    copyBtn.onclick = () => {
+      inputEl.select();
+      navigator.clipboard?.writeText?.(inputEl.value).catch(() => {});
+      statusEl.style.color = '#5dff7a';
+      statusEl.textContent = t().saveModal.exportCopied;
+    };
+    applyBtn.onclick = () => {
+      if (!onApply) return;
+      const res = onApply(inputEl.value);
+      statusEl.style.color = res.ok ? '#5dff7a' : '#ff7b6b';
+      statusEl.textContent = res.message;
+      if (res.ok) {
+        window.setTimeout(() => this.closeDomSaveJsonModal(), 550);
+      }
+    };
+    closeBtn.onclick = () => this.closeDomSaveJsonModal();
+
+    this.domSaveKeyHandler = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        this.closeDomSaveJsonModal();
+      }
+    };
+    window.addEventListener('keydown', this.domSaveKeyHandler);
+    modal.classList.add('open');
+    window.setTimeout(() => {
+      inputEl.focus();
+      if (mode === 'export') inputEl.select();
+    }, 20);
+  }
+
+  private closeDomSaveJsonModal(): void {
+    const modal = document.getElementById('save-json-modal');
+    if (modal) modal.classList.remove('open');
+    if (this.domSaveKeyHandler) {
+      window.removeEventListener('keydown', this.domSaveKeyHandler);
+      this.domSaveKeyHandler = undefined;
+    }
+    if (isDomModalOpen()) {
+      setDomModalOpen(false);
+    }
   }
 
   private closeSaveModal(): void {
+    this.closeDomSaveJsonModal();
+    this.clearFocusItems();
     this.saveModalOpen = false;
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -1725,6 +1916,7 @@ export class HudScene extends Phaser.Scene {
 
   private dismissStart(presetId?: TestPresetId): void {
     if (!this.startPending) return;
+    this.clearFocusItems();
     this.startPending = false;
     this.startScreenMode = 'none';
     sfx.unlock();
@@ -1748,6 +1940,7 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     this.testMenuOpen = true;
+    this.clearFocusItems();
     setTouchJoystickEnabled(false);
     music.setDucked(true);
     this.gs.scene.pause();
@@ -1811,8 +2004,11 @@ export class HudScene extends Phaser.Scene {
         b.add(this.add.text(0, 12, sub, { fontFamily: FONT, fontSize: '10px', color: '#9fc8dc' }).setOrigin(0.5));
       }
       const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-      z.on('pointerover', () => draw(true));
-      z.on('pointerout', () => draw(false));
+      const idx = this.registerFocusItem(x, y, w, h, (focused) => draw(focused), onClick);
+      this.bindHoverFocus(z, idx);
+      z.on('pointerout', () => {
+        if (this.focusIndex !== idx) draw(false);
+      });
       z.on('pointerdown', onClick);
       b.add(z);
       c.add(b);
@@ -1926,10 +2122,12 @@ export class HudScene extends Phaser.Scene {
     makeBtn(GAME_W / 2, GAME_H / 2 + 202, 220, 42, isIt ? 'CHIUDI  [T / ESC]' : 'CLOSE  [T / ESC]', CYAN, () => {
       this.closeTestMenu();
     });
+    this.attachFocusRing(c, 0);
   }
 
   private closeTestMenu(resume = true): void {
     this.testMenuOpen = false;
+    this.clearFocusItems();
     this.overlay?.destroy();
     this.overlay = undefined;
     if (resume) {
@@ -1956,6 +2154,7 @@ export class HudScene extends Phaser.Scene {
 
   private renderLevelUpOverlay(animate: boolean): void {
     this.overlay?.destroy();
+    this.clearFocusItems();
     this.levelUpReadyAt = this.time.now + (animate ? 260 : 180);
     const choices = this.levelUpChoices;
     const c = this.add.container(0, 0).setDepth(100);
@@ -2084,13 +2283,23 @@ export class HudScene extends Phaser.Scene {
         .text(0, 154, `[ ${i + 1} ]`, { fontFamily: FONT, fontSize: '16px', color: '#8fd6f0' })
         .setOrigin(0.5);
       const hit = this.add.zone(0, 0, 290, 360).setInteractive({ useHandCursor: true });
-      hit.on('pointerover', () => {
-        draw(true);
-        card.setScale(1.03);
-      });
+      const cardFocusIdx = this.registerFocusItem(
+        cx,
+        cy,
+        290,
+        360,
+        (focused) => {
+          draw(focused);
+          card.setScale(focused ? 1.03 : 1);
+        },
+        () => this.pick(i, false),
+      );
+      this.bindHoverFocus(hit, cardFocusIdx);
       hit.on('pointerout', () => {
-        draw(false);
-        card.setScale(1);
+        if (this.focusIndex !== cardFocusIdx) {
+          draw(false);
+          card.setScale(1);
+        }
       });
       hit.on('pointerdown', () => this.pick(i, false));
       items.push(key, hit);
@@ -2136,13 +2345,23 @@ export class HudScene extends Phaser.Scene {
         '#' + color.toString(16).padStart(6, '0'),
       );
       const hit = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
-      hit.on('pointerover', () => {
-        drawBtn(true);
-        btn.setScale(1.02);
-      });
+      const btnFocusIdx = this.registerFocusItem(
+        bx,
+        by,
+        bw,
+        bh,
+        (focused) => {
+          drawBtn(focused);
+          btn.setScale(focused ? 1.02 : 1);
+        },
+        onClick,
+      );
+      this.bindHoverFocus(hit, btnFocusIdx);
       hit.on('pointerout', () => {
-        drawBtn(false);
-        btn.setScale(1);
+        if (this.focusIndex !== btnFocusIdx) {
+          drawBtn(false);
+          btn.setScale(1);
+        }
       });
       hit.on('pointerdown', onClick);
       btn.add([bg, label, hit]);
@@ -2225,11 +2444,13 @@ export class HudScene extends Phaser.Scene {
         skipCb,
       );
     }
+    this.attachFocusRing(c, 0, animate ? 220 : 0);
   }
 
   private skipLevelUp(fromKeyboard = false): void {
     if (!fromKeyboard && this.time.now < this.levelUpReadyAt) return;
     if (!this.onSkip) return;
+    this.clearFocusItems();
     const cb = this.onSkip;
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
@@ -2245,6 +2466,7 @@ export class HudScene extends Phaser.Scene {
   private enableAutoMedkit(fromKeyboard = false): void {
     if (!fromKeyboard && this.time.now < this.levelUpReadyAt) return;
     if (!this.onAutoMedkit) return;
+    this.clearFocusItems();
     const cb = this.onAutoMedkit;
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
@@ -2261,6 +2483,7 @@ export class HudScene extends Phaser.Scene {
     if (!fromKeyboard && this.time.now < this.levelUpReadyAt) return;
     const ch = this.levelUpChoices[i];
     if (!ch || !this.onPick) return;
+    this.clearFocusItems();
     const cb = this.onPick;
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
@@ -2282,6 +2505,7 @@ export class HudScene extends Phaser.Scene {
     this.escapeArrowContainer.setVisible(false);
     this.escapeBarContainer.setVisible(false);
     const c = this.add.container(0, 0).setDepth(200);
+    this.clearFocusItems();
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x05000a, 0.82).setOrigin(0));
     c.add(
@@ -2337,8 +2561,11 @@ export class HudScene extends Phaser.Scene {
       draw(false);
       const txt = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '19px', color: '#dff8ff' }).setOrigin(0.5);
       const hit = this.add.zone(0, 0, w, 56).setInteractive({ useHandCursor: true });
-      hit.on('pointerover', () => draw(true));
-      hit.on('pointerout', () => draw(false));
+      const idx = this.registerFocusItem(x, y, w, 56, draw, onClick);
+      this.bindHoverFocus(hit, idx);
+      hit.on('pointerout', () => {
+        if (this.focusIndex !== idx) draw(false);
+      });
       hit.on('pointerdown', onClick);
       btn.add([bg, txt, hit]);
       c.add(btn);
@@ -2346,6 +2573,7 @@ export class HudScene extends Phaser.Scene {
 
     makeEndBtn(GAME_W / 2 - 150, 500, 260, t().gameOver.restart, CYAN, () => this.restartGame(false));
     makeEndBtn(GAME_W / 2 + 150, 500, 260, t().gameOver.menuBtn, GOLD, () => this.returnToCollectionMenu(false));
+    this.attachFocusRing(c, 0);
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 400 });
   }
@@ -2359,6 +2587,7 @@ export class HudScene extends Phaser.Scene {
     this.escapeArrowContainer.setVisible(false);
     this.escapeBarContainer.setVisible(false);
     const c = this.add.container(0, 0).setDepth(200);
+    this.clearFocusItems();
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x02120a, 0.84).setOrigin(0));
     c.add(
@@ -2436,8 +2665,11 @@ export class HudScene extends Phaser.Scene {
         .text(0, 0, label, { fontFamily: FONT, fontSize: '19px', color: '#e8fff0' })
         .setOrigin(0.5);
       const hit = this.add.zone(0, 0, w, 56).setInteractive({ useHandCursor: true });
-      hit.on('pointerover', () => draw(true));
-      hit.on('pointerout', () => draw(false));
+      const idx = this.registerFocusItem(x, y, w, 56, draw, onClick);
+      this.bindHoverFocus(hit, idx);
+      hit.on('pointerout', () => {
+        if (this.focusIndex !== idx) draw(false);
+      });
       hit.on('pointerdown', onClick);
       btn.add([bg, txt, hit]);
       c.add(btn);
@@ -2445,6 +2677,7 @@ export class HudScene extends Phaser.Scene {
 
     makeVicBtn(GAME_W / 2 - 155, 535, 270, t().victory.replay, 0x5dff7a, () => this.restartGame(false));
     makeVicBtn(GAME_W / 2 + 155, 535, 270, t().victory.menuBtn, GOLD, () => this.returnToCollectionMenu(false));
+    this.attachFocusRing(c, 0);
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 400 });
   }
@@ -2515,12 +2748,15 @@ export class HudScene extends Phaser.Scene {
 
   private renderPauseOverlay(): void {
     this.overlay?.destroy();
+    this.clearFocusItems();
     const c = this.add.container(0, 0).setDepth(135);
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
 
+    const desktop = isNativeDesktop();
     const pw = 420;
-    const ph = 476;
+    const ph = desktop ? 524 : 476;
+    const topShift = desktop ? -24 : 0;
     const panel = this.add.graphics();
     panel.fillStyle(0x06131f, 0.96);
     panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
@@ -2531,7 +2767,7 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, GAME_H / 2 - 200, t().pause.title, {
+          .text(GAME_W / 2, GAME_H / 2 - 200 + topShift, t().pause.title, {
             fontFamily: FONT,
             fontSize: '34px',
             color: '#dff8ff',
@@ -2541,7 +2777,7 @@ export class HudScene extends Phaser.Scene {
     );
     c.add(
       this.add
-        .text(GAME_W / 2, GAME_H / 2 - 164, t().hud.levelKills(this.gs.level, this.gs.kills), {
+        .text(GAME_W / 2, GAME_H / 2 - 164 + topShift, t().hud.levelKills(this.gs.level, this.gs.kills), {
           fontFamily: FONT,
           fontSize: '13px',
           color: '#8fd6f0',
@@ -2570,8 +2806,11 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const z = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
-      z.on('pointerover', () => draw(true));
-      z.on('pointerout', () => draw(false));
+      const idx = this.registerFocusItem(GAME_W / 2, y, bw, bh, draw, onClick);
+      this.bindHoverFocus(z, idx);
+      z.on('pointerout', () => {
+        if (this.focusIndex !== idx) draw(false);
+      });
       z.on('pointerdown', onClick);
       b.add([bg, txt, z]);
       c.add(b);
@@ -2579,43 +2818,49 @@ export class HudScene extends Phaser.Scene {
     };
 
     makePauseBtn(
-      GAME_H / 2 - 112,
+      GAME_H / 2 - 112 + topShift,
       isTouchDevice() ? t().pause.resumeTouch : t().pause.resume,
       CYAN,
       () => this.resumeFromPause(),
     );
-    makePauseBtn(GAME_H / 2 - 64, t().pause.indexBtn, 0x38f2b8, () => this.showIndexModal('pause'));
+    makePauseBtn(GAME_H / 2 - 64 + topShift, t().pause.indexBtn, 0x38f2b8, () => this.showIndexModal('pause'));
     const muted = sfx.isMuted();
     this.pauseAudioBtnText = makePauseBtn(
-      GAME_H / 2 - 16,
+      GAME_H / 2 - 16 + topShift,
       muted ? t().pause.audioMuted : t().pause.audioOn,
       muted ? 0xff7a6b : 0x8fd6f0,
       () => this.toggleAudio(),
     );
     const musicMuted = music.isMuted();
     this.pauseMusicBtnText = makePauseBtn(
-      GAME_H / 2 + 32,
+      GAME_H / 2 + 32 + topShift,
       musicMuted ? t().pause.musicOff : t().pause.musicOn,
       musicMuted ? 0xff7a6b : 0x8fd6f0,
       () => this.toggleMusic(),
     );
     this.pauseMusicBtnText.setAlpha(muted ? 0.55 : 1);
-    makePauseBtn(GAME_H / 2 + 80, t().pause.saveBtn, 0x7fffff, () => this.showSaveModal('pause'));
-    makePauseBtn(GAME_H / 2 + 128, t().pause.restart, 0xffd35a, () => this.restartFromPause());
-    makePauseBtn(GAME_H / 2 + 176, t().pause.menuBtn, 0xc27bff, () => {
+    makePauseBtn(GAME_H / 2 + 80 + topShift, t().pause.saveBtn, 0x7fffff, () => this.showSaveModal('pause'));
+    makePauseBtn(GAME_H / 2 + 128 + topShift, t().pause.restart, 0xffd35a, () => this.restartFromPause());
+    makePauseBtn(GAME_H / 2 + 176 + topShift, t().pause.menuBtn, 0xc27bff, () => {
       this.paused = false;
       this.indexModalOpen = false;
+      this.clearFocusItems();
       this.pauseAudioBtnText = undefined;
       this.pauseMusicBtnText = undefined;
       this.overlay?.destroy();
       this.overlay = undefined;
       this.gs.returnToMenu();
     });
+    if (desktop) {
+      makePauseBtn(GAME_H / 2 + 224 + topShift, t().pause.quitBtn, 0xff7a6b, () => quitApp());
+    }
+    this.attachFocusRing(c, 0);
   }
 
   // ------------------------------------------------ Forerunner INDICE (Synergy Grimoire)
   private showIndexModal(returnTo: 'hub' | 'pause' | 'levelUp' = this.indexModalReturnTo): void {
     this.overlay?.destroy();
+    this.clearFocusItems();
     this.pauseAudioBtnText = undefined;
     this.pauseMusicBtnText = undefined;
     this.indexModalReturnTo = returnTo;
@@ -2690,24 +2935,30 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const z = this.add.zone(0, 0, tw, th).setInteractive({ useHandCursor: true });
-      z.on('pointerover', () => drawTab(true));
-      z.on('pointerout', () => drawTab(false));
-      z.on('pointerdown', () => {
+      const activateTab = () => {
         sfx.playUpgradePick();
         onClick();
+      };
+      const tabIdx = this.registerFocusItem(x, 142, tw, th, drawTab, activateTab);
+      this.bindHoverFocus(z, tabIdx);
+      z.on('pointerout', () => {
+        if (this.focusIndex !== tabIdx) drawTab(false);
       });
+      z.on('pointerdown', activateTab);
       tb.add([tbg, txt, z]);
       c.add(tb);
+      return tabIdx;
     };
 
     makeTab(GAME_W / 2 - 146, t().index.tabEvolutions(activeCount, GRIMOIRE_EVOLUTIONS.length), this.indexTab === 'evolutions', () => {
       this.indexTab = 'evolutions';
       this.showIndexModal(returnTo);
     });
-    makeTab(GAME_W / 2 + 146, t().index.tabArchetypes(GRIMOIRE_ARCHETYPES.length), this.indexTab === 'archetypes', () => {
+    const archTabIdx = makeTab(GAME_W / 2 + 146, t().index.tabArchetypes(GRIMOIRE_ARCHETYPES.length), this.indexTab === 'archetypes', () => {
       this.indexTab = 'archetypes';
       this.showIndexModal(returnTo);
     });
+    let indexInitialFocus = this.indexTab === 'archetypes' ? archTabIdx : 0;
 
     if (this.indexTab === 'evolutions') {
       const cw = 537;
@@ -2902,8 +3153,26 @@ export class HudScene extends Phaser.Scene {
         };
 
         const z = this.add.zone(cw / 2, ch / 2, cw, ch).setInteractive({ useHandCursor: true });
-        z.on('pointerover', () => selectEntry(true));
-        z.on('pointerout', () => drawCard(this.indexSelectedId === entry.weaponId, false));
+        const cardFocusIdx = this.registerFocusItem(
+          x + cw / 2,
+          y + ch / 2,
+          cw,
+          ch,
+          (focused) => drawCard(focused || this.indexSelectedId === entry.weaponId, focused),
+          () => {
+            sfx.playUpgradePick();
+            selectEntry(false);
+          },
+          () => selectEntry(false),
+        );
+        if (idx === 0 && !this.indexSelectedId) indexInitialFocus = cardFocusIdx;
+        if (isInitiallySelected) indexInitialFocus = cardFocusIdx;
+        this.bindHoverFocus(z, cardFocusIdx);
+        z.on('pointerout', () => {
+          if (this.focusIndex !== cardFocusIdx) {
+            drawCard(this.indexSelectedId === entry.weaponId, false);
+          }
+        });
         z.on('pointerdown', () => {
           sfx.playUpgradePick();
           selectEntry(false);
@@ -3108,15 +3377,20 @@ export class HudScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
     const bz = this.add.zone(0, 0, bbw, bbh).setInteractive({ useHandCursor: true });
-    bz.on('pointerover', () => drawBack(true));
-    bz.on('pointerout', () => drawBack(false));
+    const backIdx = this.registerFocusItem(GAME_W / 2, 640, bbw, bbh, drawBack, () => this.closeIndexModal());
+    this.bindHoverFocus(bz, backIdx);
+    bz.on('pointerout', () => {
+      if (this.focusIndex !== backIdx) drawBack(false);
+    });
     bz.on('pointerdown', () => this.closeIndexModal());
     backBtn.add([bbg, bTxt, bz]);
     c.add(backBtn);
+    this.attachFocusRing(c, indexInitialFocus);
   }
 
   private closeIndexModal(): void {
     this.indexModalOpen = false;
+    this.clearFocusItems();
     this.overlay?.destroy();
     this.overlay = undefined;
     if (this.indexModalReturnTo === 'hub' && this.startPending) {
@@ -3131,6 +3405,7 @@ export class HudScene extends Phaser.Scene {
   private resumeFromPause(): void {
     if (!this.paused) return;
     this.paused = false;
+    this.clearFocusItems();
     this.indexModalOpen = false;
     this.indexModalReturnTo = 'pause';
     this.pauseAudioBtnText = undefined;
@@ -3144,6 +3419,7 @@ export class HudScene extends Phaser.Scene {
 
   private restartFromPause(): void {
     this.paused = false;
+    this.clearFocusItems();
     this.indexModalOpen = false;
     this.indexModalReturnTo = 'pause';
     this.pauseAudioBtnText = undefined;
@@ -3192,7 +3468,222 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  private clearFocusItems(): void {
+    this.focusItems = [];
+    this.focusIndex = 0;
+    this.focusRing = undefined;
+  }
+
+  private registerFocusItem(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    setFocus: (focused: boolean) => void,
+    activate: () => void,
+    onFocus?: () => void,
+  ): number {
+    const idx = this.focusItems.length;
+    this.focusItems.push({ x, y, w, h, setFocus, activate, onFocus });
+    return idx;
+  }
+
+  private attachFocusRing(container: Phaser.GameObjects.Container, initialIndex = 0, fadeInDelayMs = 0): void {
+    this.focusRing = this.add.graphics();
+    container.add(this.focusRing);
+    this.focusIndex = initialIndex;
+    this.setFocusIndex(initialIndex, false, true);
+    if (fadeInDelayMs > 0) {
+      this.focusRing.setAlpha(0);
+      this.tweens.add({ targets: this.focusRing, alpha: 1, duration: 180, delay: fadeInDelayMs });
+    }
+  }
+
+  private drawFocusRing(item: { x: number; y: number; w: number; h: number }): void {
+    const g = this.focusRing;
+    if (!g) return;
+    g.clear();
+    const pad = 5;
+    const x = item.x - item.w / 2 - pad;
+    const y = item.y - item.h / 2 - pad;
+    const w = item.w + pad * 2;
+    const h = item.h + pad * 2;
+    const r = 10;
+    // Soft outer visor glow
+    g.lineStyle(5, CYAN, 0.25);
+    g.strokeRoundedRect(x - 1, y - 1, w + 2, h + 2, r + 1);
+    // Crisp bright outline
+    g.lineStyle(2, 0xdff8ff, 0.95);
+    g.strokeRoundedRect(x, y, w, h, r);
+    // Halo visor corner brackets
+    const tick = Math.min(12, Math.floor(Math.min(w, h) * 0.28));
+    g.lineStyle(2.5, GOLD, 0.95);
+    g.lineBetween(x - 1, y + tick, x - 1, y - 1);
+    g.lineBetween(x - 1, y - 1, x + tick, y - 1);
+    g.lineBetween(x + w - tick + 1, y - 1, x + w + 1, y - 1);
+    g.lineBetween(x + w + 1, y - 1, x + w + 1, y + tick);
+    g.lineBetween(x - 1, y + h - tick + 1, x - 1, y + h + 1);
+    g.lineBetween(x - 1, y + h + 1, x + tick, y + h + 1);
+    g.lineBetween(x + w - tick + 1, y + h + 1, x + w + 1, y + h + 1);
+    g.lineBetween(x + w + 1, y + h - tick + 1, x + w + 1, y + h + 1);
+  }
+
+  private setFocusIndex(nextIdx: number, playSound = false, force = false): void {
+    if (this.focusItems.length === 0) return;
+    const clamped = ((nextIdx % this.focusItems.length) + this.focusItems.length) % this.focusItems.length;
+    const changed = clamped !== this.focusIndex;
+    this.focusIndex = clamped;
+    this.focusItems.forEach((item, i) => item.setFocus(i === this.focusIndex));
+    const focused = this.focusItems[this.focusIndex];
+    if (focused) {
+      if (changed || force) focused.onFocus?.();
+      this.drawFocusRing(focused);
+    }
+    if (playSound && changed) {
+      sfx.playUiMove();
+    }
+  }
+
+  private moveFocusDir(dir: NavDir): void {
+    if (this.focusItems.length === 0) return;
+    const next = findNextFocusIndex(this.focusItems, this.focusIndex, dir);
+    if (next !== this.focusIndex) {
+      this.setFocusIndex(next, true);
+    }
+  }
+
+  private bindHoverFocus(zone: Phaser.GameObjects.Zone, idx: number): void {
+    zone.on('pointerover', () => {
+      this.setFocusIndex(idx, false);
+    });
+  }
+
+  private activateFocused(): void {
+    const item = this.focusItems[this.focusIndex];
+    if (item) item.activate();
+  }
+
+  private handleBackAction(): void {
+    if (isDomModalOpen()) {
+      this.closeDomSaveJsonModal();
+      return;
+    }
+    if (this.indexModalOpen) {
+      this.closeIndexModal();
+      return;
+    }
+    if (this.saveModalOpen) {
+      this.closeSaveModal();
+      return;
+    }
+    if (this.paused) {
+      this.resumeFromPause();
+      return;
+    }
+    if (this.startPending) {
+      if (this.startScreenMode === 'roster' || this.startScreenMode === 'save') {
+        this.showStartOverlay();
+      }
+      return;
+    }
+    if (!this.gameOverActive && !this.onPick && !this.testMenuOpen) {
+      this.togglePause();
+    }
+  }
+
+  private handleGamepadAction(action: GamepadAction): void {
+    sfx.unlock();
+
+    if (isDomModalOpen()) {
+      if (action === 'back') this.closeDomSaveJsonModal();
+      return;
+    }
+
+    if (this.indexModalOpen) {
+      if (action === 'back' || action === 'index') {
+        this.closeIndexModal();
+      } else if (action === 'tabPrev' || action === 'tabNext') {
+        this.indexTab = this.indexTab === 'evolutions' ? 'archetypes' : 'evolutions';
+        sfx.playUpgradePick();
+        this.showIndexModal(this.indexModalReturnTo);
+      } else if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        this.moveFocusDir(action);
+      } else if (action === 'confirm') {
+        this.activateFocused();
+      }
+      return;
+    }
+
+    if (this.testMenuOpen) {
+      if (action === 'back' || action === 'pause') {
+        this.closeTestMenu();
+      } else if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        this.moveFocusDir(action);
+      } else if (action === 'confirm') {
+        this.activateFocused();
+      }
+      return;
+    }
+
+    if (this.paused) {
+      if (action === 'pause' || action === 'back') {
+        if (this.saveModalOpen) this.closeSaveModal();
+        else this.resumeFromPause();
+      } else if (action === 'index' && !this.saveModalOpen) {
+        this.showIndexModal('pause');
+      } else if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        this.moveFocusDir(action);
+      } else if (action === 'confirm') {
+        this.activateFocused();
+      }
+      return;
+    }
+
+    if (this.startPending) {
+      if (action === 'back') {
+        if (this.startScreenMode === 'save') this.closeSaveModal();
+        else if (this.startScreenMode === 'roster') this.showStartOverlay();
+      } else if (action === 'index' && this.startScreenMode === 'hub') {
+        this.showIndexModal('hub');
+      } else if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        this.moveFocusDir(action);
+      } else if (action === 'confirm') {
+        this.activateFocused();
+      }
+      return;
+    }
+
+    if (this.onPick) {
+      if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        this.moveFocusDir(action);
+      } else if (action === 'confirm') {
+        this.activateFocused();
+      } else if (action === 'index' && this.time.now >= this.levelUpReadyAt) {
+        this.showIndexModal('levelUp');
+      } else if (action === 'skip') {
+        this.skipLevelUp(false);
+      }
+      return;
+    }
+
+    if (this.gameOverActive) {
+      if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        this.moveFocusDir(action);
+      } else if (action === 'confirm') {
+        this.activateFocused();
+      } else if (action === 'skip') {
+        this.restartGame(false);
+      }
+      return;
+    }
+
+    if (action === 'pause') {
+      this.togglePause();
+    }
+  }
+
   private handleKey(ev: KeyboardEvent): void {
+    if (isDomModalOpen()) return;
     if (ev.repeat) return;
     if (ev.key === 'm' || ev.key === 'M') {
       this.toggleAudio();

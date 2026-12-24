@@ -23,6 +23,7 @@ export class SoundSynth {
   private lastNeedlerAt = 0;
   private lastDroneZapAt = 0;
   private lastTurretAt = 0;
+  private lastUiMoveAt = 0;
 
   // Nodi persistenti del suono continuo di ricarica scudo (chiusi quando lo scudo è pieno o interrotto)
   private rechargeOsc1: OscillatorNode | null = null;
@@ -1101,6 +1102,28 @@ export class SoundSynth {
     osc.start(t);
     osc.stop(t + 0.27);
     this.counts.emp++;
+  }
+
+  /** Micro-tick discreto per navigazione menu con gamepad/frecce. */
+  playUiMove(): void {
+    const ctx = this.ready();
+    if (!ctx || !this.masterGain) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastUiMoveAt < 35) return;
+    this.lastUiMoveAt = nowMs;
+    const t = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(680, t);
+    osc.frequency.exponentialRampToValueAtTime(920, t + 0.025);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.055, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.03);
   }
 }
 
