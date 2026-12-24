@@ -47,7 +47,7 @@ Il timer principale in alto è un **conto alla rovescia da `08:30` a `00:00`**:
 - **Linguaggio**: TypeScript `^7.1.2`
 - **Bundler**: Vite `^8.4.4` (`base: './'` in `vite.config.ts`)
 - **Audio**: Web Audio API procedurale (SFX) + player musicale gapless in loop (`public/assets/music/theme.mp3` su bus condiviso)
-- **Analytics**: GoatCounter in `index.html` (`https://fragar8.goatcounter.com/count`)
+- **Analytics**: GoatCounter caricato condizionalmente da `src/main.ts` (`setupWebAnalytics()`, solo su protocolli `http:`/`https:`, disattivato nelle build native)
 
 ### Comandi npm (`package.json`)
 ```bash
@@ -98,7 +98,7 @@ chief_survivors/
 │       ├── music/
 │       │   └── theme.mp3      # Colonna sonora 8-bit in loop (opzionale; supporta anche .ogg/.wav e bgm.*)
 │       └── *.png              # Sprite legacy v1 conservati (player, grunt, elite, brute, super_brute)
-├── index.html                 # Viewport mobile, CSS #app flexbox, #touch-joystick, #rotate-hint, #fs-btn, GoatCounter
+├── index.html                 # Viewport mobile, CSS #app flexbox, #touch-joystick, #rotate-hint, #fs-btn, #save-json-modal
 ├── vite.config.ts             # Configurazione Vite (base: './')
 ├── tsconfig.json              # Configurazione TypeScript
 ├── package.json
@@ -106,10 +106,12 @@ chief_survivors/
 ├── ROADMAP.md                 # Roadmap evolutiva (Collection, 12x12x4 Halo, future campagne)
 ├── PORTING_PLAN.md            # Piano di porting multi-piattaforma (Windows, Linux/SteamOS, Android)
 └── src/
-    ├── main.ts                # Bootstrap Phaser, fitViewport() mobile, pulsante fullscreen #fs-btn
-    ├── balance.ts             # UNICO file di configurazione per tutti i numeri di bilanciamento, nemici, fasi, drop, armi
+    ├── main.ts                # Bootstrap Phaser, fitViewport() mobile, fullscreen #fs-btn (nascosto in app native), F11 desktop, GoatCounter condizionale (solo http/https)
+    ├── platform.ts            # Rilevamento piattaforma (web/electron/android), fix touchscreen Steam Deck (shouldUseMobileLayout), bridge nativo quit/fullscreen/Back Android
+    ├── uiNav.ts               # Navigazione spaziale 2D pura (findNextFocusIndex) per menu/griglie con gamepad
+    ├── balance.ts             # UNICO file di configurazione per tutti i numeri di bilanciamento, nemici, fasi, drop, armi, archetipi
     ├── characters.ts          # Personaggi giocabili (Master Chief, Arbiter + Active Camo + requisiti sblocco)
-    ├── saveManager.ts         # Salvataggio persistente JSON su localStorage ('chief_survivors_save') + export/import
+    ├── saveManager.ts         # Salvataggio persistente JSON su localStorage ('chief_survivors_save'), saveCurrentProgress() diretto + export/import
     ├── campaigns/
     │   ├── types.ts           # Interfacce CampaignConfig, CampaignId ('halo1'|'halo2'|'halo3')
     │   ├── halo1.ts           # Campagna Halo 1 — Installazione 04 (estratta da BALANCE)
@@ -117,8 +119,8 @@ chief_survivors/
     ├── upgrades.ts            # Catalogo 12 armi Halo, 12 passivi, 12 evoluzioni, tag Archetipo, chiavi icone
     ├── grimoire.ts            # Catalogo INDICE (12 evoluzioni attive + 4 Set Archetipo)
     ├── i18n.ts                # Rilevamento lingua browser e dizionari IT / EN
-    ├── input.ts               # Tastiera globale (sganciata da pausa Phaser) + joystick touch flottante
-    ├── sfx.ts                 # Sintetizzatore Web Audio API (spari, scudo, esplosioni, laser, allarme, vittoria) + bus globale [M]
+    ├── input.ts               # Tastiera globale (sganciata da pausa Phaser), HTML5 Gamepad API (deadzone, asse dominante, multi-pad, pass-through B su modali DOM) + joystick touch flottante
+    ├── sfx.ts                 # Sintetizzatore Web Audio API (armi base + 6 nuove armi Halo, scudo, esplosioni, laser, allarme, vittoria, playUiMove) + bus globale [M]
     ├── music.ts               # Player musicale gapless in loop (ducking/filtro in pausa & level up, toggle [N] persistente)
     ├── testPresets.ts         # 7 ambienti prefabbricati di test (attivi in DEV o con ?test=1)
     ├── scenes/
@@ -161,7 +163,7 @@ BootScene  ──(start)──>  GameScene  ──(launch parallelo)──>  Hud
 | `GameScene` | `42` | Particelle ambientali fisse (`dust`, `spores`, `embers`) |
 | `HudScene` | `20` | Pannello inventario armi/passivi (6×2 slot) |
 | `HudScene` | `32–35` | Barra boss Custode, barra estrazione, avviso pre-boss, freccia direzionale, barra radio |
-| `HudScene` | `100` | Modale Level Up (3 carte + pulsante Auto Kit Medico se restano solo medkit) |
+| `HudScene` | `100` | Modale Level Up (3 carte + `◈ INDICE [I]`, `SALTA SCELTA [X]` e `Auto Kit Medico` se restano solo medkit) |
 | `HudScene` | `140` | Menu `[T] TEST` (solo dev / `?test=1`) |
 | `HudScene` | `150` | Schermata iniziale con griglia preset test |
 | `HudScene` | `200` | Modali `SPARTAN CADUTO` (Game Over) e `MISSIONE COMPLETATA` (Vittoria) |
@@ -170,19 +172,25 @@ BootScene  ──(start)──>  GameScene  ──(launch parallelo)──>  Hud
 
 ## 5. Dettaglio dei sistemi principali
 
-### 5.1 Armi, Passivi ed Evoluzioni
-Ogni arma ha livello massimo **5**. Quando un'arma è al **LV 5** e il player possiede almeno **1 livello** del passivo abbinato, diventa disponibile la carta dorata di **Evoluzione** (al Level Up o da una Cassa Rifornimenti dorata):
+### 5.1 Armi, Passivi, Evoluzioni e Set di Archetipo
+Ogni arma ha livello massimo **5**. Quando un'arma è al **LV 5** e il player possiede almeno **1 livello** del passivo abbinato, diventa disponibile la carta dorata di **Evoluzione** (al Level Up o da una Cassa Rifornimenti dorata). Il pool conta **12 armi Halo × 12 passivi × 12 evoluzioni `1:1`** su inventario **`6×2`**:
 
-| Arma Base | Passivo richiesto | Evoluzione | Effetto principale |
-|---|---|---|---|
-| **MA5 Fucile d'Assalto** (`ma5`) | Caricatore Rapido (`fireRate`) | **Minigun al Plasma** | Alta cadenza, proiettili al plasma perforanti (`pierce: 2`) |
-| **Granata al Plasma** (`grenade`) | Amplificatore d'Area (`area`) | **Bomba Gravitazionale** | Singolarità che attira i nemici prima di esplodere |
-| **Lama Energetica** (`blade`) | Raccoglitore XP (`magnet`) | **Anello Supernova** | 5 lame + anello energetico permanente con danno continuo |
-| **Aghi al Plasma** (`needler`) | Raffica Multipla (`multishot`) | **Tempesta di Aghi** | Salve da 5 aghi a ricerca, Supercombinazione a 3 accumuli |
-| **Laser Spartan** (`spartanLaser`) | Munizioni AP (`damage`) | **Cannone MAC Orbitale** | Triplo raggio perforante ampio (`+10%` danno) |
-| **Drone Sentinella** (`drone`) | Scudo Potenziato (`shield`) | **Sciame Sentinella** | 4 droni con fulmini a catena + rigenerazione scudo passiva |
+| Archetipo | Arma Base | Passivo richiesto | Evoluzione | Effetto principale |
+|---|---|---|---|---|
+| **Cinetico** | **MA5 Fucile d'Assalto** (`ma5`) | Caricatore Rapido (`fireRate`) | **Minigun al Plasma** | Alta cadenza, proiettili al plasma perforanti (`pierce: 2`) |
+| **Cinetico** | **Fucile a Pompa M90** (`shotgun`) | Servomotori Mjolnir (`speed`) | **Scattershot Z-180** | Schegge di luce solida rimbalzanti (ricochet) + micro-boost velocità |
+| **Cinetico** | **Cecchino SRS99** (`sniper`) | Visore VISR Tattico (`crit`) | **Raggio Binario Z-750** | Doppio raggio perforante a critico garantito con esplosione all'uccisione |
+| **Plasma** | **Aghi al Plasma** (`needler`) | Raffica Multipla (`multishot`) | **Tempesta di Aghi** | Salve da 5 aghi a ricerca, Supercombinazione a 3 accumuli |
+| **Plasma** | **Lama Energetica** (`blade`) | Raccoglitore XP (`magnet`) | **Anello Supernova** | 5 lame + anello energetico permanente con danno continuo |
+| **Plasma** | **Granata al Plasma** (`grenade`) | Amplificatore d'Area (`area`) | **Bomba Gravitazionale** | Singolarità che attira i nemici prima di esplodere |
+| **Pesante** | **Laser Spartan** (`spartanLaser`) | Munizioni AP (`damage`) | **Cannone MAC Orbitale** | Triplo raggio perforante ampio (`+10%` danno) |
+| **Pesante** | **Lanciarazzi M41 SPNKr** (`rocket`) | Condensatore Forerunner (`cooldown`) | **MLRS-2 Hydra** | Salva rapida di 4 mini-missili guidati a ricerca multipla |
+| **Pesante** | **Martello Gravitazionale** (`hammer`) | Corazza in Titanio-A (`armor`) | **Pugno di Rukt** | Doppia onda gravitazionale che respinge e rallenta (scala con armatura) |
+| **Tech** | **Drone Sentinella** (`drone`) | Scudo Potenziato (`shield`) | **Sciame Sentinella** | 4 droni con fulmini a catena + rigenerazione scudo passiva |
+| **Tech** | **Torretta AIE-486H** (`turret`) | Nucleo a Fusione MJOLNIR (`duration`) | **Torretta Gauss M68** | Fino a 3 torrette Gauss perforanti a lunga durata e cadenza |
+| **Tech** | **Drenaggio Energetico** (`powerDrain`) | Placche Rinforzate (`health`) | **Campo Rigeneratore** | Impulsi EMP rapidi con fulmini ad arco e micro-cura continua |
 
-Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`. Quando tutte le armi e i passivi sono massimizzati ed evolvibili, il Level Up propone `medkit` e mostra il pulsante per abilitare **Auto Kit Medico**.
+I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attivano con **`2/3`** e **`3/3`** armi dello stesso archetipo: **Cinetico** (critico/cadenza → *Schegge Critiche*), **Plasma** (danno scudi/area → *Instabilità/Vulnerabile*), **Pesante** (danno/knockback → *Slancio Distruttivo*), **Tech** (durata/portata → *Rete Tattica*). Tabella completa in [ROADMAP.md](ROADMAP.md). Quando tutte le armi e i passivi sono massimizzati ed evolvibili, il Level Up propone `medkit` e mostra il pulsante per abilitare **Auto Kit Medico**.
 
 ### 5.2 Nemici e proprietà speciali (`ENEMY_TYPES` in `src/balance.ts`)
 - `shieldHp` + `unshieldedTex`: il nemico assorbe i colpi sullo scudo (flash azzurro) e, se `unshieldedTex` è impostato, cambia sprite e ricalcola scala/hitbox alla rottura dello scudo (usato dai droni `drone2shield` → `drone2`).
@@ -192,7 +200,7 @@ Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`
 - `isMiniBoss` / `isCustomBoss`: `hunter` ha barra HP sopra la testa; `custodian` usa IA dedicata (`CustodianSystem`) e barra HP fissa in alto nell'HUD.
 - **Ottimizzazione GPU mobile sui Flood**: in `GameScene.killEnemy()` e `triggerBossPhase()`, qualsiasi nemico con `def.kind.startsWith('flood')` non genera particellari di morte né cerchi esplosivi in `ADD` (restano audio e split dei 4 parassiti dei Carrier).
 - **Targeting visibile a schermo**: `GameScene.isEnemyOnScreen()` filtra il bersaglio in base a `cameras.main.worldView` per evitare che le armi (MA5, Granata, Needler, Laser, Drone, Custode alleato) sparino a nemici ancora fuori schermo su mobile (`zoom: 1.35`).
-- **Menu Pausa & Hub**: `HudScene` espone **`◈ INDICE [I]`** sia nell'Hub Collection (schermata iniziale) sia nel Menu Pausa (`⏸ PAUSA` / `P` / `ESC`), insieme a Riprendi, Audio, Musica, Salvataggio JSON, Ricomincia e Menu Collection.
+- **Menu Pausa, Level Up & Hub**: `HudScene` espone **`◈ INDICE [I]`** nell'Hub Collection, nel Menu Pausa (`⏸ PAUSA` / `P` / `ESC`) e nel **Level Up** (dove è disponibile anche **`SALTA SCELTA [X]`**). Il modale **Salvataggio** offre il salvataggio diretto su `localStorage` (`SALVA ORA (LOCALE)`) e l'export/import JSON tramite `#save-json-modal`. Su desktop nativo (Electron) compare anche **`ESCI DAL GIOCO`** in Hub e Pausa. Tutti i menu usano navigazione spaziale 2D (`src/uiNav.ts`) e anello di focus visivo per gamepad.
 
 ### 5.3 Drop e Pool Gemme XP (`WorldDrops.ts` + `GameScene.ts`)
 - **Casse sulla mappa**: si aprono camminandoci sopra (no sparo richiesto).
@@ -223,7 +231,7 @@ Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`
    ```
 4. **Input tastiera durante le pause**: non sostituire `src/input.ts` con `scene.input.keyboard.createCursorKeys()` perché si blocca quando `GameScene` va in pausa al Level Up.
 5. **Protezione click accidentali nei modali**: `HudScene` usa `levelUpReadyAt` e `gameOverReadyAt` (ritardo di 260–400ms) per evitare che un click in gioco scelga subito una carta o riavvii la partita.
-6. **Test headless offline**: `index.html` carica GoatCounter (`//gc.zgo.at/count.js`). Nei browser headless senza rete si vedrà un `net::ERR_NAME_NOT_RESOLVED` previsto e innocuo — va ignorato negli script di test automatici.
+6. **Test headless offline**: `src/main.ts` inietta dinamicamente GoatCounter (`//gc.zgo.at/count.js`) solo su protocolli `http:`/`https:`. Nei browser headless senza rete si può vedere un `net::ERR_NAME_NOT_RESOLVED` previsto e innocuo — va ignorato negli script di test automatici.
 7. **Tipi TypeScript / Phaser 3.90**: in `AtmosphereManager.ts`, `EmitZoneData` richiede `{ type: 'random', source: { getRandomPoint(point) { ... } } }`.
 
 ---
@@ -246,4 +254,4 @@ Altri passivi disponibili (max 8 nel pool, 6 slot inventario): `speed`, `health`
   3. Aggiungi testi IT/EN in `src/i18n.ts` e icona procedurale in `BootScene.makeIcons()` (o PNG in `public/assets/`).
   4. Implementa la logica in `GameScene.ts` o `ExtraWeapons.ts` e collega il caso in `GameScene.applyUpgrade()`.
 - **Pubblicare nuove modifiche online su GitHub Pages**:
-  - Tutto il codice attivo ora risiede su **`main`**: committa e pusha su `main` (il workflow `.github/workflows/deploy-pages.yml` aggiornerà automaticamente `https://fragar8.github.io/chief-survivors/`).
+  - Lo sviluppo avviene sul branch **`v3-collection`**, che viene poi unito (`merge`) su **`main`** e pushato su `origin/main` (il workflow `.github/workflows/deploy-pages.yml` aggiornerà automaticamente `https://fragar8.github.io/chief-survivors/` e `?test=1`).
