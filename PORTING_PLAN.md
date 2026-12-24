@@ -26,26 +26,27 @@
 
 ---
 
-## Fase 1 — Fondamenta Cross-Platform, Gamepad Completo & Fix Nativi (`src/`) *(Completata su `v3-collection`)*
+## Fase 1 — Fondamenta Cross-Platform, Gamepad Completo & Fix Nativi (`src/`) *(Completata su `v3-collection` e pubblicata su `main`)*
 
 1. **Rilevamento Piattaforma & Fix Touchscreen Steam Deck (`src/platform.ts`)**:
    - Espone `getPlatform(): 'web' | 'electron' | 'android'`, `isNativeApp()`, `isNativeDesktop()`, `isNativeAndroid()`, più bridge `quitApp()` / `toggleFullscreen()` verso Electron e listener del **tasto Back hardware** su Android.
    - **Fix Steam Deck**: Steam Deck dispone di touchscreen (`maxTouchPoints > 0`), quindi `isTouchDevice()` non deve attivare per errore lo zoom mobile `1.35×` né il joystick touch su Desktop/SteamOS. Il layout mobile si abilita solo su smartphone/tablet.
    - **Analytics & Fullscreen web**: GoatCounter viene caricato solo su protocolli `http:` / `https:` (nessuna chiamata di rete offline nelle build native) e `#fs-btn` web viene nascosto nei wrapper nativi.
 
-2. **Supporto Completo Gamepad (`src/input.ts` + `src/scenes/HudScene.ts`)**:
-   - **In partita**: Left Stick analogico (deadzone circolare `0.18`) + D-Pad integrati in `getMoveVector()` (priorità: Tastiera → Gamepad → Touch).
-   - **Navigazione completa dei menu** (Hub Collection, Lista Personaggi, Level Up, Indice, Pausa, Game Over/Vittoria) con indicatore di focus visivo chiaro:
+2. **Supporto Completo Gamepad (`src/input.ts` + `src/uiNav.ts` + `src/scenes/HudScene.ts`)**:
+   - **In partita**: Left Stick analogico (deadzone circolare `0.18`) + D-Pad integrati in `getMoveVector()` (priorità: Tastiera → Gamepad → Touch), con selezione automatica del controller attivo/standard in ambienti multi-pad.
+   - **Navigazione spaziale 2D pura (`src/uiNav.ts`)**: `findNextFocusIndex()` gestisce righe e colonne su tutti i menu (Hub Collection, Lista Personaggi, Level Up, Indice con anteprima live delle 12 evoluzioni, Pausa, Menu Test `[T]`, Salvataggio, Game Over/Vittoria), con disambiguazione dell'asse dominante dello stick (`computeNavDirection()`), **anello di focus visivo** (glow ciano + bracket dorati sincronizzati con l'hover del mouse) e micro-tick sonoro `sfx.playUiMove()`:
      - `D-Pad / Left Stick`: sposta il focus tra carte e pulsanti
      - **`A`**: Conferma / Scegli carta / Avvia missione
-     - **`B`**: Indietro / Chiudi modale / Riprendi
+     - **`B`**: Indietro / Chiudi modale (incluso `#save-json-modal`) / Riprendi
      - **`X`**: Salta scelta (al Level Up) / Ricomincia (a fine partita)
      - **`Y`**: Apri/Chiudi **`◈ INDICE`** (da Hub, Pausa e Level Up)
      - **`LB / RB`**: Cambia tab nell'Indice (`Evoluzioni` ↔ `Set Archetipo`)
      - **`Start / Menu`**: Pausa / Riprendi
 
-3. **Modale Salvataggio JSON in-app & Menu Desktop (`index.html`, `src/scenes/HudScene.ts`)**:
-   - Sostituisce `window.prompt()` (non supportato in Electron e scomodo su Steam Deck/Android) con un modale HTML interno (`#save-json-modal` con `<textarea>` + pulsanti *Copia*, *Importa*, *Chiudi*).
+3. **Modale Salvataggio JSON in-app, Salvataggio Rapido Locale & Menu Desktop (`index.html`, `src/saveManager.ts`, `src/scenes/HudScene.ts`)**:
+   - Aggiunge il pulsante diretto **`SALVA ORA (LOCALE)`** (`saveCurrentProgress()`), che salva subito su `localStorage` senza richiedere export/import JSON (e da Pausa aggiorna eventuali nuovi record di uccisioni/tempo).
+   - Sostituisce `window.prompt()` (non supportato in Electron e scomodo su Steam Deck/Android) con un modale HTML interno (`#save-json-modal` con `<textarea>` + pulsanti *Copia*, *Importa*, *Chiudi*, chiudibile con `ESC` o `B`).
    - `src/saveManager.ts` resta disaccoppiato così da poter valutare in seguito la strategia di salvataggio migliore per ciascuna piattaforma (file locale su Desktop, backup cloud/Android, ecc.).
    - Aggiunge il pulsante **`ESCI DAL GIOCO`** nell'Hub e nel Menu Pausa (visibile solo su Desktop/SteamOS).
 

@@ -22,7 +22,7 @@ Obiettivo: trasformare il prototipo singolo (solo Halo 1 / Master Chief) in una 
   - Chiave `localStorage`: **`chief_survivors_save`** (JSON versionato con sanitizzazione e fallback sicuro ai default).
   - Dati salvati: `credits`, `unlockedCharacters` (inizialmente solo `['chief']`), `completedCampaigns`, `permanentUpgrades`, `bestKills`, `bestSurvivalMs`.
   - Salvataggio automatico a fine partita (`recordMatchEnd()`), acquisto (`recordPurchase()`), accredito (`addCredits()`) e sblocco personaggio (`unlockCharacter()`).
-  - Funzioni **`exportSaveCode()`** e **`importSaveCode(jsonCode)`** collegate ai pulsanti del modale **Salvataggio & Record** (accessibile da Hub e Pausa).
+  - Funzioni **`saveCurrentProgress(snapshot?)`** (salvataggio diretto su `localStorage` tramite il tasto **`SALVA ORA (LOCALE)`**, con aggiornamento record anche da Pausa), **`exportSaveCode()`** e **`importSaveCode(jsonCode)`** collegate al modale **Salvataggio & Record** e al modale HTML in-app `#save-json-modal` (accessibile da Hub e Pausa).
 - **UI Collection (`src/scenes/HudScene.ts`, `src/i18n.ts`)**:
   - **Hub Collection** con card campagne, riepilogo crediti/record, operativo attivo e pulsanti `PERSONAGGI`, `SALVATAGGIO`, `INIZIA MISSIONE`.
   - **Pagina dedicata `LISTA PERSONAGGI`**: Master Chief evidenziato/selezionabile; **Arbiter oscurato** (silhouette scura, badge `🔒 BLOCCATO`) con requisito **`Finisci il primo livello (Halo 1)`** finché la campagna non viene completata.
@@ -61,7 +61,7 @@ Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario
 | **Pesante** (`heavy`) | `#ff6a4a` | `+18%` danno armi Pesanti e `+30%` forza di knockback | **Slancio Distruttivo**: ogni uccisione con arma Pesante riduce di `0.2s` il cooldown residuo delle armi Pesanti (con rate-limit di sicurezza) |
 | **Tech** (`tech`) | `#38f2b8` | `+20%` durata e portata per Droni, Torrette e Drenaggio Energetico | **Rete Tattica**: `+15%` rigenerazione scudo e `-10%` cooldown globale aggiuntivo |
 
-### Architettura prevista per lo Step 2
+### Architettura implementata nello Step 2
 - **`src/systems/SynergySystem.ts`** *(nuovo)*: calcolo puro di conteggi archetipo, tier attivi (`0 / 1 / 2`), oggetto `SynergyModifiers` e preview di sblocco set per le carte di Level Up.
 - **`src/systems/ArsenalWeapons.ts`** *(nuovo)*: implementazione modulare delle 6 nuove armi Halo (`shotgun`, `sniper`, `rocket`, `hammer`, `turret`, `powerDrain`) e rispettive evoluzioni, con targeting filtrato via `isEnemyOnScreen()` e FX leggeri per mobile/Flood.
 - **`src/balance.ts`**: parametri base e per livello di `crit`, `cooldown` (floor `0.45`), `armor`, `duration`, sezione `BALANCE.archetypes` e blocchi `BALANCE.weapons` per le 6 nuove armi.
@@ -69,7 +69,7 @@ Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario
 - **`src/scenes/GameScene.ts`**: pipeline danni centralizzata (critico, scudi Plasma, *Vulnerabile*, Schegge Critiche, riduzione cooldown Pesanti su kill, armatura giocatore, helper `applyEnemySlow()` e `knockbackEnemy()`).
 - **`src/systems/ExtraWeapons.ts`**: hook `cooldownMul`, `durationMul`, `synergyMods` e `reduceHeavyCooldown(ms)`.
 - **`src/scenes/BootScene.ts` / `src/sfx.ts` / `src/i18n.ts`**: 10 nuove icone 48×48, texture proiettili/torrette, 6 nuovi suoni procedurali e traduzioni IT/EN.
-- **`src/scenes/HudScene.ts`**: striscia compatta Set di Archetipo sotto l'inventario `6×2`, badge Archetipo sulle carte di Level Up e toast di attivazione Set.
+- **`src/scenes/HudScene.ts`**: striscia compatta Set di Archetipo sotto l'inventario `6×2`, badge Archetipo sulle carte di Level Up, toast di attivazione Set, **`◈ INDICE [I]`** live (tutte le 12 evoluzioni attive + stati `SET 2/3` / `★ SET 3/3`) accessibile da Hub/Pausa/**Level Up** e **`SALTA SCELTA [X]`** al Level Up.
 
 ---
 
@@ -87,4 +87,5 @@ Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario
 Piano approvato per distribuire la stessa codebase (`dist/`) anche fuori dal browser:
 - **Windows (`.exe` portable + setup)** e **Linux / SteamOS (`.AppImage` per Steam Deck)** via **Electron**.
 - **Android (`.apk`)** via **Capacitor** in landscape immersivo.
-- **Gamepad completo** (movement + navigazione menu/Level Up/Indice/Pausa), fix touchscreen Steam Deck, modale JSON in-app al posto di `window.prompt()` e build automatiche su GitHub Actions.
+- **Fase 1 *(Completata su `v3-collection` e pubblicata su `main`)*:** adapter cross-platform (`src/platform.ts`), fix touchscreen Steam Deck, navigazione gamepad spaziale 2D (`src/uiNav.ts`) con anello di focus visivo su tutti i menu (Hub, Roster, Level Up, Indice, Pausa, Test `[T]`, Salvataggio, Game Over/Vittoria), modale JSON in-app (`#save-json-modal`) al posto di `window.prompt()` e tasto rapido **`SALVA ORA (LOCALE)`** su `localStorage`.
+- **Fasi 2–4 *(Prossime)*:** packaging desktop Electron (`electron/main.cjs`), Capacitor Android (`android/`) e build automatiche su GitHub Actions (`build-native.yml`).
