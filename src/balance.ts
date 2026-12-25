@@ -529,6 +529,19 @@ export const BALANCE = {
     },
   },
 
+  // ------------------------------------------------ Potenziamenti permanenti
+  metaUpgrades: {
+    costs: [50, 100, 175, 275, 400], // crediti per i livelli 1..5
+    perLevel: {
+      health: 5, // +5 salute massima
+      shield: 5, // +5 scudo massimo
+      damage: 0.04, // +4% danno
+      speed: 0.02, // +2% velocità
+      magnet: 0.08, // +8% raggio raccolta XP
+      xp: 0.04, // +4% esperienza
+    },
+  },
+
   // ------------------------------------------------------- Set di Archetipo
   archetypes: {
     kinetic: {

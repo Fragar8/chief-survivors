@@ -60,13 +60,13 @@ npm run preview    # Anteprima locale del build in dist/
 ### Strategia Git e GitHub Pages
 - **Repository**: `https://github.com/Fragar8/chief-survivors`
 - **URL online (standard)**: `https://fragar8.github.io/chief-survivors/` *(modalità produzione, senza menu/preset di test)*
-- **URL con ambienti di test (`?test=1`)**: `https://fragar8.github.io/chief-survivors/?test=1` *(abilita preset nell'Hub e `[T] TEST`)*
+- **URL con ambienti di test (`?test=1`)**: `https://fragar8.github.io/chief-survivors/?test=1` *(branch `v3-collection`, servito da `/v3/`; abilita la pagina TEST e `[T] TEST`)*
 - **Branch e Tag**:
-  - **`main`**: branch pubblicato online su GitHub Pages (include ora `v3-collection`).
-  - **`v3-collection`**: branch di sviluppo attivo della **Chief Survivors Collection**.
+  - **`main`**: branch pubblicato sul link standard.
+  - **`v3-collection`**: branch di sviluppo attivo della **Chief Survivors Collection**, pubblicato su `?test=1`.
   - Tag **`v2-halo1`**: snapshot stabile pre-Collection (solo Halo 1).
   - Tag **`v1-classic`** (`f7806ae`): snapshot storico della vecchia versione v1 (sprite classici, Brute/Super Brute).
-- **Deploy**: `.github/workflows/deploy-pages.yml` ascolta `branches: ['main']` e pubblica automaticamente `dist/` su GitHub Pages ad ogni push su `main`.
+- **Deploy**: `.github/workflows/deploy-pages.yml` a ogni push su `main` o `v3-collection` compila entrambi i branch e pubblica un solo sito (`main` in `/`, `v3-collection` in `/v3/`). Il push su `v3-collection` rilancia il workflow di `main`, l'unico autorizzato al deploy.
 
 > Su Windows, se `git` o `gh` non sono nel PATH standard della shell:
 > `$env:Path = "C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI;" + $env:Path`
@@ -78,7 +78,7 @@ npm run preview    # Anteprima locale del build in dist/
 ```text
 chief_survivors/
 ├── .github/workflows/
-│   └── deploy-pages.yml       # Build & deploy automatico su GitHub Pages (branch: main)
+│   └── deploy-pages.yml       # Build & deploy automatico su GitHub Pages (main in /, v3-collection in /v3/)
 ├── public/
 │   ├── manifest.webmanifest   # Metadati PWA / fullscreen mobile
 │   └── assets/                # UNICA sorgente degli sprite runtime (copiati in dist/ da Vite)
@@ -112,6 +112,7 @@ chief_survivors/
     ├── balance.ts             # UNICO file di configurazione per tutti i numeri di bilanciamento, nemici, fasi, drop, armi, archetipi
     ├── characters.ts          # Personaggi giocabili (Master Chief, Arbiter + Active Camo + requisiti sblocco)
     ├── saveManager.ts         # Salvataggio persistente JSON su localStorage ('chief_survivors_save'), saveCurrentProgress() diretto + export/import
+    ├── metaUpgrades.ts        # Potenziamenti permanenti: catalogo, livelli (limitati al massimo), costi, acquisto e bonus
     ├── campaigns/
     │   ├── types.ts           # Interfacce CampaignConfig, CampaignId ('halo1'|'halo2'|'halo3')
     │   ├── halo1.ts           # Campagna Halo 1 — Installazione 04 (estratta da BALANCE)
@@ -165,7 +166,7 @@ BootScene  ──(start)──>  GameScene  ──(launch parallelo)──>  Hud
 | `HudScene` | `32–35` | Barra boss Custode, barra estrazione, avviso pre-boss, freccia direzionale, barra radio |
 | `HudScene` | `100` | Modale Level Up (3 carte + `◈ INDICE [I]`, `SALTA SCELTA [X]` e `Auto Kit Medico` se restano solo medkit) |
 | `HudScene` | `140` | Menu `[T] TEST` (solo dev / `?test=1`) |
-| `HudScene` | `150` | Schermata iniziale con griglia preset test |
+| `HudScene` | `150` | Schermate iniziali (`startScreenMode`: hub, campagne, personaggio, potenziamenti, indice, test) |
 | `HudScene` | `200` | Modali `SPARTAN CADUTO` (Game Over) e `MISSIONE COMPLETATA` (Vittoria) |
 
 ---
@@ -202,6 +203,11 @@ I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attiva
 - **Targeting visibile a schermo**: `GameScene.isEnemyOnScreen()` filtra il bersaglio in base a `cameras.main.worldView` per evitare che le armi (MA5, Granata, Needler, Laser, Drone, Custode alleato) sparino a nemici ancora fuori schermo su mobile (`zoom: 1.35`).
 - **Menu Pausa, Level Up & Hub**: `HudScene` espone **`◈ INDICE [I]`** nell'Hub Collection, nel Menu Pausa (`⏸ PAUSA` / `P` / `ESC`) e nel **Level Up** (dove è disponibile anche **`SALTA SCELTA [X]`**). Il modale **Salvataggio** offre il salvataggio diretto su `localStorage` (`SALVA ORA (LOCALE)`) e l'export/import JSON tramite `#save-json-modal`. Su desktop nativo (Electron) compare anche **`ESCI DAL GIOCO`** in Hub e Pausa. Tutti i menu usano navigazione spaziale 2D (`src/uiNav.ts`) e anello di focus visivo per gamepad.
 
+- **Flusso menu iniziale**: `showStartOverlay` → `showCampaignSelect` → `showCharacterSelectOverlay` → `beginMission`; `showUpgradesScreen` è il negozio e `showTestPage` (solo dev / `?test=1`) raccoglie i preset. `startScreenBack()` risale di un livello per `ESC`, `B` e Back Android.
+- **Testi leggibili su mobile**: il canvas `1280×720` è rimpicciolito a circa metà sui telefoni. Usare `fs(desktop, mobile)` con minimi mobile di `22` nei menu, `20` nell'HUD e pulsanti alti almeno `78`, creati con `makeButton()`.
+- **Indice a pagine** (`showIndexModal`, `flipIndexPage`): 3 evoluzioni per pagina e un Set per pagina, raggruppati per archetipo. Si sfoglia con ◀ ▶, swipe, frecce o `LB` / `RB`.
+- **Potenziamenti permanenti**: valori in `BALANCE.metaUpgrades`, livelli in `permanentUpgrades` del salvataggio, bonus applicati da `GameScene.resetBaseStats()`. I preset di test li ignorano.
+
 ### 5.3 Drop e Pool Gemme XP (`WorldDrops.ts` + `GameScene.ts`)
 - **Casse sulla mappa**: si aprono camminandoci sopra (no sparo richiesto).
 - **Anti-spam pickup**: limiti in `BALANCE.drops` (`maxActivePickups`, `enemyPickupMinIntervalMs`, `xpMagnetCooldownMs`, riduzione progressiva `lateGameDropScaleStartSec`). I medkit pesano di più quando `hp < 60%`.
@@ -229,10 +235,11 @@ I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attiva
    const sx = (worldX - cam.worldView.x) * cam.zoom;
    const sy = (worldY - cam.worldView.y) * cam.zoom;
    ```
-4. **Input tastiera durante le pause**: non sostituire `src/input.ts` con `scene.input.keyboard.createCursorKeys()` perché si blocca quando `GameScene` va in pausa al Level Up.
+4. **Input tastiera durante le pause**: non sostituire `src/input.ts` con `scene.input.keyboard.createCursorKeys()` perché si blocca quando `GameScene` va in pausa al Level Up. Anche `HudScene` ascolta `keydown` su `window`: Phaser ignora gli eventi con `preventDefault`, che `input.ts` applica alle frecce.
 5. **Protezione click accidentali nei modali**: `HudScene` usa `levelUpReadyAt` e `gameOverReadyAt` (ritardo di 260–400ms) per evitare che un click in gioco scelga subito una carta o riavvii la partita.
 6. **Test headless offline**: `src/main.ts` inietta dinamicamente GoatCounter (`//gc.zgo.at/count.js`) solo su protocolli `http:`/`https:`. Nei browser headless senza rete si può vedere un `net::ERR_NAME_NOT_RESOLVED` previsto e innocuo — va ignorato negli script di test automatici.
-7. **Tipi TypeScript / Phaser 3.90**: in `AtmosphereManager.ts`, `EmitZoneData` richiede `{ type: 'random', source: { getRandomPoint(point) { ... } } }`.
+7. **`GameScene.init()` gira prima del menu**: le statistiche che dipendono da scelte o acquisti fatti nel menu vanno ricalcolate in `beginMission()` (vedi `resetBaseStats()`).
+8. **Tipi TypeScript / Phaser 3.90**: in `AtmosphereManager.ts`, `EmitZoneData` richiede `{ type: 'random', source: { getRandomPoint(point) { ... } } }`.
 
 ---
 

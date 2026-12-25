@@ -93,13 +93,16 @@
         transform: translateX(-50%);
         z-index: 40;
         pointer-events: none;
-        font: 11px/1.3 Consolas, monospace;
+        font: 700 15px/1.3 Consolas, monospace;
         color: #8fd6f0;
         background: rgba(4, 16, 26, 0.78);
         border: 1px solid rgba(79, 216, 255, 0.45);
-        border-radius: 999px;
-        padding: 5px 12px;
-        white-space: nowrap;
+        border-radius: 14px;
+        padding: 10px 16px;
+        width: max-content;
+        max-width: calc(100vw - 32px);
+        box-sizing: border-box;
+        text-align: center;
       }
       @media (orientation: portrait) and (pointer: coarse) {
         #rotate-hint {
@@ -147,6 +150,17 @@
       }
       #fs-btn.is-fullscreen .fs-label {
         display: none;
+      }
+      /* Telefono in orizzontale: solo icona, per non coprire i pulsanti del menu */
+      @media (max-height: 500px) {
+        #fs-btn {
+          width: 44px;
+          padding: 0;
+          justify-content: center;
+        }
+        #fs-btn .fs-label {
+          display: none;
+        }
       }
       #fs-btn svg {
         width: 20px;
@@ -199,7 +213,7 @@
         border: 1.5px solid #2c5268;
         border-radius: 8px;
         padding: 10px;
-        font: 12px/1.4 Consolas, 'Courier New', monospace;
+        font: 16px/1.4 Consolas, 'Courier New', monospace;
         resize: none;
         box-sizing: border-box;
         user-select: text;

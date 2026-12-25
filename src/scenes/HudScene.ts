@@ -17,7 +17,6 @@ import {
   GRIMOIRE_ARCHETYPES,
   GRIMOIRE_EVOLUTIONS,
   GRIMOIRE_ICON_KEYS,
-  getArchetypeMeta,
   getGrimoireEvoDesc,
   getGrimoireEvoName,
   getGrimoireItemName,
@@ -25,6 +24,7 @@ import {
 import { CAMPAIGNS, type CampaignId } from '../campaigns/index';
 import { CHARACTERS, getCharacter, type CharacterId } from '../characters';
 import {
+  addCredits,
   exportSaveCode,
   getSave,
   importSaveCode,
@@ -33,6 +33,15 @@ import {
   setCharacterUnlockedForDev,
   type SaveData,
 } from '../saveManager';
+import {
+  META_MAX_LEVEL,
+  META_UPGRADES,
+  buyMetaUpgrade,
+  formatMetaBonus,
+  getMetaLevel,
+  getMetaNextCost,
+  type MetaUpgradeId,
+} from '../metaUpgrades';
 import { findNextFocusIndex, type NavDir } from '../uiNav';
 import { getLang, t } from '../i18n';
 import { sfx } from '../sfx';
@@ -54,6 +63,9 @@ const CYAN = 0x4fd8ff;
 const CYAN_HEX = '#4fd8ff';
 const GOLD = 0xffd35a;
 const GOLD_HEX = '#ffd35a';
+
+/** Su touch toglie le scorciatoie da tastiera "[ESC]" dalle etichette. */
+const touchLabel = (label: string): string => (isTouchDevice() ? label.replace(/\s*\[[^\]]*\]\s*/g, '') : label);
 
 const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; tagBg: number }> = {
   ai: { color: 0x4fd8ff, hex: '#4fd8ff', tagBg: 0x0c344a },
@@ -154,7 +166,7 @@ export class HudScene extends Phaser.Scene {
   private onSkip?: () => void;
   private gameOverActive = false;
   private startPending = false;
-  private startScreenMode: 'none' | 'hub' | 'roster' | 'save' | 'index' = 'none';
+  private startScreenMode: 'none' | 'hub' | 'campaigns' | 'roster' | 'upgrades' | 'test' | 'save' | 'index' = 'none';
   private saveModalReturnTo: 'hub' | 'pause' = 'hub';
   private saveModalOpen = false;
   private focusItems: {
@@ -173,7 +185,9 @@ export class HudScene extends Phaser.Scene {
   private indexModalReturnTo: 'hub' | 'pause' | 'levelUp' = 'pause';
   private indexModalOpen = false;
   private indexTab: 'evolutions' | 'archetypes' = 'evolutions';
-  private indexSelectedId: string | null = null;
+  private indexPage = 0;
+  private indexSwipeStart: { x: number; y: number } | null = null;
+  private selectedMetaId: MetaUpgradeId = 'health';
   private selectedCampaignId: CampaignId = 'halo1';
   private selectedCharacterId: CharacterId = 'chief';
   private testMenuOpen = false;
@@ -215,15 +229,15 @@ export class HudScene extends Phaser.Scene {
 
     const mobile = isTouchDevice();
     const label = (x: number, y: number, text: string) =>
-      this.add.text(x, y, text, { fontFamily: FONT, fontSize: mobile ? '14px' : '11px', color: '#8fd6f0' }).setAlpha(0.85);
-    label(30, mobile ? 23 : 26, t().hud.shield);
-    label(30, mobile ? 56 : 58, t().hud.health);
-    label(28, mobile ? GAME_H - 46 : GAME_H - 44, t().hud.xp);
-    label(48, mobile ? GAME_H - 232 : GAME_H - 228, t().hud.radar);
+      this.add.text(x, y, text, { fontFamily: FONT, fontSize: this.fs(12, 20), color: '#8fd6f0' }).setAlpha(0.85);
+    label(30, mobile ? 14 : 26, t().hud.shield);
+    label(30, mobile ? 57 : 58, t().hud.health);
+    label(28, mobile ? GAME_H - 51 : GAME_H - 46, t().hud.xp);
+    label(48, mobile ? GAME_H - 246 : GAME_H - 234, t().hud.radar);
 
     this.timerText = this.glow(
       this.add
-        .text(GAME_W / 2, 26, fmtTime(this.gs.campaign.durationMs), {
+        .text(GAME_W / 2, mobile ? 18 : 26, fmtTime(this.gs.campaign.durationMs), {
           fontFamily: FONT,
           fontSize: mobile ? '42px' : '34px',
           color: '#dff8ff',
@@ -231,38 +245,38 @@ export class HudScene extends Phaser.Scene {
         .setOrigin(0.5, 0),
     );
     this.infoText = this.add
-      .text(GAME_W / 2, mobile ? 72 : 66, '', {
+      .text(GAME_W / 2, mobile ? 68 : 66, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '16px' : '13px',
+        fontSize: this.fs(14, 21),
         color: '#8fd6f0',
       })
       .setOrigin(0.5, 0);
     this.phaseText = this.add
-      .text(GAME_W / 2, mobile ? 96 : 86, '', {
+      .text(GAME_W / 2, mobile ? 95 : 86, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '13px' : '11px',
+        fontSize: this.fs(12, 20),
         color: '#8fd6f0',
       })
       .setOrigin(0.5, 0)
       .setAlpha(0.92);
     this.weaponText = this.add
-      .text(GAME_W - 30, 28, '', {
+      .text(GAME_W - 30, mobile ? 100 : 28, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '16px' : '13px',
+        fontSize: this.fs(13, 20),
         color: '#cfefff',
         align: 'right',
         lineSpacing: 6,
       })
       .setOrigin(1, 0);
     this.warnText = this.add
-      .text(GAME_W / 2, 120, t().hud.shieldDepleted, { fontFamily: FONT, fontSize: '20px', color: '#ff5a4a' })
+      .text(GAME_W / 2, 120, t().hud.shieldDepleted, { fontFamily: FONT, fontSize: this.fs(20, 26), color: '#ff5a4a' })
       .setOrigin(0.5)
       .setVisible(false);
     this.preBossText = this.glow(
       this.add
-        .text(GAME_W / 2, mobile ? 136 : 128, '', {
+        .text(GAME_W / 2, mobile ? 144 : 128, '', {
           fontFamily: FONT,
-          fontSize: mobile ? '20px' : '18px',
+          fontSize: this.fs(18, 22),
           fontStyle: 'bold',
           color: '#ffb627',
         })
@@ -272,23 +286,29 @@ export class HudScene extends Phaser.Scene {
       '#ff5a4a',
     );
     this.rechargeText = this.add
-      .text(30, 84, t().hud.shieldRecharging, {
+      .text(30, mobile ? 94 : 84, t().hud.shieldRecharging, {
         fontFamily: FONT,
-        fontSize: mobile ? '13px' : '11px',
+        fontSize: this.fs(12, 20),
         color: this.gs.character.visorHex,
       })
       .setVisible(false);
     this.camoText = this.add
-      .text(170, 84, '', {
+      .text(170, mobile ? 119 : 84, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '13px' : '11px',
+        fontSize: this.fs(12, 20),
         fontStyle: 'bold',
         color: '#d9b3ff',
       })
       .setVisible(false);
     this.msgText = this.glow(
       this.add
-        .text(GAME_W / 2, GAME_H * 0.3, '', { fontFamily: FONT, fontSize: '24px', color: '#dff8ff' })
+        .text(GAME_W / 2, mobile ? 440 : GAME_H * 0.3, '', {
+          fontFamily: FONT,
+          fontSize: this.fs(24, 30),
+          color: '#dff8ff',
+          align: 'center',
+          wordWrap: { width: mobile ? 860 : 1000 },
+        })
         .setOrigin(0.5)
         .setAlpha(0),
     );
@@ -298,7 +318,7 @@ export class HudScene extends Phaser.Scene {
     this.audioText = this.add
       .text(GAME_W - 28, GAME_H - 54, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '18px' : '14px',
+        fontSize: '14px',
         color: '#8fd6f0',
       })
       .setOrigin(1, 1)
@@ -307,21 +327,24 @@ export class HudScene extends Phaser.Scene {
     this.audioText.on('pointerdown', () => this.toggleAudio());
 
     this.musicText = this.add
-      .text(GAME_W - 28, mobile ? GAME_H - 92 : GAME_H - 84, '', {
+      .text(GAME_W - 28, GAME_H - 84, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '18px' : '14px',
+        fontSize: '14px',
         color: '#8fd6f0',
       })
       .setOrigin(1, 1)
       .setPadding(10, 8, 10, 8)
       .setInteractive({ useHandCursor: true });
     this.musicText.on('pointerdown', () => this.toggleMusic());
+    // Su mobile audio e musica stanno nel menu Pausa: meno testo durante il gioco
+    this.audioText.setVisible(!mobile);
+    this.musicText.setVisible(!mobile);
     this.refreshAudioLabel();
 
     this.autoMedkitText = this.add
-      .text(GAME_W - 28, mobile ? GAME_H - 132 : GAME_H - 116, t().hud.autoMedkitOn, {
+      .text(GAME_W - 28, mobile ? GAME_H - 150 : GAME_H - 116, t().hud.autoMedkitOn, {
         fontFamily: FONT,
-        fontSize: mobile ? '16px' : '13px',
+        fontSize: this.fs(13, 20),
         color: '#5dff7a',
       })
       .setOrigin(1, 1)
@@ -337,9 +360,9 @@ export class HudScene extends Phaser.Scene {
 
     if (isDevTestMode()) {
       this.testBtn = this.add
-        .text(GAME_W - 28, mobile ? GAME_H - 170 : GAME_H - 150, mobile ? 'TEST' : '[T] TEST', {
+        .text(GAME_W - 28, mobile ? GAME_H - 200 : GAME_H - 150, mobile ? 'TEST' : '[T] TEST', {
           fontFamily: FONT,
-          fontSize: mobile ? '16px' : '13px',
+          fontSize: this.fs(13, 22),
           color: '#ffd35a',
           backgroundColor: '#1e1908',
         })
@@ -363,11 +386,25 @@ export class HudScene extends Phaser.Scene {
       setTouchJoystickEnabled(true);
     }
 
+    // Swipe orizzontale per sfogliare l'Indice (ignorato se parte da un pulsante)
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      this.indexSwipeStart = this.indexModalOpen && over.length === 0 ? { x: p.x, y: p.y } : null;
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      const start = this.indexSwipeStart;
+      this.indexSwipeStart = null;
+      if (!start || !this.indexModalOpen) return;
+      const dx = p.x - start.x;
+      if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(p.y - start.y) * 1.5) this.flipIndexPage(dx < 0 ? 1 : -1);
+    });
+
     const onKey = (ev: KeyboardEvent) => this.handleKey(ev);
-    this.input.keyboard!.on('keydown', onKey);
+    // Listener diretto: Phaser scarta i tasti con preventDefault,
+    // che src/input.ts applica alle frecce.
+    window.addEventListener('keydown', onKey);
     this.unsubAndroidBack = onAndroidBackButton(() => this.handleBackAction());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.input.keyboard?.off('keydown', onKey);
+      window.removeEventListener('keydown', onKey);
       this.unsubAndroidBack?.();
       this.unsubAndroidBack = undefined;
       this.closeDomSaveJsonModal();
@@ -440,12 +477,13 @@ export class HudScene extends Phaser.Scene {
     // --- Health bar (below) ---
     const hr = Phaser.Math.Clamp(gs.hp / gs.maxHp, 0, 1);
     const hpColor = hr < 0.3 ? 0xff5a4a : 0x5dff7a;
+    const hy = isTouchDevice() ? 81 : 72;
     g.fillStyle(0x06121a, 0.8);
-    g.fillRect(x, 72, w * 0.75, 8);
+    g.fillRect(x, hy, w * 0.75, 8);
     g.fillStyle(hpColor, 1);
-    g.fillRect(x + 1, 73, (w * 0.75 - 2) * hr, 6);
+    g.fillRect(x + 1, hy + 1, (w * 0.75 - 2) * hr, 6);
     g.lineStyle(1, hpColor, 0.5);
-    g.strokeRect(x, 72, w * 0.75, 8);
+    g.strokeRect(x, hy, w * 0.75, 8);
 
     const bossHp = gs.custodian?.getBossHealth() ?? null;
     const esc = gs.escape?.getState() ?? null;
@@ -501,11 +539,11 @@ export class HudScene extends Phaser.Scene {
       this.preBossText.setVisible(false);
     }
 
-    this.warnText.setY(bossHp || extracting || preBossActive ? 186 : 120).setVisible(depleted && !gs.isGameOver).setAlpha(blink ? 1 : 0.35);
+    this.warnText.setY(bossHp || extracting || preBossActive ? 206 : isTouchDevice() ? 142 : 120).setVisible(depleted && !gs.isGameOver).setAlpha(blink ? 1 : 0.35);
     const recharging = gs.isShieldRecharging();
-    this.rechargeText.setVisible(recharging).setY(84).setColor(gs.character.visorHex);
+    this.rechargeText.setVisible(recharging).setColor(gs.character.visorHex);
     if (gs.character.activeCamo && !gs.isGameOver) {
-      this.camoText.setVisible(true).setX(recharging ? 180 : 30);
+      this.camoText.setVisible(true).setX(recharging && !isTouchDevice() ? 180 : 30);
       if (gs.camoRemainingMs > 0) {
         this.camoText.setText(t().hud.camoActive((gs.camoRemainingMs / 1000).toFixed(1))).setColor('#e2b8ff');
       } else if (gs.camoCooldownMs > 0) {
@@ -577,8 +615,11 @@ export class HudScene extends Phaser.Scene {
   private buildInventoryPanel(): void {
     this.weaponSlots = [];
     this.passiveSlots = [];
-    const c = this.add.container(INV_X, INV_Y).setDepth(20);
-    if (isTouchDevice()) c.setScale(1.2);
+    const mobile = isTouchDevice();
+    // Su mobile il pannello scende sotto le scritte di ricarica scudo e mimetizzazione
+    const invY = mobile ? (this.gs.character.activeCamo ? 150 : 126) : INV_Y;
+    const c = this.add.container(INV_X, invY).setDepth(20);
+    if (mobile) c.setScale(1.5);
 
     const bg = this.add.graphics();
     bg.fillStyle(0x04101a, 0.64);
@@ -608,7 +649,7 @@ export class HudScene extends Phaser.Scene {
         const badge = this.add
           .text(SLOT_SIZE / 2 - 2, SLOT_SIZE / 2 - 1, '', {
             fontFamily: FONT,
-            fontSize: '10px',
+            fontSize: this.fs(11, 14), // 14 x 1.5 di scala
             fontStyle: 'bold',
             color: '#e8faff',
             stroke: '#030a12',
@@ -711,7 +752,8 @@ export class HudScene extends Phaser.Scene {
     const active = ARCHETYPE_ORDER.map((id) => gs.synergyStatus[id]).filter((e) => e.count > 0);
     if (active.length === 0) return;
 
-    const pillW = 57;
+    const mobile = isTouchDevice();
+    const pillW = mobile ? 78 : 62;
     const pillH = 20;
     const gap = 4;
     active.forEach((entry, idx) => {
@@ -731,7 +773,7 @@ export class HudScene extends Phaser.Scene {
       const txt = this.add
         .text(px + pillW / 2, pillH / 2, label, {
           fontFamily: FONT,
-          fontSize: '10px',
+          fontSize: this.fs(11, 14),
           fontStyle: 'bold',
           color: isTier1 || isTier2 ? col.hex : '#9eb2c2',
         })
@@ -854,14 +896,14 @@ export class HudScene extends Phaser.Scene {
 
   private buildBossBar(mobile: boolean): void {
     this.bossBarContainer = this.add
-      .container(GAME_W / 2, mobile ? 146 : 138)
+      .container(GAME_W / 2, mobile ? 154 : 138)
       .setDepth(32)
       .setVisible(false);
     const title = this.glow(
       this.add
-        .text(0, -18, t().hud.custodianBossName, {
+        .text(0, mobile ? -20 : -18, t().hud.custodianBossName, {
           fontFamily: FONT,
-          fontSize: mobile ? '13px' : '11px',
+          fontSize: this.fs(12, 20),
           fontStyle: 'bold',
           color: '#ff6a5a',
         })
@@ -870,9 +912,9 @@ export class HudScene extends Phaser.Scene {
     );
     this.bossBarFill = this.add.graphics();
     this.bossBarHpText = this.add
-      .text(0, 15, '', {
+      .text(0, mobile ? 20 : 15, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '12px' : '10px',
+        fontSize: this.fs(12, 20),
         color: '#ffd6d6',
       })
       .setOrigin(0.5);
@@ -881,7 +923,7 @@ export class HudScene extends Phaser.Scene {
 
   private buildEscapeHud(mobile: boolean): void {
     this.escapeBarContainer = this.add
-      .container(GAME_W / 2, mobile ? 146 : 138)
+      .container(GAME_W / 2, mobile ? 154 : 138)
       .setDepth(32)
       .setVisible(false);
     this.escapeBarFill = this.add.graphics();
@@ -889,7 +931,7 @@ export class HudScene extends Phaser.Scene {
       this.add
         .text(0, -18, '', {
           fontFamily: FONT,
-          fontSize: mobile ? '14px' : '12px',
+          fontSize: this.fs(13, 20),
           fontStyle: 'bold',
           color: '#8dffac',
         })
@@ -903,7 +945,7 @@ export class HudScene extends Phaser.Scene {
     this.escapeArrowText = this.add
       .text(0, 0, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '14px' : '12px',
+        fontSize: this.fs(13, 20),
         fontStyle: 'bold',
         color: '#8dffac',
         stroke: '#041c0b',
@@ -974,13 +1016,13 @@ export class HudScene extends Phaser.Scene {
   }
 
   private buildRadioHud(mobile: boolean): void {
-    this.radioBaseY = mobile ? GAME_H - 92 : GAME_H - 86;
+    this.radioBaseY = mobile ? GAME_H - 104 : GAME_H - 86;
     this.radioContainer = this.add.container(GAME_W / 2, this.radioBaseY).setDepth(35).setAlpha(0).setVisible(false);
     this.radioBg = this.add.graphics();
     this.radioTag = this.add
       .text(0, 0, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '15px' : '13px',
+        fontSize: this.fs(13, 20),
         fontStyle: 'bold',
         color: CYAN_HEX,
       })
@@ -988,7 +1030,7 @@ export class HudScene extends Phaser.Scene {
     this.radioText = this.add
       .text(0, 0, '', {
         fontFamily: FONT,
-        fontSize: mobile ? '16px' : '14px',
+        fontSize: this.fs(14, 22),
         color: '#e6f7ff',
       })
       .setOrigin(0, 0.5);
@@ -1019,22 +1061,27 @@ export class HudScene extends Phaser.Scene {
 
     const style = RADIO_SPEAKER_STYLE[speaker];
     const tagLabel = t().radio.speakers[speaker];
-    const h = isTouchDevice() ? 42 : 36;
+    const mobile = isTouchDevice();
     const padX = 16;
     const tagPadX = 9;
     const gap = 12;
 
     this.radioTag.setText(tagLabel).setColor(style.hex);
-    this.radioText.setScale(1).setText(message);
+    this.radioText.setScale(1).setWordWrapWidth(null).setText(message);
 
     const tagW = Math.ceil(this.radioTag.width + tagPadX * 2);
-    const maxTextW = 790 - padX * 2 - tagW - gap;
-    if (this.radioText.width > maxTextW) {
+    const maxW = mobile ? 880 : 810;
+    const maxTextW = maxW - 20 - padX * 2 - tagW - gap;
+    if (mobile) {
+      // Su mobile si va a capo invece di rimpicciolire il testo
+      this.radioText.setWordWrapWidth(maxTextW);
+    } else if (this.radioText.width > maxTextW) {
       this.radioText.setScale(maxTextW / this.radioText.width);
     }
 
     const contentW = tagW + gap + this.radioText.displayWidth;
-    const totalW = Math.min(810, Math.max(320, Math.ceil(contentW + padX * 2)));
+    const h = mobile ? Math.max(46, this.radioText.height + 16) : 36;
+    const totalW = Math.min(maxW, Math.max(320, Math.ceil(contentW + padX * 2)));
     const leftX = -totalW / 2;
 
     const g = this.radioBg;
@@ -1049,7 +1096,7 @@ export class HudScene extends Phaser.Scene {
     g.fillRect(leftX, -h / 2 + 4, 4, h - 8);
     // Speaker tag pill
     const pillX = leftX + padX;
-    const pillH = h - 12;
+    const pillH = Math.min(h - 12, 34);
     g.fillStyle(style.tagBg, 0.95);
     g.fillRoundedRect(pillX, -pillH / 2, tagW, pillH, 4);
     g.lineStyle(1, style.color, 0.7);
@@ -1086,600 +1133,538 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  // ------------------------------------------------------------ start screen (Hub Collection)
-  private showStartOverlay(): void {
+  // ------------------------------------------------------------ shared menu widgets
+  /** Dimensione testo: valore desktop o valore mobile (dove il canvas viene rimpicciolito a ~0.5x). */
+  private fs(desktop: number, mobile: number): string {
+    return `${isTouchDevice() ? mobile : desktop}px`;
+  }
+
+  private addText(
+    c: Phaser.GameObjects.Container,
+    x: number,
+    y: number,
+    text: string,
+    size: string,
+    color: string,
+    style: Phaser.Types.GameObjects.Text.TextStyle = {},
+  ): Phaser.GameObjects.Text {
+    const txt = this.add
+      .text(x, y, text, { fontFamily: FONT, fontSize: size, color, align: 'center', ...style })
+      .setOrigin(0.5);
+    c.add(txt);
+    return txt;
+  }
+
+  /** Pulsante unico per tutti i menu: mouse, touch, tastiera e gamepad (focus ring). */
+  private makeButton(
+    c: Phaser.GameObjects.Container,
+    o: {
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      label: string;
+      color: number;
+      onClick: () => void;
+      size?: string;
+      sub?: string;
+      textHex?: string;
+      fill?: number;
+      hoverFill?: number;
+    },
+  ): { idx: number; box: Phaser.GameObjects.Container; txt: Phaser.GameObjects.Text; setColor: (color: number) => void } {
+    const { x, y, w, h, onClick } = o;
+    let color = o.color;
+    const hexOf = (n: number) => '#' + n.toString(16).padStart(6, '0');
+    const box = this.add.container(x, y);
+    const bg = this.add.graphics();
+    const draw = (hover: boolean) => {
+      bg.clear();
+      bg.fillStyle(hover ? (o.hoverFill ?? 0x123a52) : (o.fill ?? 0x0a2232), 0.96);
+      bg.fillRoundedRect(-w / 2, -h / 2, w, h, 8);
+      bg.lineStyle(hover ? 2.5 : 1.8, color, hover ? 1 : 0.8);
+      bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 8);
+    };
+    draw(false);
+    box.add(bg);
+    const txt = this.addText(box, 0, o.sub ? -h * 0.15 : 0, touchLabel(o.label), o.size ?? this.fs(17, 26), o.textHex ?? hexOf(color), {
+      fontStyle: 'bold',
+    });
+    if (o.sub) this.addText(box, 0, h * 0.24, o.sub, this.fs(14, 22), '#9fc8dc');
+    const zone = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+    const idx = this.registerFocusItem(x, y, w, h, draw, onClick);
+    this.bindHoverFocus(zone, idx);
+    zone.on('pointerout', () => {
+      if (this.focusIndex !== idx) draw(false);
+    });
+    zone.on('pointerdown', onClick);
+    box.add(zone);
+    c.add(box);
+    return {
+      idx,
+      box,
+      txt,
+      setColor: (next) => {
+        color = next;
+        txt.setColor(hexOf(next));
+        draw(false);
+      },
+    };
+  }
+
+  /** Prepara una pagina del menu iniziale: pulisce la precedente e disegna sfondo e titolo. */
+  private openStartPage(mode: 'hub' | 'campaigns' | 'roster' | 'upgrades' | 'test', title: string): Phaser.GameObjects.Container {
     this.overlay?.destroy();
     this.closeDomSaveJsonModal();
     this.saveModalOpen = false;
     this.clearFocusItems();
-    this.startScreenMode = 'hub';
-    const devMode = isDevTestMode();
-    const isIt = getLang() === 'it';
-    const save = getSave();
-    if (!isCharacterUnlocked(this.selectedCharacterId)) {
-      this.selectedCharacterId = 'chief';
-    }
-    const unlockedCount = save.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
-    const selChar = getCharacter(this.selectedCharacterId);
-
+    this.startScreenMode = mode;
+    if (!isCharacterUnlocked(this.selectedCharacterId)) this.selectedCharacterId = 'chief';
     const c = this.add.container(0, 0).setDepth(150);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x020810, 0.78).setOrigin(0));
+    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x020810, 0.94).setOrigin(0));
+    const hub = mode === 'hub';
+    this.glow(this.addText(c, GAME_W / 2, hub ? 104 : 56, title, hub ? this.fs(60, 68) : this.fs(38, 42), '#dff8ff'));
+    return c;
+  }
 
-    // Title & Collection records
-    c.add(
-      this.glow(
-        this.add
-          .text(GAME_W / 2, devMode ? 62 : 90, 'CHIEF SURVIVORS', {
-            fontFamily: FONT,
-            fontSize: devMode ? '48px' : '54px',
-            color: '#dff8ff',
-          })
-          .setOrigin(0.5),
-      ),
-    );
-    c.add(
-      this.add
-        .text(GAME_W / 2, devMode ? 104 : 138, t().collection.subtitle, {
-          fontFamily: FONT,
-          fontSize: '15px',
-          color: '#8fd6f0',
-        })
-        .setOrigin(0.5),
-    );
-    c.add(
-      this.add
-        .text(
-          GAME_W / 2,
-          devMode ? 130 : 168,
-          t().collection.recordsLine(save.credits, save.bestKills, fmtTime(save.bestSurvivalMs)),
-          {
-            fontFamily: FONT,
-            fontSize: '13px',
-            color: GOLD_HEX,
-          },
-        )
-        .setOrigin(0.5),
+  // ------------------------------------------------------------ start screen (menu principale)
+  private showStartOverlay(): void {
+    const c = this.openStartPage('hub', 'CHIEF SURVIVORS');
+    const save = getSave();
+    const cx = GAME_W / 2;
+    this.addText(c, cx, 164, t().collection.subtitle, this.fs(16, 22), '#8fd6f0');
+    this.addText(
+      c,
+      cx,
+      208,
+      t().collection.recordsLine(save.credits, save.bestKills, fmtTime(save.bestSurvivalMs)),
+      this.fs(15, 22),
+      GOLD_HEX,
     );
 
-    // Campaign cards (Halo 1 playable, Halo 2 & 3 coming soon)
-    const campY = devMode ? 205 : 265;
-    c.add(
-      this.add
-        .text(GAME_W / 2, campY - 50, t().collection.campaignsLabel, {
-          fontFamily: FONT,
-          fontSize: '12px',
-          color: '#8fd6f0',
-        })
-        .setOrigin(0.5),
-    );
-    const cw = 250;
-    const ch = 72;
-    const cGap = 20;
-    CAMPAIGNS.forEach((camp, idx) => {
-      const cx = GAME_W / 2 + (idx - 1) * (cw + cGap);
-      const playable = camp.status === 'playable';
-      const selected = playable && this.selectedCampaignId === camp.id;
-      const card = this.add.container(cx, campY);
-      const bg = this.add.graphics();
-      const drawCard = (hover: boolean) => {
-        bg.clear();
-        bg.fillStyle(playable ? (selected || hover ? 0x0d283d : 0x071826) : 0x050b12, playable ? 0.95 : 0.72);
-        bg.fillRoundedRect(-cw / 2, -ch / 2, cw, ch, 8);
-        bg.lineStyle(selected ? 2.5 : 1.5, playable ? camp.accentColor : 0x3a4a58, playable ? (selected || hover ? 1 : 0.7) : 0.45);
-        bg.strokeRoundedRect(-cw / 2, -ch / 2, cw, ch, 8);
-      };
-      drawCard(false);
-      const cText = t().collection.campaigns[camp.id];
-      const title = this.add
-        .text(0, -14, cText.name, {
-          fontFamily: FONT,
-          fontSize: '19px',
-          fontStyle: 'bold',
-          color: playable ? camp.accentHex : '#5a6e80',
-        })
-        .setOrigin(0.5);
-      const sub = this.add
-        .text(0, 8, cText.subtitle, {
-          fontFamily: FONT,
-          fontSize: '11px',
-          color: playable ? '#cfefff' : '#4a5a68',
-        })
-        .setOrigin(0.5);
-      card.add([bg, title, sub]);
-      if (!playable) {
-        card.add(
-          this.add
-            .text(0, 25, t().collection.comingSoon, {
-              fontFamily: FONT,
-              fontSize: '10px',
-              fontStyle: 'bold',
-              color: '#8899aa',
-            })
-            .setOrigin(0.5),
-        );
-      } else {
-        const hit = this.add.zone(0, 0, cw, ch).setInteractive({ useHandCursor: true });
-        const campFocusIdx = this.registerFocusItem(cx, campY, cw, ch, drawCard, () => {
-          this.selectedCampaignId = camp.id;
-          this.showStartOverlay();
-        });
-        this.bindHoverFocus(hit, campFocusIdx);
-        hit.on('pointerout', () => {
-          if (this.focusIndex !== campFocusIdx) drawCard(false);
-        });
-        hit.on('pointerdown', () => {
-          this.selectedCampaignId = camp.id;
-          this.showStartOverlay();
-        });
-        card.add(hit);
-      }
-      c.add(card);
+    const campaigns = this.makeButton(c, {
+      x: cx - 250,
+      y: 336,
+      w: 480,
+      h: 140,
+      label: t().collection.campaignsLabel,
+      sub: t().collection.campaignsHint,
+      color: CYAN,
+      size: this.fs(32, 38),
+      onClick: () => this.showCampaignSelect(),
     });
+    this.makeButton(c, {
+      x: cx + 250,
+      y: 336,
+      w: 480,
+      h: 140,
+      label: t().collection.upgradesBtn,
+      sub: t().collection.creditsCount(save.credits),
+      color: GOLD,
+      size: this.fs(32, 38),
+      onClick: () => this.showUpgradesScreen(),
+    });
+    this.makeButton(c, {
+      x: cx - 250,
+      y: 482,
+      w: 480,
+      h: 92,
+      label: t().collection.indexBtn,
+      color: 0x38f2b8,
+      size: this.fs(20, 28),
+      onClick: () => this.showIndexModal('hub'),
+    });
+    this.makeButton(c, {
+      x: cx + 250,
+      y: 482,
+      w: 480,
+      h: 92,
+      label: t().collection.saveBtn,
+      color: 0x8fd6f0,
+      size: this.fs(20, 28),
+      onClick: () => this.showSaveModal('hub'),
+    });
+    this.addText(c, cx, 578, isTouchDevice() ? t().start.controlsTouch : t().start.controls, this.fs(14, 22), '#8fd6f0');
 
-    // Equipped character summary strip + buttons to open Roster / Index / Save Data
-    const rowY = devMode ? 294 : 368;
-    const stripW = 290;
-    const stripH = 56;
-    const stripX = GAME_W / 2 - 285;
-    const strip = this.add.container(stripX, rowY);
-    const sBg = this.add.graphics();
-    sBg.fillStyle(0x061522, 0.92);
-    sBg.fillRoundedRect(-stripW / 2, -stripH / 2, stripW, stripH, 8);
-    sBg.lineStyle(1.5, selChar.visorColor, 0.8);
-    sBg.strokeRoundedRect(-stripW / 2, -stripH / 2, stripW, stripH, 8);
-    const sKey = this.textures.exists(selChar.spriteKey) ? selChar.spriteKey : 'player';
-    const sImg = this.textures.get(sKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-    const preview = this.add.image(-stripW / 2 + 32, 0, sKey).setScale(44 / sImg.height);
-    const cInfo = t().characters[selChar.id];
-    const eqLabel = this.add
-      .text(-stripW / 2 + 62, -15, t().collection.equippedLabel, {
-        fontFamily: FONT,
-        fontSize: '10px',
-        color: '#8fd6f0',
-      })
-      .setOrigin(0, 0.5);
-    const eqName = this.add
-      .text(-stripW / 2 + 62, 2, cInfo.name, {
-        fontFamily: FONT,
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: selChar.visorHex,
-      })
-      .setOrigin(0, 0.5);
-    const eqWeapon = this.add
-      .text(-stripW / 2 + 62, 17, getItemName(selChar.startingWeapon), {
-        fontFamily: FONT,
-        fontSize: '10px',
-        color: '#cfefff',
-      })
-      .setOrigin(0, 0.5);
-    strip.add([sBg, preview, eqLabel, eqName, eqWeapon]);
-    c.add(strip);
+    if (isDevTestMode()) {
+      this.makeButton(c, { x: cx - 145, y: 652, w: 270, h: 80, label: 'TEST (DEV)', color: GOLD, onClick: () => this.showTestPage() });
+    }
+    if (isNativeDesktop()) {
+      this.makeButton(c, { x: cx + 145, y: 652, w: 270, h: 80, label: t().collection.quitBtn, color: 0xff7a6b, onClick: () => quitApp() });
+    }
+    this.attachFocusRing(c, campaigns.idx);
+  }
 
-    const makeHubBtn = (x: number, y: number, w: number, h: number, label: string, color: number, onClick: () => void) => {
-      const b = this.add.container(x, y);
+  // ------------------------------------------------------------ campaign selection
+  private showCampaignSelect(): void {
+    const c = this.openStartPage('campaigns', t().collection.campaignsLabel);
+    const save = getSave();
+    this.addText(c, GAME_W / 2, 104, t().collection.campaignsSubtitle, this.fs(16, 22), '#8fd6f0');
+    const toast = this.addText(c, GAME_W / 2, 580, '', this.fs(17, 24), '#ffb627', { fontStyle: 'bold' });
+
+    const cw = 370;
+    const ch = 400;
+    const cy = 344;
+    let focus = 0;
+    CAMPAIGNS.forEach((camp, i) => {
+      const playable = camp.status === 'playable';
+      const cx = GAME_W / 2 + (i - 1) * (cw + 24);
+      const info = t().collection.campaigns[camp.id];
+      const card = this.add.container(cx, cy);
       const bg = this.add.graphics();
       const draw = (hover: boolean) => {
         bg.clear();
-        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.95);
-        bg.fillRoundedRect(-w / 2, -h / 2, w, h, 8);
-        bg.lineStyle(hover ? 2.5 : 1.8, color, hover ? 1 : 0.8);
-        bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 8);
+        bg.fillStyle(playable ? (hover ? 0x0d283d : 0x071826) : 0x050b12, 0.96);
+        bg.fillRoundedRect(-cw / 2, -ch / 2, cw, ch, 12);
+        bg.lineStyle(hover ? 3.5 : 2, playable ? camp.accentColor : 0x4a5a68, hover ? 1 : 0.75);
+        bg.strokeRoundedRect(-cw / 2, -ch / 2, cw, ch, 12);
+        // Anello Halo stilizzato
+        bg.lineStyle(9, camp.accentColor, playable ? 0.9 : 0.28);
+        bg.strokeCircle(0, -86, 72);
+        bg.lineStyle(2, 0xffffff, playable ? 0.4 : 0.1);
+        bg.strokeCircle(0, -86, 62);
       };
       draw(false);
-      const txt = this.add
-        .text(0, 0, label, {
-          fontFamily: FONT,
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#' + color.toString(16).padStart(6, '0'),
-        })
-        .setOrigin(0.5);
-      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-      const idx = this.registerFocusItem(x, y, w, h, draw, onClick);
-      this.bindHoverFocus(z, idx);
-      z.on('pointerout', () => {
-        if (this.focusIndex !== idx) draw(false);
-      });
-      z.on('pointerdown', onClick);
-      b.add([bg, txt, z]);
-      c.add(b);
-      return txt;
-    };
+      card.add(bg);
+      this.addText(card, 0, -86, String(i + 1), '64px', playable ? '#dff8ff' : '#5a6e80', { fontStyle: 'bold' });
+      this.addText(card, 0, 38, info.name, this.fs(36, 42), playable ? camp.accentHex : '#7f93a3', { fontStyle: 'bold' });
+      this.addText(card, 0, 82, info.subtitle, this.fs(17, 24), playable ? '#cfefff' : '#7f93a3');
+      const done = save.completedCampaigns.includes(camp.id);
+      const badge = !playable
+        ? t().collection.comingSoon
+        : done
+          ? t().collection.completedBadge
+          : t().collection.playableBadge;
+      this.addText(card, 0, 146, badge, this.fs(18, 26), !playable ? '#9bb0bf' : done ? GOLD_HEX : '#5dff7a', { fontStyle: 'bold' });
 
-    // Primary deploy button (default gamepad focus)
-    const deployY = devMode ? 372 : 464;
-    const btn = this.add.container(GAME_W / 2, deployY);
-    const dbg = this.add.graphics();
-    const drawDeploy = (hover: boolean) => {
-      dbg.clear();
-      dbg.fillStyle(hover ? 0x154a66 : 0x0c2d42, 0.96);
-      dbg.fillRoundedRect(-210, -29, 420, 58, 8);
-      dbg.lineStyle(hover ? 3.5 : 2.5, selChar.visorColor, hover ? 1 : 0.85);
-      dbg.strokeRoundedRect(-210, -29, 420, 58, 8);
-    };
-    drawDeploy(false);
-    const prompt = this.glow(
-      this.add
-        .text(0, 0, t().collection.deployBtn, {
-          fontFamily: FONT,
-          fontSize: '21px',
-          fontStyle: 'bold',
-          color: '#dff8ff',
-        })
-        .setOrigin(0.5),
-      selChar.visorHex,
-    );
-    const dHit = this.add.zone(0, 0, 420, 58).setInteractive({ useHandCursor: true });
-    const deployIdx = this.registerFocusItem(GAME_W / 2, deployY, 420, 58, drawDeploy, () => this.dismissStart());
-    this.bindHoverFocus(dHit, deployIdx);
-    dHit.on('pointerout', () => {
-      if (this.focusIndex !== deployIdx) drawDeploy(false);
+      const choose = () => {
+        if (!playable) {
+          toast.setText(t().collection.comingSoonToast(info.name));
+          return;
+        }
+        this.selectedCampaignId = camp.id;
+        sfx.playUpgradePick();
+        this.showCharacterSelectOverlay();
+      };
+      const zone = this.add.zone(0, 0, cw, ch).setInteractive({ useHandCursor: true });
+      const idx = this.registerFocusItem(cx, cy, cw, ch, draw, choose);
+      if (playable && camp.id === this.selectedCampaignId) focus = idx;
+      this.bindHoverFocus(zone, idx);
+      zone.on('pointerdown', choose);
+      card.add(zone);
+      c.add(card);
     });
-    dHit.on('pointerdown', () => this.dismissStart());
-    btn.add([dbg, prompt, dHit]);
-    this.tweens.add({ targets: prompt, alpha: 0.65, duration: 750, yoyo: true, repeat: -1 });
-    c.add(btn);
 
-    makeHubBtn(
-      GAME_W / 2 - 18,
-      rowY,
-      216,
-      56,
-      t().collection.charactersBtn(unlockedCount, CHARACTERS.length),
-      GOLD,
-      () => this.showCharacterSelectOverlay(),
-    );
-    makeHubBtn(GAME_W / 2 + 180, rowY, 152, 56, t().collection.indexBtn, 0x38f2b8, () => this.showIndexModal('hub'));
-    makeHubBtn(GAME_W / 2 + 350, rowY, 160, 56, t().collection.saveBtn, CYAN, () => this.showSaveModal('hub'));
+    this.makeButton(c, {
+      x: GAME_W / 2,
+      y: 654,
+      w: 320,
+      h: 80,
+      label: t().collection.backBtn,
+      color: CYAN,
+      onClick: () => this.showStartOverlay(),
+    });
+    this.attachFocusRing(c, focus);
+  }
 
-    if (isNativeDesktop()) {
-      makeHubBtn(GAME_W - 120, 44, 180, 38, t().collection.quitBtn, 0xff7a6b, () => quitApp());
-    }
+  // ------------------------------------------------------------ permanent upgrades shop
+  private showUpgradesScreen(status?: { text: string; hex: string }, focusBuy = false): void {
+    const c = this.openStartPage('upgrades', t().shop.title);
+    const credits = getSave().credits;
+    this.addText(c, GAME_W / 2, 104, t().collection.creditsCount(credits), this.fs(22, 28), GOLD_HEX, { fontStyle: 'bold' });
+    const detail = this.addText(c, GAME_W / 2, 576, '', this.fs(17, 24), '#cfefff');
 
-    c.add(
-      this.add
-        .text(
-          GAME_W / 2,
-          devMode ? 422 : 530,
-          isTouchDevice() ? t().start.controlsTouch : t().start.controls,
-          {
-            fontFamily: FONT,
-            fontSize: '12px',
-            color: '#8fd6f0',
-          },
-        )
-        .setOrigin(0.5)
-        .setAlpha(0.82),
-    );
+    const cw = 370;
+    const ch = 196;
+    let selFocus = 0;
+    let buyIdx = 0;
+    const redraws: (() => void)[] = [];
+    let refreshBuy: () => void = () => {};
 
-    if (devMode) {
-      c.add(
-        this.add
-          .text(GAME_W / 2, 458, isIt ? 'AMBIENTI DI TEST (DEV)' : 'TEST PRESETS (DEV)', {
-            fontFamily: FONT,
-            fontSize: '13px',
-            color: GOLD_HEX,
-          })
-          .setOrigin(0.5),
+    const select = (id: MetaUpgradeId) => {
+      if (this.selectedMetaId === id) return;
+      this.selectedMetaId = id;
+      detail.setText(t().shop.items[id].desc).setColor('#cfefff');
+      redraws.forEach((r) => r());
+      refreshBuy();
+    };
+
+    META_UPGRADES.forEach((def, i) => {
+      const cx = GAME_W / 2 + ((i % 3) - 1) * (cw + 24);
+      const cy = 238 + Math.floor(i / 3) * (ch + 20);
+      const lvl = getMetaLevel(def.id);
+      const cost = getMetaNextCost(def.id);
+      const hex = '#' + def.color.toString(16).padStart(6, '0');
+      const card = this.add.container(cx, cy);
+      const bg = this.add.graphics();
+      let hover = false;
+      const draw = () => {
+        const sel = this.selectedMetaId === def.id;
+        bg.clear();
+        bg.fillStyle(sel || hover ? 0x0d283d : 0x071826, 0.96);
+        bg.fillRoundedRect(-cw / 2, -ch / 2, cw, ch, 10);
+        bg.lineStyle(sel ? 3.5 : 1.8, def.color, sel ? 1 : 0.6);
+        bg.strokeRoundedRect(-cw / 2, -ch / 2, cw, ch, 10);
+        for (let k = 0; k < META_MAX_LEVEL; k++) {
+          bg.fillStyle(k < lvl ? def.color : 0x23394a, 1);
+          bg.fillRoundedRect(-cw / 2 + 20 + k * 30, 64, 24, 14, 3);
+        }
+      };
+      redraws.push(draw);
+      draw();
+      card.add([bg, this.add.image(-cw / 2 + 56, -44, ICON_TEXTURE_KEYS[def.icon]).setDisplaySize(68, 68)]);
+      const left = { align: 'left', fontStyle: 'bold' };
+      this.addText(card, -cw / 2 + 106, -62, t().shop.items[def.id].name, this.fs(22, 28), hex, left).setOrigin(0, 0.5);
+      this.addText(card, -cw / 2 + 106, -26, t().shop.level(lvl, META_MAX_LEVEL), this.fs(16, 22), '#8fd6f0', left).setOrigin(0, 0.5);
+      const now = formatMetaBonus(def, lvl);
+      const effect = cost === null ? now : `${now} → ${formatMetaBonus(def, lvl + 1)}`;
+      this.addText(card, -cw / 2 + 20, 26, effect, this.fs(20, 26), '#dff8ff', left).setOrigin(0, 0.5);
+      this.addText(
+        card,
+        cw / 2 - 20,
+        70,
+        cost === null ? 'MAX' : `◆ ${cost}`,
+        this.fs(20, 26),
+        cost === null ? '#5dff7a' : credits >= cost ? GOLD_HEX : '#ff9d94',
+        { fontStyle: 'bold' },
+      ).setOrigin(1, 0.5);
+
+      const zone = this.add.zone(0, 0, cw, ch).setInteractive({ useHandCursor: true });
+      const idx = this.registerFocusItem(
+        cx,
+        cy,
+        cw,
+        ch,
+        (focused) => {
+          hover = focused;
+          draw();
+        },
+        // Conferma da tastiera/gamepad: seleziona e passa direttamente ad ACQUISTA
+        () => {
+          select(def.id);
+          this.setFocusIndex(buyIdx, true);
+        },
+        () => select(def.id),
       );
-      const devPresets = TEST_PRESETS.filter((p) => p.id !== 'normal');
-      const bw = 276;
-      const bh = 48;
-      const gapX = 18;
-      const gapY = 14;
-      devPresets.forEach((p, idx) => {
-        const col = idx % 3;
-        const row = Math.floor(idx / 3);
-        const bx = GAME_W / 2 + (col - 1) * (bw + gapX);
-        const by = 502 + row * (bh + gapY);
-        const pBtn = this.add.container(bx, by);
-        const pBg = this.add.graphics();
-        const drawP = (hover: boolean) => {
-          pBg.clear();
-          pBg.fillStyle(hover ? 0x162d42 : 0x071522, 0.95);
-          pBg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 7);
-          pBg.lineStyle(hover ? 2 : 1.5, p.color, hover ? 1 : 0.78);
-          pBg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 7);
-        };
-        drawP(false);
-        const pHex = '#' + p.color.toString(16).padStart(6, '0');
-        const pLabel = this.add
-          .text(0, -5, isIt ? p.labelIt : p.labelEn, {
-            fontFamily: FONT,
-            fontSize: '13px',
-            color: pHex,
-          })
-          .setOrigin(0.5);
-        const pTag = this.add
-          .text(0, 12, p.tag, {
-            fontFamily: FONT,
-            fontSize: '10px',
-            color: '#9fc8dc',
-          })
-          .setOrigin(0.5);
-        const pHit = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
-        const presetFocusIdx = this.registerFocusItem(bx, by, bw, bh, drawP, () => this.dismissStart(p.id));
-        this.bindHoverFocus(pHit, presetFocusIdx);
-        pHit.on('pointerout', () => {
-          if (this.focusIndex !== presetFocusIdx) drawP(false);
-        });
-        pHit.on('pointerdown', () => this.dismissStart(p.id));
-        pBtn.add([pBg, pLabel, pTag, pHit]);
-        c.add(pBtn);
+      if (def.id === this.selectedMetaId) selFocus = idx;
+      this.bindHoverFocus(zone, idx);
+      zone.on('pointerdown', () => {
+        this.setFocusIndex(idx);
+        select(def.id);
       });
-    }
-    this.attachFocusRing(c, deployIdx);
+      card.add(zone);
+      c.add(card);
+    });
+
+    this.makeButton(c, {
+      x: GAME_W / 2 - 290,
+      y: 654,
+      w: 300,
+      h: 80,
+      label: t().collection.backBtn,
+      color: CYAN,
+      onClick: () => this.showStartOverlay(),
+    });
+    const buy = this.makeButton(c, {
+      x: GAME_W / 2 + 170,
+      y: 654,
+      w: 560,
+      h: 80,
+      label: '',
+      color: GOLD,
+      onClick: () => {
+        const id = this.selectedMetaId;
+        if (!buyMetaUpgrade(id)) return;
+        sfx.playUpgradePick();
+        this.showUpgradesScreen({ text: t().shop.bought(t().shop.items[id].name, getMetaLevel(id)), hex: '#5dff7a' }, true);
+      },
+    });
+    buyIdx = buy.idx;
+    refreshBuy = () => {
+      const cost = getMetaNextCost(this.selectedMetaId);
+      if (cost === null) {
+        buy.txt.setText(t().shop.maxed);
+        buy.setColor(0x5dff7a);
+      } else if (credits < cost) {
+        buy.txt.setText(t().shop.missing(cost - credits));
+        buy.setColor(0x9a8f7a);
+      } else {
+        buy.txt.setText(t().shop.buyBtn(cost));
+        buy.setColor(GOLD);
+      }
+    };
+    refreshBuy();
+    detail.setText(status?.text ?? t().shop.items[this.selectedMetaId].desc).setColor(status?.hex ?? '#cfefff');
+    this.attachFocusRing(c, focusBuy ? buyIdx : selFocus);
+  }
+
+  // ------------------------------------------------------------ dev presets page
+  private showTestPage(): void {
+    const isIt = getLang() === 'it';
+    const c = this.openStartPage('test', isIt ? 'AMBIENTI DI TEST (DEV)' : 'TEST PRESETS (DEV)');
+    TEST_PRESETS.filter((p) => p.id !== 'normal').forEach((p, i) => {
+      this.makeButton(c, {
+        x: GAME_W / 2 + ((i % 3) - 1) * 394,
+        y: 230 + Math.floor(i / 3) * 170,
+        w: 370,
+        h: 130,
+        label: isIt ? p.labelIt : p.labelEn,
+        sub: p.tag,
+        color: p.color,
+        size: this.fs(17, 24),
+        onClick: () => this.dismissStart(p.id),
+      });
+    });
+    this.makeButton(c, {
+      x: GAME_W / 2,
+      y: 654,
+      w: 320,
+      h: 80,
+      label: t().collection.backBtn,
+      color: CYAN,
+      onClick: () => this.showStartOverlay(),
+    });
+    this.attachFocusRing(c, 0);
   }
 
   // ------------------------------------------------ dedicated character roster page
   private showCharacterSelectOverlay(): void {
-    this.overlay?.destroy();
-    this.clearFocusItems();
-    this.startScreenMode = 'roster';
+    const c = this.openStartPage('roster', t().roster.title);
     const save = getSave();
     const unlockedCount = save.unlockedCharacters.filter((id) => CHARACTERS.some((ch) => ch.id === id)).length;
-
-    const c = this.add.container(0, 0).setDepth(155);
-    this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x020810, 0.88).setOrigin(0));
-
-    c.add(
-      this.glow(
-        this.add
-          .text(GAME_W / 2, 66, t().roster.title, {
-            fontFamily: FONT,
-            fontSize: '38px',
-            color: '#dff8ff',
-          })
-          .setOrigin(0.5),
-      ),
+    this.addText(
+      c,
+      GAME_W / 2,
+      102,
+      `${t().roster.subtitle}   ·   ${t().roster.unlockedCount(unlockedCount, CHARACTERS.length)}`,
+      this.fs(15, 22),
+      '#8fd6f0',
     );
-    c.add(
-      this.add
-        .text(GAME_W / 2, 108, `${t().roster.subtitle}   ·   ${t().roster.unlockedCount(unlockedCount, CHARACTERS.length)}`, {
-          fontFamily: FONT,
-          fontSize: '14px',
-          color: '#8fd6f0',
-        })
-        .setOrigin(0.5),
-    );
+    const feedbackText = this.addText(c, GAME_W / 2, 586, '', this.fs(16, 22), '#ffb627', { fontStyle: 'bold' });
 
-    const feedbackText = this.add
-      .text(GAME_W / 2, 588, '', {
-        fontFamily: FONT,
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#ffb627',
-      })
-      .setOrigin(0.5);
-    c.add(feedbackText);
-
-    const cardW = 410;
-    const cardH = 400;
-    const cardGap = 48;
-    const cardY = 342;
+    const cardW = 560;
+    const cardH = 436;
+    const cardY = 346;
     let initialFocusIdx = 0;
 
     CHARACTERS.forEach((ch, idx) => {
       const unlocked = isCharacterUnlocked(ch.id);
       const selected = unlocked && this.selectedCharacterId === ch.id;
-      const cx = GAME_W / 2 + (idx - (CHARACTERS.length - 1) / 2) * (cardW + cardGap);
+      const cx = GAME_W / 2 + (idx - (CHARACTERS.length - 1) / 2) * (cardW + 30);
       const card = this.add.container(cx, cardY);
       const bg = this.add.graphics();
-      const borderCol = unlocked ? (selected ? ch.visorColor : 0x4c738a) : 0x2c3642;
-
       const drawCard = (hover: boolean) => {
+        const accent = unlocked ? ch.visorColor : 0x384452;
         bg.clear();
-        if (selected && unlocked) {
-          bg.lineStyle(6, ch.visorColor, 0.25);
-          bg.strokeRoundedRect(-cardW / 2 - 4, -cardH / 2 - 4, cardW + 8, cardH + 8, 14);
-        }
-        bg.fillStyle(unlocked ? (selected || hover ? 0x0b2236 : 0x071522) : 0x04070c, unlocked ? 0.96 : 0.9);
+        bg.fillStyle(unlocked ? (selected || hover ? 0x0b2236 : 0x071522) : 0x04070c, 0.96);
         bg.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 12);
-        bg.lineStyle(selected ? 3 : 2, unlocked ? (hover ? ch.visorColor : borderCol) : 0x384452, unlocked ? 1 : 0.65);
+        bg.lineStyle(selected ? 4 : 2, accent, selected || hover ? 1 : 0.55);
         bg.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 12);
-        // top highlight bar
-        bg.fillStyle(unlocked ? ch.visorColor : 0x384452, unlocked ? (selected ? 0.45 : 0.22) : 0.14);
-        bg.fillRect(-cardW / 2 + 2, -cardH / 2 + 2, cardW - 4, 6);
+        bg.fillStyle(accent, 0.12);
+        bg.fillCircle(-cardW / 2 + 104, -116, 78);
+        bg.lineStyle(2, accent, 0.7);
+        bg.strokeCircle(-cardW / 2 + 104, -116, 78);
       };
       drawCard(false);
-
-      // status badge
-      const badgeLabel = unlocked
-        ? selected
-          ? t().roster.selectedBadge
-          : t().roster.availableBadge
-        : t().roster.lockedBadge;
-      const badgeCol = unlocked ? (selected ? GOLD_HEX : '#8fd6f0') : '#ff7b6b';
-      const badge = this.add
-        .text(0, -cardH / 2 + 28, badgeLabel, {
-          fontFamily: FONT,
-          fontSize: '12px',
-          fontStyle: 'bold',
-          color: badgeCol,
-        })
-        .setOrigin(0.5);
-
-      // sprite frame & portrait
-      const frame = this.add.graphics();
-      frame.fillStyle(unlocked ? ch.visorColor : 0x101822, unlocked ? 0.1 : 0.4);
-      frame.fillCircle(0, -76, 66);
-      frame.lineStyle(2, unlocked ? ch.visorColor : 0x33404e, unlocked ? 0.72 : 0.45);
-      frame.strokeCircle(0, -76, 66);
+      card.add(bg);
 
       const sKey = this.textures.exists(ch.spriteKey) ? ch.spriteKey : 'player';
       const srcImg = this.textures.get(sKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-      const portrait = this.add.image(0, -76, sKey).setScale(106 / srcImg.height);
-      if (!unlocked) {
-        portrait.setTint(0x111720).setAlpha(0.58);
-      }
+      const portrait = this.add.image(-cardW / 2 + 104, -116, sKey).setScale(124 / srcImg.height);
+      if (!unlocked) portrait.setTint(0x111720).setAlpha(0.58);
+      card.add(portrait);
 
       const info = t().characters[ch.id];
-      const name = this.add
-        .text(0, 14, info.name, {
-          fontFamily: FONT,
-          fontSize: '24px',
-          fontStyle: 'bold',
-          color: unlocked ? ch.visorHex : '#6d7885',
-        })
-        .setOrigin(0.5);
-      const subTitle = this.add
-        .text(0, 39, info.title, {
-          fontFamily: FONT,
-          fontSize: '12px',
-          color: unlocked ? '#9fd8ee' : '#4f5a66',
-        })
-        .setOrigin(0.5);
+      const tx = -cardW / 2 + 206;
+      const left = { align: 'left' };
+      const badge = unlocked ? (selected ? t().roster.selectedBadge : t().roster.availableBadge) : t().roster.lockedBadge;
+      this.addText(card, tx, -166, badge, this.fs(15, 22), unlocked ? (selected ? GOLD_HEX : '#8fd6f0') : '#ff7b6b', {
+        align: 'left',
+        fontStyle: 'bold',
+      }).setOrigin(0, 0.5);
+      this.addText(card, tx, -120, info.name, this.fs(32, 38), unlocked ? ch.visorHex : '#8d98a5', {
+        align: 'left',
+        fontStyle: 'bold',
+      }).setOrigin(0, 0.5);
+      this.addText(card, tx, -78, info.title, this.fs(16, 22), unlocked ? '#9fd8ee' : '#8d98a5', left).setOrigin(0, 0.5);
 
-      const weaponLine = this.add
-        .text(0, 68, `${t().roster.startingWeapon}: ${getItemName(ch.startingWeapon)}`, {
-          fontFamily: FONT,
-          fontSize: '12px',
-          color: unlocked ? '#ffd35a' : '#5e6873',
-        })
-        .setOrigin(0.5);
+      const bx = -cardW / 2 + 24;
+      this.addText(
+        card,
+        bx,
+        -14,
+        `${t().roster.startingWeapon}: ${getItemName(ch.startingWeapon)}`,
+        this.fs(16, 22),
+        unlocked ? GOLD_HEX : '#8d98a5',
+        left,
+      ).setOrigin(0, 0.5);
+      this.addText(
+        card,
+        bx,
+        18,
+        `HP ${ch.baseStats.maxHp}   ·   SHD ${ch.baseStats.maxShield}   ·   VEL ${Math.round(ch.baseStats.speedMul * 100)}%`,
+        this.fs(16, 22),
+        unlocked ? '#cfefff' : '#8d98a5',
+        left,
+      ).setOrigin(0, 0.5);
+      this.addText(card, bx, 40, `${t().roster.perkLabel}: ${info.perk}`, this.fs(16, 22), unlocked ? '#b8dceb' : '#8d98a5', {
+        align: 'left',
+        wordWrap: { width: cardW - 48 },
+      }).setOrigin(0, 0);
 
-      const speedPct = Math.round(ch.baseStats.speedMul * 100);
-      const statsLine = this.add
-        .text(0, 90, `HP ${ch.baseStats.maxHp}   ·   SHD ${ch.baseStats.maxShield}   ·   VEL ${speedPct}%`, {
-          fontFamily: FONT,
-          fontSize: '11px',
-          color: unlocked ? '#cfefff' : '#4d5863',
-        })
-        .setOrigin(0.5);
-
-      const perk = this.add
-        .text(0, 122, `${t().roster.perkLabel}: ${info.perk}`, {
-          fontFamily: FONT,
-          fontSize: '11px',
-          color: unlocked ? '#b8dceb' : '#48525d',
-          align: 'center',
-          wordWrap: { width: cardW - 44 },
-          lineSpacing: 3,
-        })
-        .setOrigin(0.5);
-
-      card.add([bg, badge, frame, portrait, name, subTitle, weaponLine, statsLine, perk]);
-
-      if (!unlocked) {
-        // Darkened lock overlay box with explicit unlock requirement
-        const reqBox = this.add.graphics();
-        reqBox.fillStyle(0x160a0e, 0.9);
-        reqBox.fillRoundedRect(-cardW / 2 + 22, 144, cardW - 44, 42, 6);
-        reqBox.lineStyle(1.5, 0xff5a4a, 0.8);
-        reqBox.strokeRoundedRect(-cardW / 2 + 22, 144, cardW - 44, 42, 6);
-        const reqText = this.add
-          .text(0, 165, `${t().roster.requirementPrefix}: ${t().roster.unlockReqHalo1}`, {
-            fontFamily: FONT,
-            fontSize: '12px',
-            fontStyle: 'bold',
-            color: '#ff9d94',
-            align: 'center',
-            wordWrap: { width: cardW - 60 },
-          })
-          .setOrigin(0.5);
-        card.add([reqBox, reqText]);
-
-        const triggerLockedFeedback = () => {
-          feedbackText.setText(t().roster.lockedToast);
-          this.tweens.killTweensOf(reqText);
-          reqText.setScale(1.08);
-          this.tweens.add({ targets: reqText, scale: 1, duration: 220, ease: 'Back.easeOut' });
-        };
-        const lockHit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
-        const lockFocusIdx = this.registerFocusItem(
-          cx,
-          cardY,
-          cardW,
-          cardH,
-          (focused) => {
-            drawCard(focused);
-            card.setScale(focused ? 1.01 : 1);
-          },
-          triggerLockedFeedback,
-        );
-        this.bindHoverFocus(lockHit, lockFocusIdx);
-        lockHit.on('pointerout', () => {
-          if (this.focusIndex !== lockFocusIdx) {
-            drawCard(false);
-            card.setScale(1);
-          }
-        });
-        lockHit.on('pointerdown', triggerLockedFeedback);
-        card.add(lockHit);
-      } else {
-        const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
-        const charFocusIdx = this.registerFocusItem(
-          cx,
-          cardY,
-          cardW,
-          cardH,
-          (focused) => {
-            drawCard(focused);
-            card.setScale(focused ? 1.02 : 1);
-          },
-          () => {
-            this.selectedCharacterId = ch.id;
-            sfx.playUpgradePick();
-            this.showCharacterSelectOverlay();
-          },
-        );
-        if (selected) initialFocusIdx = charFocusIdx;
-        this.bindHoverFocus(hit, charFocusIdx);
-        hit.on('pointerout', () => {
-          if (this.focusIndex !== charFocusIdx) {
-            drawCard(false);
-            card.setScale(1);
-          }
-        });
-        hit.on('pointerdown', () => {
+      let activate: () => void;
+      if (unlocked) {
+        activate = () => {
           this.selectedCharacterId = ch.id;
           sfx.playUpgradePick();
           this.showCharacterSelectOverlay();
-        });
-        card.add(hit);
+        };
+      } else {
+        const reqText = this.addText(
+          card,
+          0,
+          180,
+          `${t().roster.requirementPrefix}: ${t().roster.unlockReqHalo1}`,
+          this.fs(16, 22),
+          '#ff9d94',
+          { fontStyle: 'bold', wordWrap: { width: cardW - 40 } },
+        );
+        activate = () => {
+          feedbackText.setText(t().roster.lockedToast);
+          this.tweens.killTweensOf(reqText);
+          reqText.setScale(1.05);
+          this.tweens.add({ targets: reqText, scale: 1, duration: 220, ease: 'Back.easeOut' });
+        };
       }
-
+      const hit = this.add.zone(0, 0, cardW, cardH).setInteractive({ useHandCursor: true });
+      const focusIdx = this.registerFocusItem(cx, cardY, cardW, cardH, drawCard, activate);
+      if (selected) initialFocusIdx = focusIdx;
+      this.bindHoverFocus(hit, focusIdx);
+      hit.on('pointerdown', activate);
+      card.add(hit);
       c.add(card);
     });
 
-    // Bottom navigation buttons
-    const makeBtn = (x: number, y: number, w: number, h: number, label: string, color: number, onClick: () => void) => {
-      const b = this.add.container(x, y);
-      const bg = this.add.graphics();
-      const draw = (hover: boolean) => {
-        bg.clear();
-        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.96);
-        bg.fillRoundedRect(-w / 2, -h / 2, w, h, 8);
-        bg.lineStyle(hover ? 2.5 : 1.8, color, hover ? 1 : 0.8);
-        bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 8);
-      };
-      draw(false);
-      const txt = this.add
-        .text(0, 0, label, {
-          fontFamily: FONT,
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: '#' + color.toString(16).padStart(6, '0'),
-        })
-        .setOrigin(0.5);
-      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-      const btnIdx = this.registerFocusItem(x, y, w, h, draw, onClick);
-      this.bindHoverFocus(z, btnIdx);
-      z.on('pointerout', () => {
-        if (this.focusIndex !== btnIdx) draw(false);
-      });
-      z.on('pointerdown', onClick);
-      b.add([bg, txt, z]);
-      c.add(b);
-    };
-
-    makeBtn(GAME_W / 2 - 170, 646, 220, 50, t().roster.backBtn, CYAN, () => this.showStartOverlay());
-    makeBtn(GAME_W / 2 + 120, 646, 300, 50, t().roster.deployBtn, getCharacter(this.selectedCharacterId).visorColor, () =>
-      this.dismissStart(),
-    );
+    this.makeButton(c, {
+      x: GAME_W / 2 - 240,
+      y: 654,
+      w: 300,
+      h: 80,
+      label: t().roster.backBtn,
+      color: CYAN,
+      onClick: () => this.showCampaignSelect(),
+    });
+    this.makeButton(c, {
+      x: GAME_W / 2 + 170,
+      y: 654,
+      w: 480,
+      h: 80,
+      label: t().roster.deployBtn,
+      color: getCharacter(this.selectedCharacterId).visorColor,
+      size: this.fs(21, 30),
+      onClick: () => this.dismissStart(),
+    });
     this.attachFocusRing(c, initialFocusIdx);
   }
 
@@ -1698,8 +1683,8 @@ export class HudScene extends Phaser.Scene {
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.84).setOrigin(0));
 
-    const pw = 560;
-    const ph = 490;
+    const pw = 900;
+    const ph = 600;
     const panel = this.add.graphics();
     panel.fillStyle(0x06131f, 0.97);
     panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
@@ -1710,9 +1695,9 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, GAME_H / 2 - 204, t().saveModal.title, {
+          .text(GAME_W / 2, GAME_H / 2 - 250, t().saveModal.title, {
             fontFamily: FONT,
-            fontSize: '26px',
+            fontSize: this.fs(32, 38),
             color: '#dff8ff',
           })
           .setOrigin(0.5),
@@ -1730,9 +1715,9 @@ export class HudScene extends Phaser.Scene {
     };
 
     const statsText = this.add
-      .text(GAME_W / 2, GAME_H / 2 - 120, formatStats(save), {
+      .text(GAME_W / 2, GAME_H / 2 - 130, formatStats(save), {
         fontFamily: FONT,
-        fontSize: '16px',
+        fontSize: this.fs(20, 26),
         color: '#cfefff',
         lineSpacing: 10,
         align: 'center',
@@ -1741,9 +1726,9 @@ export class HudScene extends Phaser.Scene {
     c.add(statsText);
 
     const statusText = this.add
-      .text(GAME_W / 2, GAME_H / 2 - 32, '', {
+      .text(GAME_W / 2, GAME_H / 2 - 8, '', {
         fontFamily: FONT,
-        fontSize: '13px',
+        fontSize: this.fs(17, 24),
         color: '#5dff7a',
         align: 'center',
         wordWrap: { width: pw - 60 },
@@ -1757,39 +1742,10 @@ export class HudScene extends Phaser.Scene {
       this.tweens.add({ targets: statusText, scale: 1, duration: 180, ease: 'Back.easeOut' });
     };
 
-    const makeModalBtn = (y: number, label: string, color: number, onClick: () => void) => {
-      const bw = 340;
-      const bh = 44;
-      const b = this.add.container(GAME_W / 2, y);
-      const bg = this.add.graphics();
-      const draw = (hover: boolean) => {
-        bg.clear();
-        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.96);
-        bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
-        bg.lineStyle(hover ? 2 : 1.5, color, hover ? 1 : 0.8);
-        bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
-      };
-      draw(false);
-      const txt = this.add
-        .text(0, 0, label, {
-          fontFamily: FONT,
-          fontSize: '15px',
-          fontStyle: 'bold',
-          color: '#' + color.toString(16).padStart(6, '0'),
-        })
-        .setOrigin(0.5);
-      const z = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
-      const idx = this.registerFocusItem(GAME_W / 2, y, bw, bh, draw, onClick);
-      this.bindHoverFocus(z, idx);
-      z.on('pointerout', () => {
-        if (this.focusIndex !== idx) draw(false);
-      });
-      z.on('pointerdown', onClick);
-      b.add([bg, txt, z]);
-      c.add(b);
-    };
+    const makeModalBtn = (col: -1 | 1, row: 0 | 1, label: string, color: number, onClick: () => void) =>
+      this.makeButton(c, { x: GAME_W / 2 + col * 212, y: GAME_H / 2 + 84 + row * 112, w: 408, h: 92, label, color, onClick });
 
-    makeModalBtn(GAME_H / 2 + 16, t().saveModal.saveLocalBtn, 0x5dff7a, () => {
+    makeModalBtn(-1, 0, t().saveModal.saveLocalBtn, 0x5dff7a, () => {
       const snapshot =
         returnTo === 'pause'
           ? { kills: this.gs.kills, survivalMs: this.gs.elapsed }
@@ -1804,14 +1760,14 @@ export class HudScene extends Phaser.Scene {
       }
     });
 
-    makeModalBtn(GAME_H / 2 + 70, t().saveModal.exportBtn, GOLD, () => {
+    makeModalBtn(-1, 1, t().saveModal.exportBtn, GOLD, () => {
       const code = exportSaveCode();
       navigator.clipboard?.writeText?.(code).catch(() => {});
       popStatus(t().saveModal.exportCopied, '#5dff7a');
       this.openDomSaveJsonModal('export', code);
     });
 
-    makeModalBtn(GAME_H / 2 + 124, t().saveModal.importBtn, CYAN, () => {
+    makeModalBtn(1, 1, t().saveModal.importBtn, CYAN, () => {
       this.openDomSaveJsonModal('import', '', (raw) => {
         const res = importSaveCode(raw);
         if (res.ok && res.data) {
@@ -1825,7 +1781,7 @@ export class HudScene extends Phaser.Scene {
       });
     });
 
-    makeModalBtn(GAME_H / 2 + 178, t().saveModal.closeBtn, 0x8fd6f0, () => this.closeSaveModal());
+    makeModalBtn(1, 0, t().saveModal.closeBtn, 0x8fd6f0, () => this.closeSaveModal());
     this.attachFocusRing(c, 0);
   }
 
@@ -1950,177 +1906,79 @@ export class HudScene extends Phaser.Scene {
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
 
-    const pw = 960;
-    const ph = 480;
-    const panel = this.add.graphics();
-    panel.fillStyle(0x06131f, 0.96);
-    panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
-    panel.lineStyle(2, GOLD, 0.85);
-    panel.strokeRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
-    c.add(panel);
+    this.glow(this.addText(c, GAME_W / 2, 52, isIt ? 'AMBIENTI DI TEST & COMANDI DEV' : 'TEST PRESETS & DEV TOOLS', this.fs(26, 34), GOLD_HEX), GOLD_HEX);
 
-    c.add(
-      this.glow(
-        this.add
-          .text(GAME_W / 2, GAME_H / 2 - 200, isIt ? 'AMBIENTI DI TEST & COMANDI DEV' : 'TEST PRESETS & DEV TOOLS', {
-            fontFamily: FONT,
-            fontSize: '24px',
-            color: GOLD_HEX,
-          })
-          .setOrigin(0.5),
-        GOLD_HEX,
-      ),
-    );
-
-    const makeBtn = (
-      x: number,
-      y: number,
-      w: number,
-      h: number,
-      label: string,
-      color: number,
-      onClick: () => void,
-      sub?: string,
-    ) => {
-      const b = this.add.container(x, y);
-      const bg = this.add.graphics();
-      const draw = (hover: boolean, col = color) => {
-        bg.clear();
-        bg.fillStyle(hover ? 0x16324a : 0x0a1c2b, 0.96);
-        bg.fillRoundedRect(-w / 2, -h / 2, w, h, 7);
-        bg.lineStyle(hover ? 2 : 1.5, col, hover ? 1 : 0.78);
-        bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 7);
-      };
-      draw(false);
-      const txt = this.add
-        .text(0, sub ? -6 : 0, label, {
-          fontFamily: FONT,
-          fontSize: '13px',
-          color: '#' + color.toString(16).padStart(6, '0'),
-        })
-        .setOrigin(0.5);
-      b.add([bg, txt]);
-      if (sub) {
-        b.add(this.add.text(0, 12, sub, { fontFamily: FONT, fontSize: '10px', color: '#9fc8dc' }).setOrigin(0.5));
-      }
-      const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-      const idx = this.registerFocusItem(x, y, w, h, (focused) => draw(focused), onClick);
-      this.bindHoverFocus(z, idx);
-      z.on('pointerout', () => {
-        if (this.focusIndex !== idx) draw(false);
+    let slot = 0;
+    const cell = (label: string, color: number, onClick: () => void, sub?: string) => {
+      const i = slot++;
+      return this.makeButton(c, {
+        x: GAME_W / 2 + ((i % 4) - 1.5) * 306,
+        y: 150 + Math.floor(i / 4) * 134,
+        w: 292,
+        h: 112,
+        label,
+        color,
+        sub,
+        size: this.fs(15, 22),
+        onClick,
       });
-      z.on('pointerdown', onClick);
-      b.add(z);
-      c.add(b);
-      return { txt, draw };
     };
-
-    // Row 1 & 2: 7 prefabricated levels (4 top, 3 bottom)
-    c.add(
-      this.add
-        .text(GAME_W / 2, GAME_H / 2 - 130, isIt ? 'LIVELLI PREFABBRICATI' : 'PREFABRICATED LEVELS', {
-          fontFamily: FONT,
-          fontSize: '12px',
-          color: '#8fd6f0',
-        })
-        .setOrigin(0.5),
-    );
-    const topRow = TEST_PRESETS.slice(0, 4);
-    const botRow = TEST_PRESETS.slice(4);
-    topRow.forEach((p, i) => {
-      makeBtn(
-        GAME_W / 2 + (i - 1.5) * 224,
-        GAME_H / 2 - 84,
-        208,
-        52,
-        isIt ? p.labelIt : p.labelEn,
-        p.color,
-        () => {
-          this.closeTestMenu(false);
-          this.gs.startPreset(p.id);
-        },
-        p.tag,
-      );
-    });
-    botRow.forEach((p, i) => {
-      makeBtn(
-        GAME_W / 2 + (i - 1) * 260,
-        GAME_H / 2 - 18,
-        240,
-        52,
-        isIt ? p.labelIt : p.labelEn,
-        p.color,
-        () => {
-          this.closeTestMenu(false);
-          this.gs.startPreset(p.id);
-        },
-        p.tag,
-      );
-    });
-
-    // Row 3: Quick actions
-    c.add(
-      this.add
-        .text(GAME_W / 2, GAME_H / 2 + 42, isIt ? 'AZIONI RAPIDE' : 'QUICK ACTIONS', {
-          fontFamily: FONT,
-          fontSize: '12px',
-          color: '#8fd6f0',
-        })
-        .setOrigin(0.5),
-    );
-    const actY = GAME_H / 2 + 88;
-    makeBtn(GAME_W / 2 - 365, actY, 134, 44, '+30s', CYAN, () => {
+    for (const p of TEST_PRESETS) {
+      cell(isIt ? p.labelIt : p.labelEn, p.color, () => {
+        this.closeTestMenu(false);
+        this.gs.startPreset(p.id);
+      }, p.tag);
+    }
+    cell('+30s', CYAN, () => {
       this.closeTestMenu();
       this.gs.devSkipTime(30);
     });
-    makeBtn(GAME_W / 2 - 220, actY, 134, 44, 'LEVEL UP', 0x7fffff, () => {
-      this.gs.devTriggerLevelUp();
+    cell('LEVEL UP', 0x7fffff, () => {
       this.closeTestMenu();
+      this.gs.devTriggerLevelUp();
     });
-    makeBtn(GAME_W / 2 - 75, actY, 134, 44, 'HUNTER', 0x42e858, () => {
+    cell('HUNTER', 0x42e858, () => {
       this.gs.devSpawnEnemy('hunter', 1);
       this.closeTestMenu();
     });
-    makeBtn(GAME_W / 2 + 70, actY, 134, 44, '3× CARRIER', 0xc8f05a, () => {
+    cell('3× CARRIER', 0xc8f05a, () => {
       this.gs.devSpawnEnemy('floodCarrier', 3);
       this.closeTestMenu();
     });
-    makeBtn(GAME_W / 2 + 215, actY, 134, 44, isIt ? 'CASSA EVO' : 'EVO CHEST', GOLD, () => {
+    cell(isIt ? 'CASSA EVO' : 'EVO CHEST', GOLD, () => {
       this.gs.devSpawnChest();
       this.closeTestMenu();
     });
-    let godBtn!: { txt: Phaser.GameObjects.Text; draw: (hover: boolean, col?: number) => void };
     const godLabel = () => (this.gs.godMode ? 'GOD: ON' : 'GOD: OFF');
     const godColor = () => (this.gs.godMode ? 0x5dff7a : 0xff7a6b);
-    godBtn = makeBtn(GAME_W / 2 + 360, actY, 134, 44, godLabel(), godColor(), () => {
+    const godBtn = cell(godLabel(), godColor(), () => {
       this.gs.devToggleGodMode();
-      godBtn.txt.setText(godLabel()).setColor('#' + godColor().toString(16).padStart(6, '0'));
-      godBtn.draw(false, godColor());
+      godBtn.txt.setText(godLabel());
+      godBtn.setColor(godColor());
     });
-
-    let arbBtn!: { txt: Phaser.GameObjects.Text; draw: (hover: boolean, col?: number) => void };
-    const arbLabel = () =>
-      isCharacterUnlocked('arbiter')
-        ? isIt
-          ? 'ARBITER: ON'
-          : 'ARBITER: ON'
-        : isIt
-          ? 'ARBITER: OFF'
-          : 'ARBITER: OFF';
+    const arbLabel = () => (isCharacterUnlocked('arbiter') ? 'ARBITER: ON' : 'ARBITER: OFF');
     const arbColor = () => (isCharacterUnlocked('arbiter') ? 0xc27bff : 0x8090a0);
-    arbBtn = makeBtn(GAME_W / 2 - 160, GAME_H / 2 + 144, 210, 42, arbLabel(), arbColor(), () => {
-      const next = !isCharacterUnlocked('arbiter');
-      setCharacterUnlockedForDev('arbiter', next);
-      arbBtn.txt.setText(arbLabel()).setColor('#' + arbColor().toString(16).padStart(6, '0'));
-      arbBtn.draw(false, arbColor());
+    const arbBtn = cell(arbLabel(), arbColor(), () => {
+      setCharacterUnlockedForDev('arbiter', !isCharacterUnlocked('arbiter'));
+      arbBtn.txt.setText(arbLabel());
+      arbBtn.setColor(arbColor());
     });
-    makeBtn(GAME_W / 2 + 160, GAME_H / 2 + 144, 210, 42, isIt ? 'VITTORIA TEST' : 'TEST VICTORY', 0x5dff7a, () => {
+    cell(isIt ? 'VITTORIA TEST' : 'TEST VICTORY', 0x5dff7a, () => {
       this.closeTestMenu();
       this.gs.triggerVictory();
     });
-
-    makeBtn(GAME_W / 2, GAME_H / 2 + 202, 220, 42, isIt ? 'CHIUDI  [T / ESC]' : 'CLOSE  [T / ESC]', CYAN, () => {
+    cell(isIt ? '+500 CREDITI' : '+500 CREDITS', GOLD, () => {
+      addCredits(500);
       this.closeTestMenu();
+    });
+    this.makeButton(c, {
+      x: GAME_W / 2,
+      y: 666,
+      w: 400,
+      h: 80,
+      label: isIt ? 'CHIUDI  [T / ESC]' : 'CLOSE  [T / ESC]',
+      color: CYAN,
+      onClick: () => this.closeTestMenu(),
     });
     this.attachFocusRing(c, 0);
   }
@@ -2160,150 +2018,81 @@ export class HudScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(100);
     this.overlay = c;
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
-    c.add(
-      this.glow(
-        this.add
-          .text(GAME_W / 2, 110, t().levelUp.title, { fontFamily: FONT, fontSize: '32px', color: '#dff8ff' })
-          .setOrigin(0.5),
-      ),
-    );
-    c.add(
-      this.add
-        .text(GAME_W / 2, 150, isTouchDevice() ? t().levelUp.subtitleTouch : t().levelUp.subtitle, {
-          fontFamily: FONT,
-          fontSize: '14px',
-          color: '#8fd6f0',
-        })
-        .setOrigin(0.5),
+    this.glow(this.addText(c, GAME_W / 2, 44, t().levelUp.title, this.fs(34, 38), '#dff8ff'));
+    this.addText(
+      c,
+      GAME_W / 2,
+      88,
+      isTouchDevice() ? t().levelUp.subtitleTouch : t().levelUp.subtitle,
+      this.fs(16, 22),
+      '#8fd6f0',
     );
 
-    choices.forEach((ch, i) => {
-      const cx = GAME_W / 2 + (i - 1) * 330;
-      const cy = 400;
+    const cw = 384;
+    const ch = 478;
+    const cy = 354;
+    choices.forEach((choice, i) => {
+      const cx = GAME_W / 2 + (i - (choices.length - 1) / 2) * 400;
       const card = this.add.container(cx, cy);
-      const isEvo = Boolean(ch.evolution);
-      const borderCol = isEvo ? GOLD : ch.synergyReady ? GOLD : ch.def.color;
+      const isEvo = Boolean(choice.evolution);
+      const golden = isEvo || Boolean(choice.synergyReady);
+      const borderCol = golden ? GOLD : choice.def.color;
       const bg = this.add.graphics();
       const draw = (hover: boolean) => {
         bg.clear();
-        if (isEvo || ch.synergyReady) {
+        if (golden) {
           bg.lineStyle(hover ? 6 : 4, GOLD, hover ? 0.35 : 0.22);
-          bg.strokeRoundedRect(-149, -184, 298, 368, 12);
+          bg.strokeRoundedRect(-cw / 2 - 4, -ch / 2 - 4, cw + 8, ch + 8, 12);
         }
-        bg.fillStyle(hover ? 0x0c2234 : isEvo ? 0x1a1506 : 0x081624, 0.96);
-        bg.fillRoundedRect(-145, -180, 290, 360, 10);
-        bg.lineStyle(hover ? 3 : 2, borderCol, hover ? 1 : isEvo ? 0.95 : 0.75);
-        bg.strokeRoundedRect(-145, -180, 290, 360, 10);
-        bg.fillStyle(borderCol, isEvo ? 0.28 : 0.15);
-        bg.fillRect(-143, -178, 286, 4);
+        bg.fillStyle(hover ? 0x0c2234 : isEvo ? 0x1a1506 : 0x081624, 0.97);
+        bg.fillRoundedRect(-cw / 2, -ch / 2, cw, ch, 10);
+        bg.lineStyle(hover ? 3 : 2, borderCol, hover ? 1 : 0.8);
+        bg.strokeRoundedRect(-cw / 2, -ch / 2, cw, ch, 10);
+        bg.fillStyle(borderCol, 0.12);
+        bg.fillCircle(0, -138, 46);
+        bg.lineStyle(2, borderCol, 0.8);
+        bg.strokeCircle(0, -138, 46);
       };
       draw(false);
-      const iconId: UpgradeIcon = ch.evolution ? ch.evolution.weaponId : ch.def.id;
-      const icon = this.add.graphics({ x: 0, y: -98 });
-      icon.fillStyle(borderCol, 0.12);
-      icon.fillCircle(0, 0, 44);
-      icon.lineStyle(2, borderCol, 0.8);
-      icon.strokeCircle(0, 0, 44);
-      const iconImg = this.add.image(0, -98, ICON_TEXTURE_KEYS[iconId]).setDisplaySize(54, 54);
-      const colorHex = isEvo ? GOLD_HEX : '#' + ch.def.color.toString(16).padStart(6, '0');
-      const name = this.add
-        .text(0, -14, ch.def.name, { fontFamily: FONT, fontSize: '19px', color: colorHex, align: 'center' })
-        .setOrigin(0.5);
-      const isNew = ch.nextLevel === 1 && ch.def.id !== 'medkit' && !isEvo;
+      const iconId: UpgradeIcon = choice.evolution ? choice.evolution.weaponId : choice.def.id;
+      card.add([bg, this.add.image(0, -138, ICON_TEXTURE_KEYS[iconId]).setDisplaySize(60, 60)]);
+
+      const arch = choice.archetype ? ARCHETYPE_COLORS[choice.archetype] : null;
+      if (choice.archetype && arch) {
+        this.addText(card, 0, -210, t().archetypes[choice.archetype].name, this.fs(16, 22), arch.hex, { fontStyle: 'bold' });
+      }
+      const colorHex = isEvo ? GOLD_HEX : '#' + choice.def.color.toString(16).padStart(6, '0');
+      const wrap = { width: cw - 24 };
+      this.addText(card, 0, -68, choice.def.name, this.fs(20, 23), colorHex, { fontStyle: 'bold', wordWrap: wrap });
+      const isNew = choice.nextLevel === 1 && choice.def.id !== 'medkit' && !isEvo;
       const lvlText = isEvo
         ? t().levelUp.evolutionBadge
-        : ch.def.id === 'medkit'
+        : choice.def.id === 'medkit'
           ? t().levelUp.consumable
           : isNew
             ? t().levelUp.newBadge
-            : t().levelUp.levelArrow(ch.nextLevel - 1, ch.nextLevel);
-      const lvl = this.add
-        .text(0, 16, lvlText, {
-          fontFamily: FONT,
-          fontSize: '13px',
-          color: isEvo || isNew ? GOLD_HEX : '#8fd6f0',
-        })
-        .setOrigin(0.5);
-      const desc = this.add
-        .text(0, 68, ch.def.desc(ch.nextLevel), {
-          fontFamily: FONT,
-          fontSize: '14px',
-          color: '#cfefff',
-          align: 'center',
-          wordWrap: { width: 250 },
-          lineSpacing: 4,
-        })
-        .setOrigin(0.5);
-      const items: Phaser.GameObjects.GameObject[] = [bg, icon, iconImg, name, lvl, desc];
-      if (ch.archetype) {
-        const aCol = ARCHETYPE_COLORS[ch.archetype];
-        const aName = t().archetypes[ch.archetype].name;
-        const pill = this.add.graphics();
-        pill.fillStyle(0x06131f, 0.9);
-        pill.fillRoundedRect(-56, -168, 112, 20, 10);
-        pill.lineStyle(1.4, aCol.color, 0.9);
-        pill.strokeRoundedRect(-56, -168, 112, 20, 10);
-        const pillTxt = this.add
-          .text(0, -158, aName, {
-            fontFamily: FONT,
-            fontSize: '10px',
-            fontStyle: 'bold',
-            color: aCol.hex,
-          })
-          .setOrigin(0.5);
-        items.push(pill, pillTxt);
-      }
-      if (ch.setUnlockLabel && ch.archetype) {
-        const aCol = ARCHETYPE_COLORS[ch.archetype];
-        const setTxt = this.add
-          .text(0, ch.synergyLabel ? 106 : 122, ch.setUnlockLabel, {
-            fontFamily: FONT,
-            fontSize: '11px',
-            fontStyle: 'bold',
-            color: aCol.hex,
-            align: 'center',
-            wordWrap: { width: 260 },
-          })
-          .setOrigin(0.5);
-        items.push(setTxt);
-      }
-      if (ch.synergyLabel) {
-        const syn = this.add
-          .text(0, 126, ch.synergyLabel, {
-            fontFamily: FONT,
-            fontSize: '11px',
-            color: ch.synergyReady ? GOLD_HEX : '#8fd6f0',
-            align: 'center',
-            wordWrap: { width: 260 },
-          })
-          .setOrigin(0.5);
-        items.push(syn);
-      }
-      const key = this.add
-        .text(0, 154, `[ ${i + 1} ]`, { fontFamily: FONT, fontSize: '16px', color: '#8fd6f0' })
-        .setOrigin(0.5);
-      const hit = this.add.zone(0, 0, 290, 360).setInteractive({ useHandCursor: true });
-      const cardFocusIdx = this.registerFocusItem(
-        cx,
-        cy,
-        290,
-        360,
-        (focused) => {
-          draw(focused);
-          card.setScale(focused ? 1.03 : 1);
-        },
-        () => this.pick(i, false),
-      );
+            : t().levelUp.levelArrow(choice.nextLevel - 1, choice.nextLevel);
+      this.addText(card, 0, -38, lvlText, this.fs(16, 22), isEvo || isNew ? GOLD_HEX : '#8fd6f0');
+
+      // Descrizione e sinergie impilate: niente posizioni fisse, così i testi lunghi non si sovrappongono
+      let ty = -16;
+      const stack = (text: string, color: string, bold: boolean) => {
+        const txt = this.addText(card, 0, ty, text, this.fs(17, 22), color, {
+          fontStyle: bold ? 'bold' : 'normal',
+          wordWrap: wrap,
+        }).setOrigin(0.5, 0);
+        ty += txt.height + 8;
+      };
+      stack(choice.def.desc(choice.nextLevel), '#cfefff', false);
+      if (choice.setUnlockLabel && arch) stack(choice.setUnlockLabel, arch.hex, true);
+      if (choice.synergyLabel) stack(choice.synergyLabel, choice.synergyReady ? GOLD_HEX : '#8fd6f0', false);
+      if (!isTouchDevice()) this.addText(card, 0, ch / 2 - 24, `[ ${i + 1} ]`, '16px', '#8fd6f0');
+
+      const hit = this.add.zone(0, 0, cw, ch).setInteractive({ useHandCursor: true });
+      const cardFocusIdx = this.registerFocusItem(cx, cy, cw, ch, draw, () => this.pick(i, false));
       this.bindHoverFocus(hit, cardFocusIdx);
-      hit.on('pointerout', () => {
-        if (this.focusIndex !== cardFocusIdx) {
-          draw(false);
-          card.setScale(1);
-        }
-      });
       hit.on('pointerdown', () => this.pick(i, false));
-      items.push(key, hit);
-      card.add(items);
+      card.add(hit);
       if (animate) {
         card.setAlpha(0).setY(cy + 40);
         this.tweens.add({ targets: card, alpha: 1, y: cy, duration: 250, delay: i * 70, ease: 'Back.easeOut' });
@@ -2311,139 +2100,28 @@ export class HudScene extends Phaser.Scene {
       c.add(card);
     });
 
-    const makeActionBtn = (
-      bx: number,
-      by: number,
-      bw: number,
-      bh: number,
-      text: string,
-      color: number,
-      textHex: string,
-      fillHex: number,
-      hoverHex: number,
-      onClick: () => void,
-    ) => {
-      const btn = this.add.container(bx, by);
-      const bg = this.add.graphics();
-      const drawBtn = (hover: boolean) => {
-        bg.clear();
-        bg.fillStyle(hover ? hoverHex : fillHex, 0.96);
-        bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
-        bg.lineStyle(2, color, hover ? 1 : 0.8);
-        bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
-      };
-      drawBtn(false);
-      const label = this.glow(
-        this.add
-          .text(0, 0, text, {
-            fontFamily: FONT,
-            fontSize: bw <= 210 ? '13px' : '15px',
-            fontStyle: 'bold',
-            color: textHex,
-          })
-          .setOrigin(0.5),
-        '#' + color.toString(16).padStart(6, '0'),
-      );
-      const hit = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
-      const btnFocusIdx = this.registerFocusItem(
-        bx,
-        by,
-        bw,
-        bh,
-        (focused) => {
-          drawBtn(focused);
-          btn.setScale(focused ? 1.02 : 1);
-        },
-        onClick,
-      );
-      this.bindHoverFocus(hit, btnFocusIdx);
-      hit.on('pointerout', () => {
-        if (this.focusIndex !== btnFocusIdx) {
-          drawBtn(false);
-          btn.setScale(1);
-        }
-      });
-      hit.on('pointerdown', onClick);
-      btn.add([bg, label, hit]);
+    const action = (x: number, w: number, label: string, color: number, textHex: string, fill: number, hoverFill: number, onClick: () => void) => {
+      const { box } = this.makeButton(c, { x: GAME_W / 2 + x, y: 660, w, h: 82, label, color, textHex, fill, hoverFill, size: this.fs(16, 24), onClick });
       if (animate) {
-        btn.setAlpha(0);
-        this.tweens.add({ targets: btn, alpha: 1, duration: 220, delay: 160 });
+        box.setAlpha(0);
+        this.tweens.add({ targets: box, alpha: 1, duration: 220, delay: 160 });
       }
-      c.add(btn);
     };
-
     const touch = isTouchDevice();
-    const rowY = 632;
-    const openIdx = () => {
+    const med = Boolean(this.onAutoMedkit);
+    action(med ? -395 : -175, med ? 240 : 330, touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn, 0x38f2b8, '#c2ffea', 0x07241e, 0x0f3b32, () => {
       if (this.time.now < this.levelUpReadyAt) return;
       sfx.playUpgradePick();
       this.showIndexModal('levelUp');
-    };
-    const skipCb = () => this.skipLevelUp(false);
-
-    if (this.onAutoMedkit) {
-      makeActionBtn(
-        GAME_W / 2 - 365,
-        rowY,
-        200,
-        48,
-        touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn,
-        0x38f2b8,
-        '#c2ffea',
-        0x07241e,
-        0x0f3b32,
-        openIdx,
-      );
-      makeActionBtn(
-        GAME_W / 2,
-        rowY,
-        480,
-        48,
-        touch ? t().levelUp.autoMedkitBtnTouch : t().levelUp.autoMedkitBtn,
-        0x5dff7a,
-        '#b8ffcb',
-        0x082616,
-        0x104026,
-        () => this.enableAutoMedkit(false),
-      );
-      makeActionBtn(
-        GAME_W / 2 + 365,
-        rowY,
-        200,
-        48,
-        touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn,
-        0xff8a7a,
-        '#ffd6cf',
-        0x261012,
-        0x421a1e,
-        skipCb,
-      );
-    } else {
-      makeActionBtn(
-        GAME_W / 2 - 150,
-        rowY,
-        260,
-        48,
-        touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn,
-        0x38f2b8,
-        '#c2ffea',
-        0x07241e,
-        0x0f3b32,
-        openIdx,
-      );
-      makeActionBtn(
-        GAME_W / 2 + 150,
-        rowY,
-        260,
-        48,
-        touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn,
-        0xff8a7a,
-        '#ffd6cf',
-        0x261012,
-        0x421a1e,
-        skipCb,
+    });
+    if (med) {
+      action(0, 520, touch ? t().levelUp.autoMedkitBtnTouch : t().levelUp.autoMedkitBtn, 0x5dff7a, '#b8ffcb', 0x082616, 0x104026, () =>
+        this.enableAutoMedkit(false),
       );
     }
+    action(med ? 395 : 175, med ? 240 : 330, touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn, 0xff8a7a, '#ffd6cf', 0x261012, 0x421a1e, () =>
+      this.skipLevelUp(false),
+    );
     this.attachFocusRing(c, 0, animate ? 220 : 0);
   }
 
@@ -2511,16 +2189,16 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, 210, t().gameOver.title, { fontFamily: FONT, fontSize: '56px', color: '#ff5a4a' })
+          .text(GAME_W / 2, 150, t().gameOver.title, { fontFamily: FONT, fontSize: this.fs(56, 64), color: '#ff5a4a' })
           .setOrigin(0.5),
         '#ff5a4a',
       ),
     );
     c.add(
       this.add
-        .text(GAME_W / 2, 270, stats.subtitle ?? t().gameOver.subtitle, {
+        .text(GAME_W / 2, 222, stats.subtitle ?? t().gameOver.subtitle, {
           fontFamily: FONT,
-          fontSize: '18px',
+          fontSize: this.fs(20, 26),
           color: '#ffb0a8',
         })
         .setOrigin(0.5),
@@ -2529,18 +2207,18 @@ export class HudScene extends Phaser.Scene {
       this.add
         .text(
           GAME_W / 2,
-          355,
+          330,
           t().gameOver.stats(fmtTime(stats.time), stats.level, stats.kills),
-          { fontFamily: FONT, fontSize: '20px', color: '#dff8ff', lineSpacing: 10 },
+          { fontFamily: FONT, fontSize: this.fs(22, 28), color: '#dff8ff', lineSpacing: 10 },
         )
         .setOrigin(0.5),
     );
     if (stats.creditsEarned && stats.creditsEarned > 0) {
       c.add(
         this.add
-          .text(GAME_W / 2, 424, t().gameOver.creditsEarned(stats.creditsEarned), {
+          .text(GAME_W / 2, 434, t().gameOver.creditsEarned(stats.creditsEarned), {
             fontFamily: FONT,
-            fontSize: '16px',
+            fontSize: this.fs(20, 28),
             fontStyle: 'bold',
             color: GOLD_HEX,
           })
@@ -2548,31 +2226,11 @@ export class HudScene extends Phaser.Scene {
       );
     }
 
-    const makeEndBtn = (x: number, y: number, w: number, label: string, color: number, onClick: () => void) => {
-      const btn = this.add.container(x, y);
-      const bg = this.add.graphics();
-      const draw = (hover: boolean) => {
-        bg.clear();
-        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 1);
-        bg.fillRoundedRect(-w / 2, -28, w, 56, 8);
-        bg.lineStyle(2, color, hover ? 1 : 0.78);
-        bg.strokeRoundedRect(-w / 2, -28, w, 56, 8);
-      };
-      draw(false);
-      const txt = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '19px', color: '#dff8ff' }).setOrigin(0.5);
-      const hit = this.add.zone(0, 0, w, 56).setInteractive({ useHandCursor: true });
-      const idx = this.registerFocusItem(x, y, w, 56, draw, onClick);
-      this.bindHoverFocus(hit, idx);
-      hit.on('pointerout', () => {
-        if (this.focusIndex !== idx) draw(false);
-      });
-      hit.on('pointerdown', onClick);
-      btn.add([bg, txt, hit]);
-      c.add(btn);
-    };
+    const makeEndBtn = (x: number, y: number, w: number, label: string, color: number, onClick: () => void) =>
+      this.makeButton(c, { x, y, w, h: 92, label, color, size: this.fs(20, 28), onClick, textHex: '#dff8ff' });
 
-    makeEndBtn(GAME_W / 2 - 150, 500, 260, t().gameOver.restart, CYAN, () => this.restartGame(false));
-    makeEndBtn(GAME_W / 2 + 150, 500, 260, t().gameOver.menuBtn, GOLD, () => this.returnToCollectionMenu(false));
+    makeEndBtn(GAME_W / 2 - 195, 540, 370, t().gameOver.restart, CYAN, () => this.restartGame(false));
+    makeEndBtn(GAME_W / 2 + 195, 540, 370, t().gameOver.menuBtn, GOLD, () => this.returnToCollectionMenu(false));
     this.attachFocusRing(c, 0);
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 400 });
@@ -2593,54 +2251,54 @@ export class HudScene extends Phaser.Scene {
     c.add(
       this.glow(
         this.add
-          .text(GAME_W / 2, 185, t().victory.title, { fontFamily: FONT, fontSize: '54px', color: '#5dff7a' })
+          .text(GAME_W / 2, 120, t().victory.title, { fontFamily: FONT, fontSize: this.fs(54, 60), color: '#5dff7a' })
           .setOrigin(0.5),
         '#28ff6a',
       ),
     );
     c.add(
       this.add
-        .text(GAME_W / 2, 245, t().victory.subtitle, { fontFamily: FONT, fontSize: '18px', color: '#baffc9' })
+        .text(GAME_W / 2, 190, t().victory.subtitle, { fontFamily: FONT, fontSize: this.fs(20, 26), color: '#baffc9' })
         .setOrigin(0.5),
     );
     c.add(
       this.add
-        .text(GAME_W / 2, 330, t().victory.stats(fmtTime(stats.time), stats.level, stats.kills), {
+        .text(GAME_W / 2, 296, t().victory.stats(fmtTime(stats.time), stats.level, stats.kills), {
           fontFamily: FONT,
-          fontSize: '20px',
+          fontSize: this.fs(22, 28),
           color: '#e8fff0',
           lineSpacing: 10,
         })
         .setOrigin(0.5),
     );
 
-    let extraY = 398;
+    let extraY = 396;
     if (stats.creditsEarned && stats.creditsEarned > 0) {
       c.add(
         this.add
           .text(GAME_W / 2, extraY, t().victory.creditsEarned(stats.creditsEarned), {
             fontFamily: FONT,
-            fontSize: '16px',
+            fontSize: this.fs(20, 28),
             fontStyle: 'bold',
             color: GOLD_HEX,
           })
           .setOrigin(0.5),
       );
-      extraY += 36;
+      extraY += 56;
     }
 
     if (stats.newlyUnlockedCharacters && stats.newlyUnlockedCharacters.length > 0) {
       const unlockNames = stats.newlyUnlockedCharacters.map((id) => t().characters[id].name).join(', ');
       const bannerBg = this.add.graphics();
       bannerBg.fillStyle(0x28173d, 0.94);
-      bannerBg.fillRoundedRect(GAME_W / 2 - 290, extraY - 22, 580, 44, 8);
+      bannerBg.fillRoundedRect(GAME_W / 2 - 370, extraY - 30, 740, 60, 8);
       bannerBg.lineStyle(2, GOLD, 0.95);
-      bannerBg.strokeRoundedRect(GAME_W / 2 - 290, extraY - 22, 580, 44, 8);
+      bannerBg.strokeRoundedRect(GAME_W / 2 - 370, extraY - 30, 740, 60, 8);
       const bannerTxt = this.glow(
         this.add
           .text(GAME_W / 2, extraY, t().roster.unlockedVictoryBanner(unlockNames), {
             fontFamily: FONT,
-            fontSize: '17px',
+            fontSize: this.fs(19, 26),
             fontStyle: 'bold',
             color: GOLD_HEX,
           })
@@ -2650,33 +2308,11 @@ export class HudScene extends Phaser.Scene {
       c.add([bannerBg, bannerTxt]);
     }
 
-    const makeVicBtn = (x: number, y: number, w: number, label: string, color: number, onClick: () => void) => {
-      const btn = this.add.container(x, y);
-      const bg = this.add.graphics();
-      const draw = (hover: boolean) => {
-        bg.clear();
-        bg.fillStyle(hover ? 0x104622 : 0x092914, 1);
-        bg.fillRoundedRect(-w / 2, -28, w, 56, 8);
-        bg.lineStyle(2, color, hover ? 1 : 0.82);
-        bg.strokeRoundedRect(-w / 2, -28, w, 56, 8);
-      };
-      draw(false);
-      const txt = this.add
-        .text(0, 0, label, { fontFamily: FONT, fontSize: '19px', color: '#e8fff0' })
-        .setOrigin(0.5);
-      const hit = this.add.zone(0, 0, w, 56).setInteractive({ useHandCursor: true });
-      const idx = this.registerFocusItem(x, y, w, 56, draw, onClick);
-      this.bindHoverFocus(hit, idx);
-      hit.on('pointerout', () => {
-        if (this.focusIndex !== idx) draw(false);
-      });
-      hit.on('pointerdown', onClick);
-      btn.add([bg, txt, hit]);
-      c.add(btn);
-    };
+    const makeVicBtn = (x: number, y: number, w: number, label: string, color: number, onClick: () => void) =>
+      this.makeButton(c, { x, y, w, h: 92, label, color, size: this.fs(20, 28), onClick, textHex: '#e8fff0', fill: 0x092914, hoverFill: 0x104622 });
 
-    makeVicBtn(GAME_W / 2 - 155, 535, 270, t().victory.replay, 0x5dff7a, () => this.restartGame(false));
-    makeVicBtn(GAME_W / 2 + 155, 535, 270, t().victory.menuBtn, GOLD, () => this.returnToCollectionMenu(false));
+    makeVicBtn(GAME_W / 2 - 195, 570, 370, t().victory.replay, 0x5dff7a, () => this.restartGame(false));
+    makeVicBtn(GAME_W / 2 + 195, 570, 370, t().victory.menuBtn, GOLD, () => this.returnToCollectionMenu(false));
     this.attachFocusRing(c, 0);
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 400 });
@@ -2704,9 +2340,9 @@ export class HudScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ pause menu
   private buildPauseButton(mobile: boolean): void {
-    const bw = mobile ? 98 : 88;
-    const bh = mobile ? 36 : 30;
-    const c = this.add.container(344 + bw / 2, 47).setDepth(32).setVisible(false);
+    const bw = mobile ? 118 : 88;
+    const bh = mobile ? 72 : 30;
+    const c = this.add.container(344 + bw / 2, mobile ? 50 : 47).setDepth(32).setVisible(false);
     const bg = this.add.graphics();
     const draw = (hover: boolean) => {
       bg.clear();
@@ -2719,7 +2355,7 @@ export class HudScene extends Phaser.Scene {
     const lbl = this.add
       .text(0, 0, t().hud.pauseBtn, {
         fontFamily: FONT,
-        fontSize: mobile ? '13px' : '12px',
+        fontSize: this.fs(12, 21),
         fontStyle: 'bold',
         color: '#dff8ff',
       })
@@ -2754,94 +2390,27 @@ export class HudScene extends Phaser.Scene {
     c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
 
     const desktop = isNativeDesktop();
-    const pw = 420;
-    const ph = desktop ? 524 : 476;
-    const topShift = desktop ? -24 : 0;
+    const cx = GAME_W / 2;
     const panel = this.add.graphics();
-    panel.fillStyle(0x06131f, 0.96);
-    panel.fillRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
+    panel.fillStyle(0x06131f, 0.97);
+    panel.fillRoundedRect(cx - 460, 50, 920, desktop ? 640 : 550, 12);
     panel.lineStyle(2, CYAN, 0.85);
-    panel.strokeRoundedRect(GAME_W / 2 - pw / 2, GAME_H / 2 - ph / 2, pw, ph, 12);
+    panel.strokeRoundedRect(cx - 460, 50, 920, desktop ? 640 : 550, 12);
     c.add(panel);
+    this.glow(this.addText(c, cx, 94, t().pause.title, this.fs(36, 42), '#dff8ff'));
+    this.addText(c, cx, 140, t().hud.levelKills(this.gs.level, this.gs.kills), this.fs(16, 22), '#8fd6f0');
 
-    c.add(
-      this.glow(
-        this.add
-          .text(GAME_W / 2, GAME_H / 2 - 200 + topShift, t().pause.title, {
-            fontFamily: FONT,
-            fontSize: '34px',
-            color: '#dff8ff',
-          })
-          .setOrigin(0.5),
-      ),
-    );
-    c.add(
-      this.add
-        .text(GAME_W / 2, GAME_H / 2 - 164 + topShift, t().hud.levelKills(this.gs.level, this.gs.kills), {
-          fontFamily: FONT,
-          fontSize: '13px',
-          color: '#8fd6f0',
-        })
-        .setOrigin(0.5),
-    );
+    const btn = (col: -1 | 0 | 1, y: number, label: string, color: number, onClick: () => void) =>
+      this.makeButton(c, { x: cx + col * 218, y, w: col === 0 ? 856 : 420, h: 82, label, color, onClick }).txt;
 
-    const makePauseBtn = (y: number, label: string, color: number, onClick: () => void) => {
-      const bw = 300;
-      const bh = 42;
-      const b = this.add.container(GAME_W / 2, y);
-      const bg = this.add.graphics();
-      const draw = (hover: boolean) => {
-        bg.clear();
-        bg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.96);
-        bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
-        bg.lineStyle(hover ? 2 : 1.5, color, hover ? 1 : 0.78);
-        bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
-      };
-      draw(false);
-      const txt = this.add
-        .text(0, 0, label, {
-          fontFamily: FONT,
-          fontSize: '15px',
-          color: '#' + color.toString(16).padStart(6, '0'),
-        })
-        .setOrigin(0.5);
-      const z = this.add.zone(0, 0, bw, bh).setInteractive({ useHandCursor: true });
-      const idx = this.registerFocusItem(GAME_W / 2, y, bw, bh, draw, onClick);
-      this.bindHoverFocus(z, idx);
-      z.on('pointerout', () => {
-        if (this.focusIndex !== idx) draw(false);
-      });
-      z.on('pointerdown', onClick);
-      b.add([bg, txt, z]);
-      c.add(b);
-      return txt;
-    };
-
-    makePauseBtn(
-      GAME_H / 2 - 112 + topShift,
-      isTouchDevice() ? t().pause.resumeTouch : t().pause.resume,
-      CYAN,
-      () => this.resumeFromPause(),
-    );
-    makePauseBtn(GAME_H / 2 - 64 + topShift, t().pause.indexBtn, 0x38f2b8, () => this.showIndexModal('pause'));
-    const muted = sfx.isMuted();
-    this.pauseAudioBtnText = makePauseBtn(
-      GAME_H / 2 - 16 + topShift,
-      muted ? t().pause.audioMuted : t().pause.audioOn,
-      muted ? 0xff7a6b : 0x8fd6f0,
-      () => this.toggleAudio(),
-    );
-    const musicMuted = music.isMuted();
-    this.pauseMusicBtnText = makePauseBtn(
-      GAME_H / 2 + 32 + topShift,
-      musicMuted ? t().pause.musicOff : t().pause.musicOn,
-      musicMuted ? 0xff7a6b : 0x8fd6f0,
-      () => this.toggleMusic(),
-    );
-    this.pauseMusicBtnText.setAlpha(muted ? 0.55 : 1);
-    makePauseBtn(GAME_H / 2 + 80 + topShift, t().pause.saveBtn, 0x7fffff, () => this.showSaveModal('pause'));
-    makePauseBtn(GAME_H / 2 + 128 + topShift, t().pause.restart, 0xffd35a, () => this.restartFromPause());
-    makePauseBtn(GAME_H / 2 + 176 + topShift, t().pause.menuBtn, 0xc27bff, () => {
+    btn(0, 212, isTouchDevice() ? t().pause.resumeTouch : t().pause.resume, CYAN, () => this.resumeFromPause());
+    btn(-1, 314, t().pause.indexBtn, 0x38f2b8, () => this.showIndexModal('pause'));
+    btn(1, 314, t().pause.saveBtn, 0x7fffff, () => this.showSaveModal('pause'));
+    this.pauseAudioBtnText = btn(-1, 416, t().pause.audioOn, 0x8fd6f0, () => this.toggleAudio());
+    this.pauseMusicBtnText = btn(1, 416, t().pause.musicOn, 0x8fd6f0, () => this.toggleMusic());
+    this.refreshAudioLabel();
+    btn(-1, 518, t().pause.restart, 0xffd35a, () => this.restartFromPause());
+    btn(1, 518, t().pause.menuBtn, 0xc27bff, () => {
       this.paused = false;
       this.indexModalOpen = false;
       this.clearFocusItems();
@@ -2851,541 +2420,206 @@ export class HudScene extends Phaser.Scene {
       this.overlay = undefined;
       this.gs.returnToMenu();
     });
-    if (desktop) {
-      makePauseBtn(GAME_H / 2 + 224 + topShift, t().pause.quitBtn, 0xff7a6b, () => quitApp());
-    }
+    if (desktop) btn(0, 620, t().pause.quitBtn, 0xff7a6b, () => quitApp());
     this.attachFocusRing(c, 0);
   }
 
-  // ------------------------------------------------ Forerunner INDICE (Synergy Grimoire)
-  private showIndexModal(returnTo: 'hub' | 'pause' | 'levelUp' = this.indexModalReturnTo): void {
+  // ------------------------------------------------ INDICE a pagine: una pagina per archetipo
+  private showIndexModal(returnTo: 'hub' | 'pause' | 'levelUp' = this.indexModalReturnTo, focusOn: 'prev' | 'next' = 'next'): void {
     this.overlay?.destroy();
     this.clearFocusItems();
     this.pauseAudioBtnText = undefined;
     this.pauseMusicBtnText = undefined;
     this.indexModalReturnTo = returnTo;
     this.indexModalOpen = true;
-    const inRun = returnTo === 'pause' || returnTo === 'levelUp';
-    if (returnTo === 'hub') this.startScreenMode = 'index';
+    const inRun = returnTo !== 'hub';
+    if (!inRun) this.startScreenMode = 'index';
+
+    const INDEX_COL = 0x38f2b8;
+    const pages = GRIMOIRE_ARCHETYPES.length;
+    const arch = GRIMOIRE_ARCHETYPES[this.indexPage];
+    const archText = t().index.archetypes[arch.id];
 
     const c = this.add.container(0, 0).setDepth(160);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.86).setOrigin(0));
+    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x030b13, 0.98).setOrigin(0));
+    this.glow(this.addText(c, 50, 52, t().index.title, this.fs(30, 34), '#dffef5', { fontStyle: 'bold' }), '#38f2b8').setOrigin(0, 0.5);
 
-    const pw = 1140;
-    const ph = 620;
-    const px = GAME_W / 2 - pw / 2;
-    const py = GAME_H / 2 - ph / 2;
-    const INDEX_COL = 0x38f2b8;
-    const INDEX_HEX = '#38f2b8';
-
-    const panel = this.add.graphics();
-    panel.fillStyle(0x05111b, 0.97);
-    panel.fillRoundedRect(px, py, pw, ph, 12);
-    panel.lineStyle(2, INDEX_COL, 0.88);
-    panel.strokeRoundedRect(px, py, pw, ph, 12);
-    // Subtle top accent line
-    panel.fillStyle(INDEX_COL, 0.45);
-    panel.fillRect(px + 24, py + 2, pw - 48, 2);
-    c.add(panel);
-
-    c.add(
-      this.glow(
-        this.add
-          .text(GAME_W / 2, 82, t().index.title, {
-            fontFamily: FONT,
-            fontSize: '28px',
-            fontStyle: 'bold',
-            color: '#dffef5',
-          })
-          .setOrigin(0.5),
-        INDEX_HEX,
-      ),
-    );
-    c.add(
-      this.add
-        .text(GAME_W / 2, 109, t().index.subtitle, {
-          fontFamily: FONT,
-          fontSize: '12px',
-          color: '#8fd6f0',
-        })
-        .setOrigin(0.5),
-    );
-
-    const activeCount = GRIMOIRE_EVOLUTIONS.filter((e) => e.status === 'active').length;
-    const makeTab = (x: number, label: string, selected: boolean, onClick: () => void) => {
-      const tw = 270;
-      const th = 34;
-      const tb = this.add.container(x, 142);
-      const tbg = this.add.graphics();
-      const drawTab = (hover: boolean) => {
-        tbg.clear();
-        tbg.fillStyle(selected ? 0x103b38 : hover ? 0x0b2533 : 0x071722, 0.96);
-        tbg.fillRoundedRect(-tw / 2, -th / 2, tw, th, 7);
-        tbg.lineStyle(selected ? 2 : 1.3, selected ? INDEX_COL : hover ? CYAN : 0x2c4b5f, selected ? 1 : 0.8);
-        tbg.strokeRoundedRect(-tw / 2, -th / 2, tw, th, 7);
-      };
-      drawTab(false);
-      const txt = this.add
-        .text(0, 0, label, {
-          fontFamily: FONT,
-          fontSize: '13px',
-          fontStyle: 'bold',
-          color: selected ? INDEX_HEX : '#8aa8b8',
-        })
-        .setOrigin(0.5);
-      const z = this.add.zone(0, 0, tw, th).setInteractive({ useHandCursor: true });
-      const activateTab = () => {
-        sfx.playUpgradePick();
-        onClick();
-      };
-      const tabIdx = this.registerFocusItem(x, 142, tw, th, drawTab, activateTab);
-      this.bindHoverFocus(z, tabIdx);
-      z.on('pointerout', () => {
-        if (this.focusIndex !== tabIdx) drawTab(false);
+    const makeTab = (x: number, label: string, tab: 'evolutions' | 'archetypes') => {
+      const on = this.indexTab === tab;
+      this.makeButton(c, {
+        x,
+        y: 50,
+        w: 370,
+        h: 80,
+        label,
+        color: on ? INDEX_COL : 0x7f9caf,
+        fill: on ? 0x103b38 : 0x071722,
+        size: this.fs(17, 24),
+        onClick: () => {
+          if (on) return;
+          this.indexTab = tab;
+          sfx.playUpgradePick();
+          this.showIndexModal(returnTo);
+        },
       });
-      z.on('pointerdown', activateTab);
-      tb.add([tbg, txt, z]);
-      c.add(tb);
-      return tabIdx;
     };
+    const activeCount = GRIMOIRE_EVOLUTIONS.filter((e) => e.status === 'active').length;
+    makeTab(570, t().index.tabEvolutions(activeCount, GRIMOIRE_EVOLUTIONS.length), 'evolutions');
+    makeTab(960, t().index.tabArchetypes(pages), 'archetypes');
 
-    makeTab(GAME_W / 2 - 146, t().index.tabEvolutions(activeCount, GRIMOIRE_EVOLUTIONS.length), this.indexTab === 'evolutions', () => {
-      this.indexTab = 'evolutions';
-      this.showIndexModal(returnTo);
-    });
-    const archTabIdx = makeTab(GAME_W / 2 + 146, t().index.tabArchetypes(GRIMOIRE_ARCHETYPES.length), this.indexTab === 'archetypes', () => {
-      this.indexTab = 'archetypes';
-      this.showIndexModal(returnTo);
-    });
-    let indexInitialFocus = this.indexTab === 'archetypes' ? archTabIdx : 0;
+    this.addText(c, 50, 116, archText.name, this.fs(24, 30), arch.hex, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    const levelOf = (id: string) => (inRun ? (this.gs.upgradeLevels[id as WeaponId | PassiveId] ?? 0) : 0);
 
     if (this.indexTab === 'evolutions') {
-      const cw = 537;
-      const ch = 58;
-      const gapX = 18;
-      const gapY = 8;
-      const startX = px + 24;
-      const startY = 172;
-      const detailY = 584;
-      const detailW = pw - 48;
-      const detailH = 40;
-
-      const detailBg = this.add.graphics();
-      detailBg.fillStyle(0x040d15, 0.94);
-      detailBg.fillRoundedRect(GAME_W / 2 - detailW / 2, detailY - detailH / 2, detailW, detailH, 7);
-      detailBg.lineStyle(1.2, 0x26485a, 0.85);
-      detailBg.strokeRoundedRect(GAME_W / 2 - detailW / 2, detailY - detailH / 2, detailW, detailH, 7);
-      c.add(detailBg);
-
-      const detailText = this.add
-        .text(GAME_W / 2, detailY, t().index.detailHint, {
-          fontFamily: FONT,
-          fontSize: '12px',
-          color: '#b8dce8',
-          align: 'center',
-          wordWrap: { width: detailW - 28 },
-        })
-        .setOrigin(0.5);
-      c.add(detailText);
-
-      const updateDetail = (entry: (typeof GRIMOIRE_EVOLUTIONS)[number]) => {
-        const archName = t().index.archetypes[entry.archetype].name;
-        const evoName = getGrimoireEvoName(entry.weaponId);
-        const evoDesc = getGrimoireEvoDesc(entry.weaponId);
-        const colorHex = entry.status === 'coming_soon' ? '#9bb3c4' : '#ffd35a';
-        detailText.setText(`${evoName}  [${archName}]  —  ${evoDesc}`).setColor(colorHex);
-        detailText.setScale(1);
-        if (detailText.height > detailH - 6) {
-          detailText.setScale(Math.max(0.8, (detailH - 6) / detailText.height));
-        }
-      };
-
-      const cardRedraws: Map<string, (selected: boolean, hover: boolean) => void> = new Map();
-
-      GRIMOIRE_EVOLUTIONS.forEach((entry, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        const x = startX + col * (cw + gapX);
-        const y = startY + row * (ch + gapY);
-        const card = this.add.container(x, y);
-
-        const arch = getArchetypeMeta(entry.archetype);
-        const isActive = entry.status === 'active';
-        const wLv = inRun && isActive ? (this.gs.upgradeLevels[entry.weaponId as WeaponId] ?? 0) : 0;
-        const pLv = inRun && isActive ? (this.gs.upgradeLevels[entry.passiveId as PassiveId] ?? 0) : 0;
-        const evolved = inRun && isActive && Boolean(this.gs.evolvedWeapons[entry.weaponId as WeaponId]);
-        const ready =
-          isActive &&
-          !evolved &&
-          wLv >= BALANCE.upgrades.evolutionRequirements.weaponLevel &&
-          pLv >= BALANCE.upgrades.evolutionRequirements.passiveLevel;
-
-        const baseBorder = evolved ? GOLD : ready ? 0x5dff7a : isActive ? 0x2c5268 : 0x243442;
-        const baseFill = isActive ? (evolved ? 0x1e1909 : ready ? 0x0a2417 : 0x081a28) : 0x061019;
-
-        const bg = this.add.graphics();
-        const drawCard = (selected: boolean, hover: boolean) => {
-          bg.clear();
-          const border = selected || hover ? (isActive ? CYAN : 0x7ea2b8) : baseBorder;
-          bg.fillStyle(hover ? (isActive ? 0x0d283b : 0x0a1a27) : baseFill, isActive ? 0.95 : 0.78);
-          bg.fillRoundedRect(0, 0, cw, ch, 7);
-          bg.lineStyle(selected || evolved || ready ? 2 : 1.2, border, selected || hover ? 1 : isActive ? 0.9 : 0.65);
-          bg.strokeRoundedRect(0, 0, cw, ch, 7);
-          // Left archetype color strip
-          bg.fillStyle(arch.color, isActive ? 0.95 : 0.52);
-          bg.fillRect(0, 5, 4, ch - 10);
-        };
-        const isInitiallySelected = this.indexSelectedId === entry.weaponId;
-        drawCard(isInitiallySelected, false);
-        cardRedraws.set(entry.weaponId, drawCard);
-        card.add(bg);
-
-        // Weapon / Passive icon box
-        const drawIconBox = (bx: number, key: string, owned: boolean, pill?: string, pillColor?: string) => {
-          const boxG = this.add.graphics();
-          boxG.fillStyle(0x040d15, isActive ? 0.95 : 0.72);
-          boxG.fillRoundedRect(bx - 19, ch / 2 - 19, 38, 38, 6);
-          boxG.lineStyle(owned ? 1.8 : 1, evolved && pill === '★' ? GOLD : owned ? 0x5dff7a : 0x294456, owned ? 0.95 : 0.7);
-          boxG.strokeRoundedRect(bx - 19, ch / 2 - 19, 38, 38, 6);
-          card.add(boxG);
-          if (this.textures.exists(key)) {
-            const img = this.add.image(bx, ch / 2, key).setDisplaySize(30, 30);
-            if (!isActive) img.setAlpha(0.65);
-            card.add(img);
-          }
-          if (pill && pillColor) {
-            const pTxt = this.add
-              .text(bx + 17, ch / 2 + 17, pill, {
-                fontFamily: FONT,
-                fontSize: '9px',
-                fontStyle: 'bold',
-                color: pillColor,
-                backgroundColor: '#040c14',
-              })
-              .setOrigin(1, 1)
-              .setPadding(2, 0, 2, 0);
-            card.add(pTxt);
-          }
-        };
-
-        const wPill = evolved ? '★' : wLv >= 5 ? 'MAX' : wLv > 0 ? `L${wLv}` : undefined;
-        const wPillCol = evolved ? '#ffd35a' : wLv >= 5 ? '#5dff7a' : '#cfefff';
-        drawIconBox(30, GRIMOIRE_ICON_KEYS[entry.weaponId], wLv > 0, wPill, wPillCol);
-        card.add(
-          this.add
-            .text(59, ch / 2, '+', { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: isActive ? '#8fd6f0' : '#587082' })
-            .setOrigin(0.5),
-        );
-        const pPill = pLv > 0 ? `L${pLv}` : undefined;
-        drawIconBox(88, GRIMOIRE_ICON_KEYS[entry.passiveId], pLv > 0, pPill, '#5dff7a');
-        card.add(
-          this.add
-            .text(117, ch / 2, '=', { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: isActive ? '#ffd35a' : '#587082' })
-            .setOrigin(0.5),
-        );
-
-        // Badge top-right
-        let badgeLabel = t().index.archetypes[entry.archetype].name;
-        let badgeHex = arch.hex;
-        let badgeBg = 0x0b1f2c;
-        if (evolved) {
-          badgeLabel = t().index.badgeEvolved;
-          badgeHex = '#ffd35a';
-          badgeBg = 0x3a2e08;
-        } else if (ready) {
-          badgeLabel = t().index.badgeReady;
-          badgeHex = '#5dff7a';
-          badgeBg = 0x0b331b;
-        } else if (!isActive) {
-          badgeLabel = t().index.badgeComingSoon;
-          badgeHex = '#9bb3c4';
-          badgeBg = 0x16222e;
-        }
-        const badgeText = this.add
-          .text(cw - 14, 17, badgeLabel, {
-            fontFamily: FONT,
-            fontSize: '9px',
-            fontStyle: 'bold',
-            color: badgeHex,
-          })
-          .setOrigin(1, 0.5);
-        const bw = Math.ceil(badgeText.width + 12);
-        const bbg = this.add.graphics();
-        bbg.fillStyle(badgeBg, 0.95);
-        bbg.fillRoundedRect(cw - 14 - bw + 6, 8, bw, 18, 4);
-        bbg.lineStyle(1, Phaser.Display.Color.HexStringToColor(badgeHex).color, 0.7);
-        bbg.strokeRoundedRect(cw - 14 - bw + 6, 8, bw, 18, 4);
-        card.add([bbg, badgeText]);
-
-        // Evolved weapon name (top-left of text block)
-        const maxNameW = cw - 134 - bw - 18;
-        const evoNameTxt = this.add
-          .text(134, 17, getGrimoireEvoName(entry.weaponId), {
-            fontFamily: FONT,
-            fontSize: '13px',
-            fontStyle: 'bold',
-            color: isActive ? '#ffd35a' : '#9bb3c4',
-          })
-          .setOrigin(0, 0.5);
-        if (evoNameTxt.width > maxNameW) evoNameTxt.setScale(maxNameW / evoNameTxt.width);
-        card.add(evoNameTxt);
-
-        // Component names (bottom line)
-        const compStr = `${getGrimoireItemName(entry.weaponId)}  +  ${getGrimoireItemName(entry.passiveId)}`;
-        const maxCompW = cw - 148;
-        const compTxt = this.add
-          .text(134, 40, compStr, {
-            fontFamily: FONT,
-            fontSize: '11px',
-            color: isActive ? '#b8dce8' : '#6f8699',
-          })
-          .setOrigin(0, 0.5);
-        if (compTxt.width > maxCompW) compTxt.setScale(maxCompW / compTxt.width);
-        card.add(compTxt);
-
-        const selectEntry = (hover: boolean) => {
-          const prev = this.indexSelectedId;
-          this.indexSelectedId = entry.weaponId;
-          if (prev && prev !== entry.weaponId) cardRedraws.get(prev)?.(false, false);
-          drawCard(true, hover);
-          updateDetail(entry);
-        };
-
-        const z = this.add.zone(cw / 2, ch / 2, cw, ch).setInteractive({ useHandCursor: true });
-        const cardFocusIdx = this.registerFocusItem(
-          x + cw / 2,
-          y + ch / 2,
-          cw,
-          ch,
-          (focused) => drawCard(focused || this.indexSelectedId === entry.weaponId, focused),
-          () => {
-            sfx.playUpgradePick();
-            selectEntry(false);
-          },
-          () => selectEntry(false),
-        );
-        if (idx === 0 && !this.indexSelectedId) indexInitialFocus = cardFocusIdx;
-        if (isInitiallySelected) indexInitialFocus = cardFocusIdx;
-        this.bindHoverFocus(z, cardFocusIdx);
-        z.on('pointerout', () => {
-          if (this.focusIndex !== cardFocusIdx) {
-            drawCard(this.indexSelectedId === entry.weaponId, false);
-          }
-        });
-        z.on('pointerdown', () => {
-          sfx.playUpgradePick();
-          selectEntry(false);
-        });
-        card.add(z);
-
-        if (isInitiallySelected) updateDetail(entry);
-        c.add(card);
+      this.addText(c, 1230, 116, t().index.evoRule, this.fs(16, 22), '#8fd6f0').setOrigin(1, 0.5);
+      arch.weapons.forEach((wId, i) => {
+        const entry = GRIMOIRE_EVOLUTIONS.find((e) => e.weaponId === wId);
+        if (entry) this.drawEvolutionCard(c, 50, 144 + i * 158, entry, arch.color, levelOf(entry.weaponId), levelOf(entry.passiveId), inRun);
       });
     } else {
-      // Tab 2: 4 Archetype Sets (2x2 grid)
-      const cw = 537;
-      const ch = 198;
-      const gapX = 18;
-      const gapY = 14;
-      const startX = px + 24;
-      const startY = 182;
-
-      GRIMOIRE_ARCHETYPES.forEach((arch, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        const x = startX + col * (cw + gapX);
-        const y = startY + row * (ch + gapY);
-        const card = this.add.container(x, y);
-        const aText = t().index.archetypes[arch.id];
-
-        const ownedCount = inRun
-          ? arch.weapons.filter((wId) => {
-              const entry = GRIMOIRE_EVOLUTIONS.find((e) => e.weaponId === wId);
-              return entry?.status === 'active' && (this.gs.upgradeLevels[wId as WeaponId] ?? 0) > 0;
-            }).length
-          : 0;
-
-        const bg = this.add.graphics();
-        bg.fillStyle(0x071723, 0.94);
-        bg.fillRoundedRect(0, 0, cw, ch, 9);
-        bg.lineStyle(1.6, arch.color, 0.8);
-        bg.strokeRoundedRect(0, 0, cw, ch, 9);
-        bg.fillStyle(arch.color, 0.92);
-        bg.fillRect(0, 8, 5, ch - 16);
-        card.add(bg);
-
-        card.add(
-          this.add
-            .text(20, 26, aText.name, {
-              fontFamily: FONT,
-              fontSize: '18px',
-              fontStyle: 'bold',
-              color: arch.hex,
-            })
-            .setOrigin(0, 0.5),
-        );
-        if (inRun) {
-          card.add(
-            this.add
-              .text(146, 26, t().index.ownedCount(ownedCount, 3), {
-                fontFamily: FONT,
-                fontSize: '11px',
-                fontStyle: 'bold',
-                color: ownedCount > 0 ? '#5dff7a' : '#8fa6b8',
-              })
-              .setOrigin(0, 0.5),
-          );
-        }
-
-        let pillLabel = t().index.badgeActive;
-        let pillHex = '#8fd6f0';
-        let pillBg = 0x0b1f2c;
-        let pillBorder = 0x3b667d;
-        if (inRun && ownedCount >= 3) {
-          pillLabel = `★ SET 3/3`;
-          pillHex = arch.hex;
-          pillBg = 0x162b38;
-          pillBorder = arch.color;
-        } else if (inRun && ownedCount >= 2) {
-          pillLabel = `SET 2/3`;
-          pillHex = arch.hex;
-          pillBg = 0x112230;
-          pillBorder = arch.color;
-        }
-        const stepTxt = this.add
-          .text(cw - 16, 26, pillLabel, {
-            fontFamily: FONT,
-            fontSize: '9.5px',
-            fontStyle: 'bold',
-            color: pillHex,
-          })
-          .setOrigin(1, 0.5);
-        const sw = Math.ceil(stepTxt.width + 12);
-        const sbg = this.add.graphics();
-        sbg.fillStyle(pillBg, 0.95);
-        sbg.fillRoundedRect(cw - 16 - sw + 6, 16, sw, 20, 4);
-        sbg.lineStyle(1, pillBorder, 0.85);
-        sbg.strokeRoundedRect(cw - 16 - sw + 6, 16, sw, 20, 4);
-        card.add([sbg, stepTxt]);
-
-        // 3 weapon chips across the card
-        const chipW = 160;
-        const chipH = 44;
-        const chipGap = 10;
-        arch.weapons.forEach((wId, wi) => {
-          const cx = 19 + wi * (chipW + chipGap);
-          const cy = 50;
-          const evoEntry = GRIMOIRE_EVOLUTIONS.find((e) => e.weaponId === wId);
-          const isAct = evoEntry?.status === 'active';
-          const lv = inRun && isAct ? (this.gs.upgradeLevels[wId as WeaponId] ?? 0) : 0;
-
-          const cg = this.add.graphics();
-          cg.fillStyle(lv > 0 ? 0x0d2b20 : 0x050e17, isAct ? 0.95 : 0.75);
-          cg.fillRoundedRect(cx, cy, chipW, chipH, 6);
-          cg.lineStyle(lv > 0 ? 1.6 : 1, lv > 0 ? 0x5dff7a : isAct ? 0x2c4c60 : 0x233240, isAct ? 0.9 : 0.65);
-          cg.strokeRoundedRect(cx, cy, chipW, chipH, 6);
-          card.add(cg);
-
-          const iconKey = GRIMOIRE_ICON_KEYS[wId];
-          if (this.textures.exists(iconKey)) {
-            const img = this.add.image(cx + 21, cy + chipH / 2, iconKey).setDisplaySize(28, 28);
-            if (!isAct) img.setAlpha(0.65);
-            card.add(img);
-          }
-
-          const wName = this.add
-            .text(cx + 41, cy + chipH / 2, getGrimoireItemName(wId), {
-              fontFamily: FONT,
-              fontSize: '10px',
-              fontStyle: 'bold',
-              color: lv > 0 ? '#5dff7a' : isAct ? '#cfefff' : '#859bab',
-              wordWrap: { width: chipW - 47 },
-            })
-            .setOrigin(0, 0.5);
-          if (wName.height > chipH - 8) wName.setScale((chipH - 8) / wName.height);
-          card.add(wName);
-        });
-
-        // 2/3 and 3/3 tier bonus lines
-        const drawTierRow = (ty: number, tag: string, desc: string, unlocked: boolean) => {
-          const tg = this.add.graphics();
-          tg.fillStyle(unlocked ? arch.color : 0x040d15, unlocked ? 0.16 : 0.9);
-          tg.fillRoundedRect(19, ty, cw - 38, 40, 6);
-          tg.lineStyle(unlocked ? 1.5 : 1, arch.color, unlocked ? 0.95 : 0.35);
-          tg.strokeRoundedRect(19, ty, cw - 38, 40, 6);
-          tg.fillStyle(arch.color, unlocked ? 0.38 : 0.2);
-          tg.fillRoundedRect(25, ty + 9, 36, 22, 4);
-          card.add(tg);
-          card.add(
-            this.add
-              .text(43, ty + 20, tag, {
-                fontFamily: FONT,
-                fontSize: '11px',
-                fontStyle: 'bold',
-                color: unlocked ? '#ffffff' : arch.hex,
-              })
-              .setOrigin(0.5),
-          );
-          const dTxt = this.add
-            .text(70, ty + 20, desc, {
-              fontFamily: FONT,
-              fontSize: '11px',
-              color: unlocked ? '#f0fbff' : '#cfe2ed',
-              wordWrap: { width: cw - 102 },
-            })
-            .setOrigin(0, 0.5);
-          if (dTxt.height > 34) dTxt.setScale(34 / dTxt.height);
-          card.add(dTxt);
-        };
-
-        drawTierRow(105, t().index.tier2Label, aText.tier2, inRun && ownedCount >= 2);
-        drawTierRow(150, t().index.tier3Label, aText.tier3, inRun && ownedCount >= 3);
-
-        c.add(card);
+      const owned = arch.weapons.filter((w) => levelOf(w) > 0).length;
+      if (inRun) {
+        this.addText(c, 1230, 116, t().index.ownedCount(owned, 3), this.fs(16, 22), owned > 0 ? '#5dff7a' : '#8fa6b8').setOrigin(1, 0.5);
+      }
+      arch.weapons.forEach((wId, i) => {
+        const x = 50 + i * 400;
+        const lv = levelOf(wId);
+        const g = this.add.graphics();
+        g.fillStyle(lv > 0 ? 0x0d2b20 : 0x071723, 0.96);
+        g.fillRoundedRect(x, 150, 380, 140, 10);
+        g.lineStyle(2, lv > 0 ? 0x5dff7a : arch.color, lv > 0 ? 1 : 0.6);
+        g.strokeRoundedRect(x, 150, 380, 140, 10);
+        c.add([g, this.add.image(x + 66, 220, GRIMOIRE_ICON_KEYS[wId]).setDisplaySize(80, 80)]);
+        this.addText(c, x + 124, 220, getGrimoireItemName(wId), this.fs(18, 24), lv > 0 ? '#5dff7a' : '#dff2fb', {
+          align: 'left',
+          fontStyle: 'bold',
+          wordWrap: { width: 244 },
+        }).setOrigin(0, 0.5);
       });
+      const tierRow = (y: number, tag: string, desc: string, on: boolean) => {
+        const g = this.add.graphics();
+        g.fillStyle(on ? arch.color : 0x071723, on ? 0.18 : 0.96);
+        g.fillRoundedRect(50, y, 1180, 130, 10);
+        g.lineStyle(on ? 3 : 1.5, arch.color, on ? 1 : 0.45);
+        g.strokeRoundedRect(50, y, 1180, 130, 10);
+        c.add(g);
+        this.addText(c, 120, y + 65, tag, this.fs(30, 36), on ? '#ffffff' : arch.hex, { fontStyle: 'bold' });
+        this.addText(c, 196, y + 65, desc, this.fs(20, 26), on ? '#f0fbff' : '#cfe2ed', {
+          align: 'left',
+          wordWrap: { width: 1010 },
+        }).setOrigin(0, 0.5);
+      };
+      tierRow(310, t().index.tier2Label, archText.tier2, owned >= 2);
+      tierRow(460, t().index.tier3Label, archText.tier3, owned >= 3);
     }
 
-    // Bottom back button
-    const bbw = 230;
-    const bbh = 36;
-    const backBtn = this.add.container(GAME_W / 2, 640);
-    const bbg = this.add.graphics();
-    const drawBack = (hover: boolean) => {
-      bbg.clear();
-      bbg.fillStyle(hover ? 0x123a52 : 0x0a2232, 0.96);
-      bbg.fillRoundedRect(-bbw / 2, -bbh / 2, bbw, bbh, 7);
-      bbg.lineStyle(hover ? 2 : 1.5, CYAN, hover ? 1 : 0.85);
-      bbg.strokeRoundedRect(-bbw / 2, -bbh / 2, bbw, bbh, 7);
-    };
-    drawBack(false);
-    const bTxt = this.add
-      .text(
-        0,
-        0,
-        returnTo === 'hub'
-          ? t().index.backHubBtn
-          : returnTo === 'levelUp'
-            ? t().index.backLevelUpBtn
-            : t().index.backBtn,
-        {
-          fontFamily: FONT,
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#8fd6f0',
-        },
-      )
-      .setOrigin(0.5);
-    const bz = this.add.zone(0, 0, bbw, bbh).setInteractive({ useHandCursor: true });
-    const backIdx = this.registerFocusItem(GAME_W / 2, 640, bbw, bbh, drawBack, () => this.closeIndexModal());
-    this.bindHoverFocus(bz, backIdx);
-    bz.on('pointerout', () => {
-      if (this.focusIndex !== backIdx) drawBack(false);
+    const fy = 660;
+    this.makeButton(c, {
+      x: 200,
+      y: fy,
+      w: 300,
+      h: 80,
+      label: returnTo === 'hub' ? t().index.backHubBtn : returnTo === 'levelUp' ? t().index.backLevelUpBtn : t().index.backBtn,
+      color: CYAN,
+      onClick: () => this.closeIndexModal(),
     });
-    bz.on('pointerdown', () => this.closeIndexModal());
-    backBtn.add([bbg, bTxt, bz]);
-    c.add(backBtn);
-    this.attachFocusRing(c, indexInitialFocus);
+    const prev = this.makeButton(c, { x: 500, y: fy, w: 130, h: 80, label: '◀', color: INDEX_COL, size: this.fs(26, 34), onClick: () => this.flipIndexPage(-1) });
+    this.addText(c, 730, fy, `${this.indexPage + 1}/${pages} · ${archText.name}`, this.fs(20, 26), arch.hex, { fontStyle: 'bold' });
+    const next = this.makeButton(c, { x: 960, y: fy, w: 130, h: 80, label: '▶', color: INDEX_COL, size: this.fs(26, 34), onClick: () => this.flipIndexPage(1) });
+    this.attachFocusRing(c, focusOn === 'prev' ? prev.idx : next.idx);
+  }
+
+  /** Scheda evoluzione a tutta larghezza: arma + passivo = evoluzione, con descrizione sempre visibile. */
+  private drawEvolutionCard(
+    c: Phaser.GameObjects.Container,
+    x: number,
+    y: number,
+    entry: (typeof GRIMOIRE_EVOLUTIONS)[number],
+    accent: number,
+    wLv: number,
+    pLv: number,
+    inRun: boolean,
+  ): void {
+    const w = 1180;
+    const h = 146;
+    const isActive = entry.status === 'active';
+    const evolved = inRun && isActive && Boolean(this.gs.evolvedWeapons[entry.weaponId as WeaponId]);
+    const req = BALANCE.upgrades.evolutionRequirements;
+    const ready = isActive && !evolved && wLv >= req.weaponLevel && pLv >= req.passiveLevel;
+
+    const card = this.add.container(x, y);
+    const g = this.add.graphics();
+    g.fillStyle(evolved ? 0x1e1909 : ready ? 0x0a2417 : 0x081a28, 0.96);
+    g.fillRoundedRect(0, 0, w, h, 10);
+    g.lineStyle(evolved || ready ? 3 : 1.5, evolved ? GOLD : ready ? 0x5dff7a : 0x2c5268, 1);
+    g.strokeRoundedRect(0, 0, w, h, 10);
+    g.fillStyle(accent, 0.95);
+    g.fillRect(0, 10, 6, h - 20);
+    card.add(g);
+
+    const iconBox = (bx: number, key: string, lv: number, pill: string) => {
+      g.fillStyle(0x040d15, 0.95);
+      g.fillRoundedRect(bx - 44, h / 2 - 44, 88, 88, 8);
+      g.lineStyle(lv > 0 ? 2.5 : 1.2, lv > 0 ? 0x5dff7a : 0x294456, 1);
+      g.strokeRoundedRect(bx - 44, h / 2 - 44, 88, 88, 8);
+      card.add(this.add.image(bx, h / 2, key).setDisplaySize(68, 68));
+      if (lv > 0) {
+        this.addText(card, bx + 44, h / 2 + 46, pill, this.fs(15, 22), pill === '★' ? GOLD_HEX : '#5dff7a', {
+          fontStyle: 'bold',
+          backgroundColor: '#040c14',
+          padding: { x: 4, y: 0 },
+        }).setOrigin(1, 1);
+      }
+    };
+    iconBox(70, GRIMOIRE_ICON_KEYS[entry.weaponId], wLv, evolved ? '★' : wLv >= 5 ? 'MAX' : `L${wLv}`);
+    this.addText(card, 134, h / 2, '+', '30px', '#8fd6f0', { fontStyle: 'bold' });
+    iconBox(198, GRIMOIRE_ICON_KEYS[entry.passiveId], pLv, `L${pLv}`);
+
+    const tx = 268;
+    // Il prefisso "EVOLUZIONE:" qui è ridondante
+    const desc = getGrimoireEvoDesc(entry.weaponId).replace(/^[^:]{1,12}: /, '');
+    const left = { align: 'left' };
+    this.addText(card, tx, 28, getGrimoireEvoName(entry.weaponId), this.fs(22, 28), GOLD_HEX, { align: 'left', fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.addText(
+      card,
+      tx,
+      60,
+      `${getGrimoireItemName(entry.weaponId)} + ${getGrimoireItemName(entry.passiveId)}`,
+      this.fs(16, 22),
+      '#8fd6f0',
+      left,
+    ).setOrigin(0, 0.5);
+    this.addText(card, tx, 80, desc.charAt(0).toUpperCase() + desc.slice(1), this.fs(18, 24), '#dbeef7', {
+      align: 'left',
+      wordWrap: { width: w - tx - 20 },
+    }).setOrigin(0, 0);
+
+    if (evolved || ready || !isActive) {
+      this.addText(
+        card,
+        w - 20,
+        28,
+        evolved ? t().index.badgeEvolved : ready ? t().index.badgeReady : t().index.badgeComingSoon,
+        this.fs(16, 22),
+        evolved ? GOLD_HEX : ready ? '#5dff7a' : '#9bb3c4',
+        { fontStyle: 'bold' },
+      ).setOrigin(1, 0.5);
+    }
+    c.add(card);
+  }
+
+  /** Cambia pagina dell'Indice; con `crossTabs` (LB/RB) a fine scheda passa all'altra. */
+  private flipIndexPage(dir: 1 | -1, crossTabs = false): void {
+    const pages = GRIMOIRE_ARCHETYPES.length;
+    const raw = this.indexPage + dir;
+    if (crossTabs && (raw < 0 || raw >= pages)) {
+      this.indexTab = this.indexTab === 'evolutions' ? 'archetypes' : 'evolutions';
+    }
+    this.indexPage = (raw + pages) % pages;
+    this.indexSwipeStart = null;
+    sfx.playUiMove();
+    this.showIndexModal(this.indexModalReturnTo, dir < 0 ? 'prev' : 'next');
   }
 
   private closeIndexModal(): void {
@@ -3458,11 +2692,11 @@ export class HudScene extends Phaser.Scene {
       this.musicText.setAlpha(muted ? 0.55 : 1);
     }
     if (this.pauseAudioBtnText) {
-      this.pauseAudioBtnText.setText(muted ? t().pause.audioMuted : t().pause.audioOn);
+      this.pauseAudioBtnText.setText(touchLabel(muted ? t().pause.audioMuted : t().pause.audioOn));
       this.pauseAudioBtnText.setColor(muted ? '#ff7a6b' : '#8fd6f0');
     }
     if (this.pauseMusicBtnText) {
-      this.pauseMusicBtnText.setText(musicMuted ? t().pause.musicOff : t().pause.musicOn);
+      this.pauseMusicBtnText.setText(touchLabel(musicMuted ? t().pause.musicOff : t().pause.musicOn));
       this.pauseMusicBtnText.setColor(musicMuted ? '#ff7a6b' : '#8fd6f0');
       this.pauseMusicBtnText.setAlpha(muted ? 0.55 : 1);
     }
@@ -3581,14 +2815,19 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (this.startPending) {
-      if (this.startScreenMode === 'roster' || this.startScreenMode === 'save') {
-        this.showStartOverlay();
-      }
+      this.startScreenBack();
       return;
     }
     if (!this.gameOverActive && !this.onPick && !this.testMenuOpen) {
       this.togglePause();
     }
+  }
+
+  /** Risale di un livello nelle schermate iniziali: personaggi -> campagne -> menu. */
+  private startScreenBack(): void {
+    if (this.startScreenMode === 'save') this.closeSaveModal();
+    else if (this.startScreenMode === 'roster') this.showCampaignSelect();
+    else if (this.startScreenMode !== 'hub') this.showStartOverlay();
   }
 
   private handleGamepadAction(action: GamepadAction): void {
@@ -3603,9 +2842,7 @@ export class HudScene extends Phaser.Scene {
       if (action === 'back' || action === 'index') {
         this.closeIndexModal();
       } else if (action === 'tabPrev' || action === 'tabNext') {
-        this.indexTab = this.indexTab === 'evolutions' ? 'archetypes' : 'evolutions';
-        sfx.playUpgradePick();
-        this.showIndexModal(this.indexModalReturnTo);
+        this.flipIndexPage(action === 'tabNext' ? 1 : -1, true);
       } else if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
         this.moveFocusDir(action);
       } else if (action === 'confirm') {
@@ -3641,8 +2878,7 @@ export class HudScene extends Phaser.Scene {
 
     if (this.startPending) {
       if (action === 'back') {
-        if (this.startScreenMode === 'save') this.closeSaveModal();
-        else if (this.startScreenMode === 'roster') this.showStartOverlay();
+        this.startScreenBack();
       } else if (action === 'index' && this.startScreenMode === 'hub') {
         this.showIndexModal('hub');
       } else if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
@@ -3693,13 +2929,18 @@ export class HudScene extends Phaser.Scene {
       this.toggleMusic();
       return;
     }
+    if (this.indexModalOpen) {
+      if (ev.key === 'Escape' || ev.key === 'i' || ev.key === 'I') this.closeIndexModal();
+      else if (ev.key === 'ArrowLeft') this.flipIndexPage(-1);
+      else if (ev.key === 'ArrowRight') this.flipIndexPage(1);
+      else if (ev.key === 'ArrowUp') this.moveFocusDir('up');
+      else if (ev.key === 'ArrowDown') this.moveFocusDir('down');
+      else if (ev.key === 'Enter' || ev.key === ' ') this.activateFocused();
+      return;
+    }
     if (this.paused) {
       if (this.saveModalOpen) {
         if (ev.key === 'Escape') this.closeSaveModal();
-        return;
-      }
-      if (this.indexModalOpen) {
-        if (ev.key === 'Escape' || ev.key === 'i' || ev.key === 'I') this.closeIndexModal();
         return;
       }
       if (ev.key === 'i' || ev.key === 'I') {
@@ -3725,21 +2966,11 @@ export class HudScene extends Phaser.Scene {
       }
     }
     if (this.startPending) {
-      if (this.startScreenMode === 'index') {
-        if (ev.key === 'Escape' || ev.key === 'i' || ev.key === 'I') this.closeIndexModal();
-      } else if (this.startScreenMode === 'roster' || this.startScreenMode === 'save') {
-        if (ev.key === 'Escape') this.showStartOverlay();
-      } else if (ev.key === 'i' || ev.key === 'I') {
-        this.showIndexModal('hub');
-      } else if (ev.key === 'Enter' || ev.key === ' ') {
-        this.dismissStart();
-      }
-      return;
-    }
-    if (this.indexModalOpen && this.indexModalReturnTo === 'levelUp') {
-      if (ev.key === 'Escape' || ev.key === 'i' || ev.key === 'I') {
-        this.closeIndexModal();
-      }
+      const arrows: Record<string, NavDir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+      if (arrows[ev.key]) this.moveFocusDir(arrows[ev.key]);
+      else if (ev.key === 'Escape') this.startScreenBack();
+      else if (ev.key === 'Enter' || ev.key === ' ') this.activateFocused();
+      else if ((ev.key === 'i' || ev.key === 'I') && this.startScreenMode === 'hub') this.showIndexModal('hub');
       return;
     }
     if (this.onPick) {

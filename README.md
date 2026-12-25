@@ -5,17 +5,18 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
 > **Disclaimer:** Questo progetto è un **passatempo personale senza scopo di lucro**, creato esclusivamente per divertimento e apprendimento. Non ha alcuna finalità commerciale e non è affiliato, sponsorizzato o approvato da Microsoft, 343 Industries o Halo Studios. Tutti i marchi e i riferimenti citati appartengono ai rispettivi proprietari.
 
 **Gioca online (versione standard):** https://fragar8.github.io/chief-survivors/ *(modalità produzione, senza menu/preset di test)*
-**Versione con ambienti di test (`?test=1`):** https://fragar8.github.io/chief-survivors/?test=1 *(abilita i preset rapidi nell'Hub e il menu `[T] TEST`)*
+**Versione di prova (`?test=1`, branch `v3-collection`):** https://fragar8.github.io/chief-survivors/?test=1 *(abilita i preset rapidi nell'Hub e il menu `[T] TEST`)*
 
 ## Caratteristiche della Collection (condivise)
-- Hub **Collection** multi-campagna pensato per raccogliere Halo 1, Halo 2 e Halo 3 in un'unica app
+- Menu iniziale con **CAMPAGNE**, **POTENZIAMENTI**, **INDICE** e **SALVATAGGIO**. Per giocare: **Campagne** → Halo 1 / Halo 2 / Halo 3 → **personaggio** → **Inizia missione** (Halo 2 e Halo 3 sono visibili ma *in arrivo*)
+- **Potenziamenti permanenti** acquistabili con i crediti guadagnati in partita: Salute, Scudo, Danno, Velocità, Raccolta ed Esperienza, 5 livelli ciascuno, validi per tutti i personaggi
 - **Lista Personaggi** dedicata:
   - **Master Chief** *(sbloccato di default)*: fucile `MA5`, ricarica scudo più rapida (`-15%` attesa, `+10%` velocità)
   - **Arbiter** *(oscurato e bloccato finché non si completa la campagna Halo 1)*: `Lama Energetica`, maggiore velocità/scudo e **Mimetizzazione Attiva** (`2.5s` invisibile, immune ai contatti, `+25%` velocità alla rottura dello scudo)
 - **Salvataggio persistente** (`localStorage`, chiave `chief_survivors_save`) in formato JSON con crediti totali, personaggi sbloccati, campagne completate, potenziamenti permanenti, record uccisioni e miglior tempo + pulsante diretto **`SALVA ORA (LOCALE)`** (aggiorna subito i record anche da Pausa) e **Esporta / Importa codice JSON** tramite modale HTML in-app (`#save-json-modal`)
 - Mappa sci-fi procedurale a scorrimento infinito con HUD in stile visore (tema colore dinamico per personaggio) e radar *Motion Tracker*
 - Arsenale condiviso: **12 armi attive Halo** con **12 Evoluzioni** al livello 5, **12 passivi** (inclusi Critico, Cooldown, Armatura e Durata) e **4 Set di Archetipo** (`Cinetico`, `Plasma`, `Pesante`, `Tech` con bonus `2/3` e `3/3`) sull'inventario `6×2`
-- **INDICE (grimorio sinergie)** accessibile da **menu iniziale (Hub Collection)**, **Menu Pausa** e **schermata Level Up** (`◈ INDICE [I]`, accanto a **`SALTA SCELTA [X]`**): griglia unica con tutte e **12 le evoluzioni attive** con stato live in partita e tab dedicato ai **4 Set di Archetipo** (`Cinetico`, `Plasma`, `Pesante`, `Tech` con indicatori live `ATTIVO` / `SET 2/3` / `★ SET 3/3`)
+- **INDICE (grimorio sinergie)** accessibile da **menu iniziale (Hub Collection)**, **Menu Pausa** e **schermata Level Up** (`◈ INDICE [I]`, accanto a **`SALTA SCELTA [X]`**): diviso in pagine per archetipo: 4 pagine da 3 **evoluzioni** con stato live in partita e 4 pagine per i **Set di Archetipo** (`Cinetico`, `Plasma`, `Pesante`, `Tech` con indicatori live `ATTIVO` / `SET 2/3` / `★ SET 3/3`)
 - Audio procedurale sintetizzato via Web Audio API + musica 8-bit in loop (`public/assets/music/theme.mp3`, toggle separato `[N]`, attenuazione/filtro automatico in Pausa e Level Up)
 - Localizzazione automatica **IT / EN** in base alla lingua del browser
 - Supporto **desktop, mobile e gamepad / Steam Deck** (joystick touch flottante, zoom adattivo con targeting limitato allo schermo visibile, navigazione spaziale 2D dei menu con anello di focus visivo e fix touchscreen SteamOS, pulsante schermo intero, menu pausa e ottimizzazioni particellari sui Flood)
@@ -38,13 +39,13 @@ Slot predisposto in `src/campaigns/index.ts`.
 Slot predisposto in `src/campaigns/index.ts`.
 
 ## Comandi
-- **Desktop:** `WASD` / Frecce per muoversi · `1` / `2` / `3` o clic per i potenziamenti · `X` per saltare la scelta al Level Up · `P` / `ESC` per la pausa · `I` (in Hub, Pausa o Level Up) per l'**INDICE** · `M` per audio globale on/muto · `N` per musica on/off · `R` per ricominciare · `T` per il menu test (in dev o con `?test=1`)
-- **Gamepad / Steam Deck:** `Stick sinistro / D-Pad` per muoversi e navigare nei menu 2D · `A` conferma · `B` indietro/chiudi · `X` salta scelta (Level Up) o ricomincia (fine partita) · `Y` apre/chiude l'**INDICE** · `LB` / `RB` cambia tab nell'Indice · `Start` pausa/riprendi
-- **Mobile:** trascina ovunque per il joystick flottante · tocca carte e pulsanti per potenziamenti, pausa, audio e schermo intero
+- **Desktop:** `WASD` / Frecce per muoversi · `1` / `2` / `3` o clic per i potenziamenti · `X` per saltare la scelta al Level Up · `P` / `ESC` per la pausa · `I` (in Hub, Pausa o Level Up) per l'**INDICE** · Frecce + `Invio` / `ESC` nei menu iniziali e nell'Indice (`←` / `→` cambia pagina) · `M` per audio globale on/muto · `N` per musica on/off · `R` per ricominciare · `T` per il menu test (in dev o con `?test=1`)
+- **Gamepad / Steam Deck:** `Stick sinistro / D-Pad` per muoversi e navigare nei menu 2D · `A` conferma · `B` indietro/chiudi · `X` salta scelta (Level Up) o ricomincia (fine partita) · `Y` apre/chiude l'**INDICE** · `LB` / `RB` cambia pagina nell'Indice · `Start` pausa/riprendi
+- **Mobile:** trascina ovunque per il joystick flottante · tocca carte e pulsanti per potenziamenti, pausa, audio e schermo intero · scorri in orizzontale per sfogliare l'**INDICE**
 
 ## Branch e Pubblicazione
-- **`main`**: versione pubblicata automaticamente su GitHub Pages (sia `https://fragar8.github.io/chief-survivors/` standard sia `https://fragar8.github.io/chief-survivors/?test=1` con strumenti di test).
-- **`v3-collection`**: branch di sviluppo attivo della Collection (periodicamente unito in `main` per la pubblicazione).
+- **`main`**: versione pubblica, su `https://fragar8.github.io/chief-survivors/`.
+- **`v3-collection`**: branch di sviluppo attivo, su `https://fragar8.github.io/chief-survivors/?test=1` con gli strumenti di test. Va unito in `main` per arrivare al link pubblico.
 - Tag storici: **`v1-classic`** (vecchia versione v1) e **`v2-halo1`** (snapshot solo Halo 1 pre-Collection).
 
 ## Sviluppo locale
@@ -62,4 +63,4 @@ Per la roadmap di sviluppo (`v3-collection`: 12 armi/passivi/evoluzioni Halo, 4 
 Per il piano di porting multi-piattaforma (**Windows `.exe`**, **Linux / SteamOS / Steam Deck `.AppImage`** e **Android `.apk`**) consulta [PORTING_PLAN.md](PORTING_PLAN.md).
 
 ## Deploy su GitHub Pages
-Il workflow `.github/workflows/deploy-pages.yml` compila e pubblica automaticamente `dist/` su GitHub Pages a ogni push sul branch **`main`**.
+Il workflow `.github/workflows/deploy-pages.yml` pubblica le due versioni a ogni push su **`main`** o **`v3-collection`**: `main` alla radice e `v3-collection` in `/v3/`, dove `?test=1` porta in automatico. I salvataggi del browser sono condivisi tra le due versioni.

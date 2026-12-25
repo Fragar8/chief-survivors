@@ -25,6 +25,7 @@ import { getTestPreset, type TestPresetId } from '../testPresets';
 import { getCampaign, type CampaignConfig, type CampaignId } from '../campaigns/index';
 import { getCharacter, type CharacterConfig, type CharacterId } from '../characters';
 import { isCharacterUnlocked, recordMatchEnd } from '../saveManager';
+import { getMetaBonuses } from '../metaUpgrades';
 import { WorldDrops } from '../systems/WorldDrops';
 import { ExtraWeapons } from '../systems/ExtraWeapons';
 import { ArsenalWeapons } from '../systems/ArsenalWeapons';
@@ -222,6 +223,7 @@ export class GameScene extends Phaser.Scene {
     armorPct: 0,
     durationMul: 1,
   };
+  private xpMul = 1;
   private speedBoostMul = 1;
   private speedBoostUntil = 0;
   private lastHeavyCdrAt = -9999;
@@ -259,11 +261,6 @@ export class GameScene extends Phaser.Scene {
     this.forceShowStart = Boolean(data?.showStart);
 
     const cs = this.character.baseStats;
-    this.maxHp = cs.maxHp;
-    this.hp = cs.maxHp;
-    this.maxShield = cs.maxShield;
-    this.shield = cs.maxShield;
-    this.shieldRegen = BALANCE.player.shieldRegen * cs.shieldRegenMul;
     this.shieldDelayMs = Math.round(SHIELD_DELAY * cs.shieldDelayMul);
     this.lastDamageAt = -this.shieldDelayMs;
     this.camoRemainingMs = 0;
@@ -296,20 +293,7 @@ export class GameScene extends Phaser.Scene {
     this.evolvedWeapons = {};
     this.lastChangedItemId = null;
     this.inventoryVersion++;
-    this.stats = {
-      speed: BALANCE.player.speed * cs.speedMul,
-      fireRate: BALANCE.player.fireRate,
-      damageMul: BALANCE.player.damageMul + cs.damageMulBonus,
-      projectiles: BALANCE.player.projectiles,
-      magnet: BALANCE.player.magnet,
-      areaMul: BALANCE.player.areaMul,
-      critChance: BALANCE.player.critChance + cs.critChanceBonus,
-      critMul: BALANCE.player.critMul,
-      cooldownMul: BALANCE.player.cooldownMul,
-      armorFlat: BALANCE.player.armorFlat,
-      armorPct: BALANCE.player.armorPct,
-      durationMul: BALANCE.player.durationMul,
-    };
+    this.resetBaseStats();
     this.speedBoostMul = 1;
     this.speedBoostUntil = 0;
     this.lastHeavyCdrAt = -9999;
@@ -332,6 +316,38 @@ export class GameScene extends Phaser.Scene {
     this.wasRecharging = false;
     this.lowShieldBeepCd = 0;
     sfx.stopShieldRecharge();
+  }
+
+  /**
+   * Statistiche di partenza = personaggio + potenziamenti permanenti.
+   * I preset di test ignorano i potenziamenti, così restano riproducibili.
+   */
+  private resetBaseStats(): void {
+    const cs = this.character.baseStats;
+    const meta =
+      this.activePresetId === 'normal'
+        ? getMetaBonuses()
+        : { health: 0, shield: 0, damage: 0, speed: 0, magnet: 0, xp: 0 };
+    this.maxHp = cs.maxHp + meta.health;
+    this.hp = this.maxHp;
+    this.maxShield = cs.maxShield + meta.shield;
+    this.shield = this.maxShield;
+    this.shieldRegen = BALANCE.player.shieldRegen * cs.shieldRegenMul;
+    this.xpMul = 1 + meta.xp;
+    this.stats = {
+      speed: BALANCE.player.speed * cs.speedMul * (1 + meta.speed),
+      fireRate: BALANCE.player.fireRate,
+      damageMul: BALANCE.player.damageMul + cs.damageMulBonus + meta.damage,
+      projectiles: BALANCE.player.projectiles,
+      magnet: BALANCE.player.magnet * (1 + meta.magnet),
+      areaMul: BALANCE.player.areaMul,
+      critChance: BALANCE.player.critChance + cs.critChanceBonus,
+      critMul: BALANCE.player.critMul,
+      cooldownMul: BALANCE.player.cooldownMul,
+      armorFlat: BALANCE.player.armorFlat,
+      armorPct: BALANCE.player.armorPct,
+      durationMul: BALANCE.player.durationMul,
+    };
   }
 
   create(): void {
@@ -472,6 +488,9 @@ export class GameScene extends Phaser.Scene {
     if (nextPreset && nextPreset !== 'normal') {
       this.activePresetId = nextPreset;
       this.applyTestPreset(nextPreset);
+    } else {
+      // init() è girato prima del menu: rileggi i potenziamenti comprati nel frattempo
+      this.resetBaseStats();
     }
     music.play({ restart: true });
     this.scene.resume();
@@ -528,7 +547,6 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Reset loadout before applying preset weapons & passives cleanly
-    const cs = this.character.baseStats;
     this.upgradeLevels = {};
     this.weaponOrder = [];
     this.passiveOrder = [];
@@ -537,23 +555,7 @@ export class GameScene extends Phaser.Scene {
     this.blades = [];
     this.supernovaRing?.destroy();
     this.supernovaRing = undefined;
-    this.maxHp = cs.maxHp;
-    this.maxShield = cs.maxShield;
-    this.shieldRegen = BALANCE.player.shieldRegen * cs.shieldRegenMul;
-    this.stats = {
-      speed: BALANCE.player.speed * cs.speedMul,
-      fireRate: BALANCE.player.fireRate,
-      damageMul: BALANCE.player.damageMul + cs.damageMulBonus,
-      projectiles: BALANCE.player.projectiles,
-      magnet: BALANCE.player.magnet,
-      areaMul: BALANCE.player.areaMul,
-      critChance: BALANCE.player.critChance + cs.critChanceBonus,
-      critMul: BALANCE.player.critMul,
-      cooldownMul: BALANCE.player.cooldownMul,
-      armorFlat: BALANCE.player.armorFlat,
-      armorPct: BALANCE.player.armorPct,
-      durationMul: BALANCE.player.durationMul,
-    };
+    this.resetBaseStats();
 
     // Set player level
     this.level = preset.playerLevel;
@@ -2015,7 +2017,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private addXp(v: number): void {
-    this.xp += v;
+    this.xp += v * this.xpMul;
     while (this.xp >= this.xpToNext) {
       this.xp -= this.xpToNext;
       this.level++;

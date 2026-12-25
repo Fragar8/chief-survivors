@@ -52,7 +52,7 @@ export class EscapeSystem {
     this.zoneLabel = scene.add
       .text(0, 0, t().hud.extractionZoneWorld, {
         fontFamily: FONT,
-        fontSize: '14px',
+        fontSize: '16px',
         fontStyle: 'bold',
         color: '#8dffac',
         stroke: '#041c0b',

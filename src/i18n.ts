@@ -1,5 +1,6 @@
 import type { PhaseKey, RadioMessageKey, RadioSpeaker } from './balance';
 import type { CampaignId } from './campaigns/types';
+import type { MetaUpgradeId } from './metaUpgrades';
 import type { CharacterId } from './characters';
 import type { ArchetypeId, UpcomingPassiveId, UpcomingWeaponId } from './grimoire';
 
@@ -63,14 +64,28 @@ export interface Strings {
     subtitle: string;
     campaignsLabel: string;
     comingSoon: string;
-    charactersBtn: (unlocked: number, total: number) => string;
+    campaignsHint: string;
+    campaignsSubtitle: string;
+    playableBadge: string;
+    completedBadge: string;
+    comingSoonToast: (name: string) => string;
+    backBtn: string;
+    upgradesBtn: string;
+    creditsCount: (n: number) => string;
     indexBtn: string;
     saveBtn: string;
-    deployBtn: string;
     quitBtn: string;
     recordsLine: (credits: number, bestKills: number, bestTime: string) => string;
-    equippedLabel: string;
     campaigns: Record<CampaignId, { name: string; subtitle: string }>;
+  };
+  shop: {
+    title: string;
+    level: (n: number, max: number) => string;
+    maxed: string;
+    buyBtn: (cost: number) => string;
+    missing: (n: number) => string;
+    bought: (name: string, lvl: number) => string;
+    items: Record<MetaUpgradeId, { name: string; desc: string }>;
   };
   roster: {
     title: string;
@@ -155,7 +170,7 @@ export interface Strings {
   };
   index: {
     title: string;
-    subtitle: string;
+    evoRule: string;
     tabEvolutions: (active: number, total: number) => string;
     tabArchetypes: (total: number) => string;
     badgeEvolved: string;
@@ -164,7 +179,6 @@ export interface Strings {
     badgeComingSoon: string;
     badgeStep2: string;
     ownedCount: (n: number, total: number) => string;
-    detailHint: string;
     backBtn: string;
     backHubBtn: string;
     backLevelUpBtn: string;
@@ -254,21 +268,42 @@ const STRINGS: Record<Lang, Strings> = {
       promptTouch: 'TOCCA LO SCHERMO PER INIZIARE',
     },
     collection: {
+      campaignsHint: 'HALO 1 · HALO 2 · HALO 3',
+      campaignsSubtitle: 'Scegli la campagna da affrontare',
+      playableBadge: 'GIOCA',
+      completedBadge: '★ COMPLETATA',
+      comingSoonToast: (name) => `${name} è in arrivo: per ora puoi giocare Halo 1.`,
+      backBtn: '← INDIETRO',
+      upgradesBtn: 'POTENZIAMENTI',
+      creditsCount: (n) => `${n} CREDITI`,
       subtitle: 'COLLECTION · DIFESA ORBITALE',
       campaignsLabel: 'CAMPAGNE',
       comingSoon: 'IN ARRIVO',
-      charactersBtn: (unlocked, total) => `PERSONAGGI (${unlocked}/${total})`,
       indexBtn: '◈ INDICE',
       saveBtn: 'SALVATAGGIO',
-      deployBtn: 'INIZIA MISSIONE',
       quitBtn: 'ESCI DAL GIOCO',
       recordsLine: (credits, bestKills, bestTime) =>
         `CREDITI: ${credits}   ·   RECORD UCCISIONI: ${bestKills}   ·   MIGLIOR TEMPO: ${bestTime}`,
-      equippedLabel: 'OPERATIVO',
       campaigns: {
         halo1: { name: 'HALO 1', subtitle: 'INSTALLAZIONE 04' },
         halo2: { name: 'HALO 2', subtitle: 'NUOVA MOMBASA' },
         halo3: { name: 'HALO 3', subtitle: "L'ARCA" },
+      },
+    },
+    shop: {
+      title: 'POTENZIAMENTI',
+      level: (n, max) => `LV ${n}/${max}`,
+      maxed: 'LIVELLO MASSIMO',
+      buyBtn: (cost) => `ACQUISTA · ${cost} CREDITI`,
+      missing: (n) => `TI MANCANO ${n} CREDITI`,
+      bought: (name, lvl) => `${name} portato al livello ${lvl}!`,
+      items: {
+        health: { name: 'SALUTE', desc: 'Salute massima a inizio partita.' },
+        shield: { name: 'SCUDO', desc: 'Scudo massimo a inizio partita.' },
+        damage: { name: 'DANNO', desc: 'Danno di tutte le armi.' },
+        speed: { name: 'VELOCITÀ', desc: 'Velocità di movimento.' },
+        magnet: { name: 'RACCOLTA', desc: 'Raggio di raccolta delle gemme XP.' },
+        xp: { name: 'ESPERIENZA', desc: 'Esperienza ottenuta: sali di livello più in fretta.' },
       },
     },
     roster: {
@@ -282,7 +317,7 @@ const STRINGS: Record<Lang, Strings> = {
       perkLabel: 'TRATTO',
       requirementPrefix: 'REQUISITO',
       unlockReqHalo1: 'Finisci il primo livello (Halo 1)',
-      backBtn: '← HUB',
+      backBtn: '← INDIETRO',
       deployBtn: 'INIZIA MISSIONE',
       lockedToast: 'Personaggio bloccato: finisci il primo livello (Halo 1)!',
       unlockedVictoryBanner: (name) => `★ PERSONAGGIO SBLOCCATO: ${name} ★`,
@@ -365,7 +400,7 @@ const STRINGS: Record<Lang, Strings> = {
     },
     index: {
       title: '◈ INDICE',
-      subtitle: 'SINERGIE DI EVOLUZIONE (ARMA LV 5 + PASSIVO) & SET DI ARCHETIPO',
+      evoRule: 'ARMA LV 5 + PASSIVO = EVOLUZIONE',
       tabEvolutions: (active, total) => `EVOLUZIONI (${active}/${total})`,
       tabArchetypes: (total) => `SET ARCHETIPO (${total})`,
       badgeEvolved: '★ EVOLUTA',
@@ -374,9 +409,8 @@ const STRINGS: Record<Lang, Strings> = {
       badgeComingSoon: 'IN ARRIVO',
       badgeStep2: 'ATTIVO',
       ownedCount: (n, total) => `IN INVENTARIO: ${n}/${total}`,
-      detailHint: "Passa il mouse o tocca una sinergia per vedere l'effetto completo dell'evoluzione.",
       backBtn: '← PAUSA  [ESC]',
-      backHubBtn: '← HUB  [ESC]',
+      backHubBtn: '← MENU  [ESC]',
       backLevelUpBtn: '← SCELTA  [ESC]',
       tier2Label: '2/3',
       tier3Label: '3/3',
@@ -525,7 +559,7 @@ const STRINGS: Record<Lang, Strings> = {
       synergyEvo: (weapon) => `★ SINERGIA EVOLUZIONE (${weapon})`,
       setUnlock: (name, count) => `★ ATTIVA SET ${name} (${count}/3)`,
       autoMedkitBtn: '[A] ATTIVA SEMPRE KIT MEDICO AUTOMATICAMENTE',
-      autoMedkitBtnTouch: 'ATTIVA SEMPRE KIT MEDICO AUTOMATICAMENTE',
+      autoMedkitBtnTouch: 'KIT MEDICO SEMPRE AUTOMATICO',
       indexBtn: '◈ INDICE  [I]',
       indexBtnTouch: '◈ INDICE',
       skipBtn: 'SALTA SCELTA  [X]',
@@ -754,21 +788,42 @@ const STRINGS: Record<Lang, Strings> = {
       promptTouch: 'TAP ANYWHERE TO DEPLOY',
     },
     collection: {
+      campaignsHint: 'HALO 1 · HALO 2 · HALO 3',
+      campaignsSubtitle: 'Choose the campaign to play',
+      playableBadge: 'PLAY',
+      completedBadge: '★ COMPLETED',
+      comingSoonToast: (name) => `${name} is coming soon: only Halo 1 is playable for now.`,
+      backBtn: '← BACK',
+      upgradesBtn: 'UPGRADES',
+      creditsCount: (n) => `${n} CREDITS`,
       subtitle: 'COLLECTION · ORBITAL DEFENSE',
       campaignsLabel: 'CAMPAIGNS',
       comingSoon: 'COMING SOON',
-      charactersBtn: (unlocked, total) => `CHARACTERS (${unlocked}/${total})`,
       indexBtn: '◈ INDEX',
       saveBtn: 'SAVE DATA',
-      deployBtn: 'DEPLOY MISSION',
       quitBtn: 'QUIT GAME',
       recordsLine: (credits, bestKills, bestTime) =>
         `CREDITS: ${credits}   ·   BEST KILLS: ${bestKills}   ·   BEST TIME: ${bestTime}`,
-      equippedLabel: 'OPERATIVE',
       campaigns: {
         halo1: { name: 'HALO 1', subtitle: 'INSTALLATION 04' },
         halo2: { name: 'HALO 2', subtitle: 'NEW MOMBASA' },
         halo3: { name: 'HALO 3', subtitle: 'THE ARK' },
+      },
+    },
+    shop: {
+      title: 'UPGRADES',
+      level: (n, max) => `LV ${n}/${max}`,
+      maxed: 'MAX LEVEL',
+      buyBtn: (cost) => `BUY · ${cost} CREDITS`,
+      missing: (n) => `${n} MORE CREDITS NEEDED`,
+      bought: (name, lvl) => `${name} raised to level ${lvl}!`,
+      items: {
+        health: { name: 'HEALTH', desc: 'Maximum health at mission start.' },
+        shield: { name: 'SHIELD', desc: 'Maximum shield at mission start.' },
+        damage: { name: 'DAMAGE', desc: 'Damage of every weapon.' },
+        speed: { name: 'SPEED', desc: 'Movement speed.' },
+        magnet: { name: 'PICKUP', desc: 'XP gem pickup radius.' },
+        xp: { name: 'EXPERIENCE', desc: 'Experience gained: level up faster.' },
       },
     },
     roster: {
@@ -782,7 +837,7 @@ const STRINGS: Record<Lang, Strings> = {
       perkLabel: 'TRAIT',
       requirementPrefix: 'REQUIREMENT',
       unlockReqHalo1: 'Finish the first level (Halo 1)',
-      backBtn: '← HUB',
+      backBtn: '← BACK',
       deployBtn: 'DEPLOY MISSION',
       lockedToast: 'Character locked: finish the first level (Halo 1)!',
       unlockedVictoryBanner: (name) => `★ CHARACTER UNLOCKED: ${name} ★`,
@@ -865,7 +920,7 @@ const STRINGS: Record<Lang, Strings> = {
     },
     index: {
       title: '◈ INDEX',
-      subtitle: 'EVOLUTION SYNERGIES (WEAPON LV 5 + PASSIVE) & ARCHETYPE SETS',
+      evoRule: 'WEAPON LV 5 + PASSIVE = EVOLUTION',
       tabEvolutions: (active, total) => `EVOLUTIONS (${active}/${total})`,
       tabArchetypes: (total) => `ARCHETYPE SETS (${total})`,
       badgeEvolved: '★ EVOLVED',
@@ -874,9 +929,8 @@ const STRINGS: Record<Lang, Strings> = {
       badgeComingSoon: 'COMING SOON',
       badgeStep2: 'ACTIVE',
       ownedCount: (n, total) => `EQUIPPED: ${n}/${total}`,
-      detailHint: 'Hover or tap any synergy to inspect the full evolution effect.',
       backBtn: '← PAUSE  [ESC]',
-      backHubBtn: '← HUB  [ESC]',
+      backHubBtn: '← MENU  [ESC]',
       backLevelUpBtn: '← UPGRADES  [ESC]',
       tier2Label: '2/3',
       tier3Label: '3/3',
@@ -1025,7 +1079,7 @@ const STRINGS: Record<Lang, Strings> = {
       synergyEvo: (weapon) => `★ EVOLUTION SYNERGY (${weapon})`,
       setUnlock: (name, count) => `★ UNLOCKS ${name} SET (${count}/3)`,
       autoMedkitBtn: '[A] ALWAYS AUTO-PICK MEDKIT',
-      autoMedkitBtnTouch: 'ALWAYS AUTO-PICK MEDKIT',
+      autoMedkitBtnTouch: 'ALWAYS AUTO-USE MEDKIT',
       indexBtn: '◈ INDEX  [I]',
       indexBtnTouch: '◈ INDEX',
       skipBtn: 'SKIP CHOICE  [X]',
