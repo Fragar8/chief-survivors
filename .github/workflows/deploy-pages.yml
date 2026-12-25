@@ -2,30 +2,17 @@ name: Deploy Chief Survivors to GitHub Pages
 
 # Un solo sito con due versioni:
 #   /            -> branch main
-#   /?test=1     -> branch v3-collection (servito da /v3/, con redirect automatico)
+#   /?test=1     -> branch dev (servito da /dev/, con redirect automatico)
 on:
   push:
-    branches: ['main', 'v3-collection']
+    branches: ['main', 'dev']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  # L'ambiente github-pages non accetta deploy da v3-collection: un push li' rilancia il deploy da main.
-  trigger-from-v3:
-    if: github.ref == 'refs/heads/v3-collection'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Run the deploy workflow on main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-pages.yml --repo "$GITHUB_REPOSITORY" --ref main
-
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -33,11 +20,11 @@ jobs:
         with:
           ref: main
           path: main
-      - name: Checkout v3-collection
+      - name: Checkout dev
         uses: actions/checkout@v4
         with:
-          ref: v3-collection
-          path: v3
+          ref: dev
+          path: dev
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -47,14 +34,14 @@ jobs:
       - name: Build main
         working-directory: main
         run: npm ci && npm run build
-      - name: Build v3-collection
-        working-directory: v3
+      - name: Build dev
+        working-directory: dev
         run: npm ci && npm run build
       - name: Assemble site
         run: |
-          cp -r v3/dist main/dist/v3
-          sed -i "s#<head>#<head><script>if(new URLSearchParams(location.search).has('test'))location.replace('./v3/'+location.search+location.hash)</script>#" main/dist/index.html
-          grep -q "location.replace('./v3/'" main/dist/index.html
+          cp -r dev/dist main/dist/dev
+          sed -i "s#<head>#<head><script>if(new URLSearchParams(location.search).has('test'))location.replace('./dev/'+location.search+location.hash)</script>#" main/dist/index.html
+          grep -q "location.replace('./dev/'" main/dist/index.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
