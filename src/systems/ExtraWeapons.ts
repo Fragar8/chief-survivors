@@ -127,6 +127,7 @@ export class ExtraWeapons {
       this.scene.synergyMods.heavyDmgMul *
       (evolved ? cfg.evolvedDamageMul : 1);
           sfx.playNeedler();
+          this.scene.notifyWeaponFired('needler');
           for (let i = 0; i < count; i++) {
             const target = enemies[i % enemies.length];
             const baseA = Phaser.Math.Angle.Between(this.scene.player.x, this.scene.player.y, target.x, target.y);
@@ -138,7 +139,7 @@ export class ExtraWeapons {
               .setDepth(7)
               .setRotation(a)
               .setBlendMode(Phaser.BlendModes.ADD);
-            if (evolved) img.setScale(1.2);
+            img.setScale(evolved ? 1.5 : 1.3);
             this.needles.push({
               img,
               vx: Math.cos(a) * speed,
@@ -232,23 +233,8 @@ export class ExtraWeapons {
       (evolved ? cfg.evolvedSupercombineRadius : cfg.supercombineRadius) *
       this.scene.stats.areaMul *
       this.scene.synergyMods.plasmaAreaMul;
-    const ring = this.scene.add
-      .circle(x, y, radius, 0xff4ce6, 0.34)
-      .setStrokeStyle(3, 0xffb8ff, 0.95)
-      .setDepth(9)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    ring.setScale(0.2);
-    this.scene.tweens.add({
-      targets: ring,
-      scale: 1.05,
-      alpha: 0,
-      duration: 320,
-      ease: 'Cubic.easeOut',
-      onComplete: () => ring.destroy(),
-    });
-    this.scene.spawnRingBurst(x, y, 0xff5ce6, 2);
+    this.scene.weaponFx.crystalBurst(x, y, radius);
     this.scene.spawnShardBurst(x, y, [0xff5ce6, 0xffb8ff, 0xffffff], 14);
-    this.scene.spawnDeathBurst(x, y, 0xff5ce6, 8);
     this.scene.cameras.main.shake(90, 0.0035);
 
     for (const obj of this.scene.enemies.getChildren().slice()) {
@@ -315,6 +301,7 @@ export class ExtraWeapons {
     const cfg = BALANCE.weapons.spartanLaser;
     this.laserShotsCount++;
     sfx.playLaserBeam();
+    this.scene.notifyWeaponFired('spartanLaser');
     this.scene.cameras.main.shake(95, 0.004);
     const px = this.scene.player.x;
     const py = this.scene.player.y;
@@ -325,14 +312,14 @@ export class ExtraWeapons {
       this.scene.stats.damageMul *
       this.scene.synergyMods.heavyDmgMul *
       (evolved ? cfg.evolvedDamageMul : 1);
-    const beamColor = evolved ? 0xff9f2e : 0xff3b3b;
+    const beamColor = evolved ? 0xffd98a : 0xff3b3b;
 
     const hitEnemies = new Set<Sprite>();
 
     for (const a of this.laserAngles) {
       const x2 = px + Math.cos(a) * length;
       const y2 = py + Math.sin(a) * length;
-      this.beams.push({ x1: px, y1: py, x2, y2, halfWidth, color: beamColor, age: 0, life: 0.26 });
+      this.beams.push({ x1: px, y1: py, x2, y2, halfWidth: halfWidth * 1.25, color: beamColor, age: 0, life: 0.34 });
 
       for (const obj of this.scene.enemies.getChildren().slice()) {
         const e = obj as Sprite;
@@ -395,7 +382,7 @@ export class ExtraWeapons {
     const tex = evolved ? 'sentinelDroneEvo' : 'sentinelDrone';
 
     while (this.drones.length < desiredCount) {
-      const img = this.scene.add.image(this.scene.player.x, this.scene.player.y, tex).setDepth(10);
+      const img = this.scene.add.image(this.scene.player.x, this.scene.player.y, tex).setDepth(10).setScale(1.35);
       this.drones.push({ img, cd: 0, evolved });
     }
     for (const d of this.drones) {
@@ -437,7 +424,7 @@ export class ExtraWeapons {
         d.cd = zapCd;
         this.droneZapsCount++;
         sfx.playDroneZap();
-        this.beams.push({ x1: dx, y1: dy, x2: target.x, y2: target.y, halfWidth: 3.2, color: zapColor, age: 0, life: 0.11 });
+        this.scene.weaponFx.bolt(dx, dy, target.x, target.y, zapColor);
         this.scene.spawnShardBurst(target.x, target.y, [zapColor, 0xffffff], 3);
         this.scene.damageEnemy(target, dmg, 'drone', { weaponArchetype: 'tech' });
 
@@ -450,7 +437,7 @@ export class ExtraWeapons {
             const next = this.nearestEnemyFrom(fromX, fromY, cfg.evolvedChainRange, chained);
             if (!next) break;
             chained.add(next);
-            this.beams.push({ x1: fromX, y1: fromY, x2: next.x, y2: next.y, halfWidth: 2.4, color: 0x4fd8ff, age: 0, life: 0.11 });
+            this.scene.weaponFx.bolt(fromX, fromY, next.x, next.y, 0x4fd8ff, 3);
             this.scene.spawnShardBurst(next.x, next.y, [0x4fd8ff, 0xffffff], 2);
             fromX = next.x;
             fromY = next.y;

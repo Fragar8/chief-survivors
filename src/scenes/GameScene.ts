@@ -30,6 +30,7 @@ import { getMetaBonuses } from '../metaUpgrades';
 import { WorldDrops } from '../systems/WorldDrops';
 import { ExtraWeapons } from '../systems/ExtraWeapons';
 import { ArsenalWeapons } from '../systems/ArsenalWeapons';
+import { WeaponFx } from '../systems/WeaponFx';
 import {
   computeArchetypeStatus,
   computeSynergyModifiers,
@@ -234,6 +235,7 @@ export class GameScene extends Phaser.Scene {
   private grenadeCd = 0;
   private bladeAngle = 0;
   private supernovaTick = 0;
+  weaponFx!: WeaponFx;
   private pendingLevelUps = 0;
   private rerollsLeft = 0;
   private nextWave = 0;
@@ -426,6 +428,7 @@ export class GameScene extends Phaser.Scene {
     this.trailFx.setDepth(7);
     this.initDamagePopups();
     this.worldDrops = new WorldDrops(this);
+    this.weaponFx = new WeaponFx(this);
     this.extraWeapons = new ExtraWeapons(this);
     this.arsenal = new ArsenalWeapons(this);
     this.atmosphere = new AtmosphereManager(this);
@@ -689,6 +692,7 @@ export class GameScene extends Phaser.Scene {
     this.updateBlades(dt);
     this.extraWeapons.update(dt, dms);
     this.arsenal.update(dt, dms);
+    this.weaponFx.update(dt);
     this.custodian.update(dt, dms);
     this.escape.update(dt, dms);
     this.updateBullets(dms);
@@ -1058,6 +1062,7 @@ export class GameScene extends Phaser.Scene {
     this.spawnDeathBurst(this.player.x, this.player.y, 0x4fd8ff, 20);
     this.extraWeapons.hideOnGameOver();
     this.arsenal.hideOnGameOver();
+    this.weaponFx.clear();
     this.custodian.hideOnGameOver();
     const saveRes = recordMatchEnd({
       kills: this.kills,
@@ -1489,6 +1494,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   // --------------------------------------------------------------- weapons
+  /** Fa pulsare nell'inventario l'icona dell'arma che ha appena agito. */
+  notifyWeaponFired(id: WeaponId): void {
+    this.hud().flashWeaponSlot(id);
+  }
+
   private updateWeapon(dms: number): void {
     if (!(this.upgradeLevels.ma5 ?? 0)) return;
     this.fireCd -= dms;
@@ -1503,6 +1513,7 @@ export class GameScene extends Phaser.Scene {
     this.trailFx.setParticleTint(this.evolvedWeapons.ma5 ? 0x6be8ff : 0xffe082);
     this.trailFx.explode(3, this.player.x + Math.cos(base) * 24, this.player.y + Math.sin(base) * 24);
     sfx.playShoot(this.stats.projectiles);
+    this.notifyWeaponFired('ma5');
     const n = this.stats.projectiles;
     for (let i = 0; i < n; i++) {
       this.fireBullet(base + (i - (n - 1) / 2) * 0.14 + Phaser.Math.FloatBetween(-0.03, 0.03));
@@ -1519,7 +1530,7 @@ export class GameScene extends Phaser.Scene {
     if (!b) return;
     b.setTexture(tex);
     b.enableBody(true, sx, sy, true, true);
-    b.setCircle(evolved ? 6 : 5, evolved ? 5 : 3, -2);
+    b.setCircle(evolved ? 6 : 5, evolved ? 5 : 8, -2);
     b.setRotation(a).setDepth(6);
     this.physics.velocityFromRotation(a, evolved ? cfg.evolvedBulletSpeed : BULLET_SPEED, (b.body as Body).velocity);
     b.setData({
@@ -1574,6 +1585,7 @@ export class GameScene extends Phaser.Scene {
       ? Math.max(cfg.evolvedCooldownMinMs, cfg.evolvedCooldownBaseMs - lvl * cfg.evolvedCooldownPerLvlMs)
       : Math.max(cfg.cooldownMinMs, cfg.cooldownBaseMs - lvl * cfg.cooldownPerLvlMs);
     this.grenadeCd = baseGrenadeCd * this.getEffectiveCooldownMul();
+    this.notifyWeaponFired('grenade');
     const count = this.evolvedWeapons.grenade ? cfg.evolvedThrowCount : lvl >= cfg.doubleThrowLevel ? 2 : 1;
     for (let i = 0; i < count; i++) {
       const target = i === 0 ? first : this.randomEnemyNear(cfg.range) ?? first;
@@ -1642,23 +1654,21 @@ export class GameScene extends Phaser.Scene {
       const g = w.gfx;
       g.clear();
       const swirlR = w.pullRadius * (1 - progress * 0.55);
-      g.fillStyle(0x7c3aed, 0.14 + progress * 0.18);
-      g.fillCircle(w.x, w.y, swirlR * 0.55);
-      g.lineStyle(2, 0xaa66ff, 0.7);
-      g.strokeCircle(w.x, w.y, swirlR);
-      g.lineStyle(1.5, 0x4fd8ff, 0.65);
-      g.strokeCircle(w.x, w.y, w.pullRadius * (0.28 + 0.12 * Math.sin(this.elapsed / 70)));
-      // inner spiral arcs
-      for (let k = 0; k < 4; k++) {
-        const a = this.elapsed / 120 + (k * Math.PI) / 2;
-        g.lineStyle(2, 0x6be8ff, 0.75);
-        g.lineBetween(
-          w.x + Math.cos(a) * 10,
-          w.y + Math.sin(a) * 10,
-          w.x + Math.cos(a + 0.7) * (swirlR * 0.65),
-          w.y + Math.sin(a + 0.7) * (swirlR * 0.65),
-        );
+      // Singolarità: bracci a spirale che si stringono, nessun cerchio pieno
+      for (let arm = 0; arm < 5; arm++) {
+        const a0 = this.time.now / 160 + (arm * Math.PI * 2) / 5;
+        const pts: Phaser.Math.Vector2[] = [];
+        for (let j = 0; j <= 9; j++) {
+          const f = j / 9;
+          pts.push(new Phaser.Math.Vector2(w.x + Math.cos(a0 - f * 2.3) * swirlR * f, w.y + Math.sin(a0 - f * 2.3) * swirlR * f));
+        }
+        g.lineStyle(6, 0x7c3aed, 0.35 + progress * 0.25);
+        g.strokePoints(pts);
+        g.lineStyle(2, arm % 2 ? 0x6be8ff : 0xc79bff, 0.9);
+        g.strokePoints(pts);
       }
+      g.fillStyle(0xffffff, 0.85);
+      g.fillCircle(w.x, w.y, 5 + progress * 7);
 
       // Pull enemies toward the singularity
       const pr2 = w.pullRadius * w.pullRadius;
@@ -1687,21 +1697,7 @@ export class GameScene extends Phaser.Scene {
   private explode(x: number, y: number, radius: number, dmg: number, color = 0x4fa8ff): void {
     sfx.playExplosion();
     this.cameras.main.shake(150, 0.0055);
-    const core = this.add.circle(x, y, radius * 0.45, 0xe8fbff, 0.85).setDepth(10).setBlendMode(Phaser.BlendModes.ADD);
-    this.tweens.add({
-      targets: core,
-      scale: 0.2,
-      alpha: 0,
-      duration: 180,
-      ease: 'Cubic.easeOut',
-      onComplete: () => core.destroy(),
-    });
-    const ring = this.add.circle(x, y, radius, color, 0.35).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
-    ring.setStrokeStyle(3, color === 0x4fa8ff ? 0xbfe6ff : 0xf0d8ff, 0.9);
-    ring.setScale(0.2);
-    this.tweens.add({ targets: ring, scale: 1.05, alpha: 0, duration: 340, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
-    this.ringFx.setParticleTint(color);
-    this.ringFx.explode(2, x, y);
+    this.weaponFx.plasmaBurst(x, y, radius, color);
     this.shardFx.setParticleTint([color, 0x8fe9ff, 0xffffff]);
     this.shardFx.explode(18, x, y);
     this.deathFx.setParticleTint([color, 0x7ef2ff]);
@@ -1743,12 +1739,17 @@ export class GameScene extends Phaser.Scene {
       const pulse = 1 + Math.sin(this.elapsed / 120) * 0.04;
       const px = this.player.x;
       const py = this.player.y;
-      rg.fillStyle(0x4fd8ff, 0.09);
-      rg.fillCircle(px, py, radius * pulse);
-      rg.lineStyle(4, 0xffd35a, 0.72);
-      rg.strokeCircle(px, py, radius * pulse);
-      rg.lineStyle(2, 0x8fe9ff, 0.9);
-      rg.strokeCircle(px, py, radius * 0.88 * pulse);
+      // Scia delle lame: archi che le seguono, invece di un anello chiuso
+      for (let i = 0; i < count; i++) {
+        const tip = this.bladeAngle + (i * Math.PI * 2) / count;
+        const len = ((Math.PI * 2) / count) * 0.7;
+        for (let j = 0; j < 4; j++) {
+          rg.lineStyle(10 - j * 2, j ? 0x4fd8ff : 0xffd35a, 0.6 - j * 0.13);
+          rg.beginPath();
+          rg.arc(px, py, radius * pulse, tip - (len * (j + 1)) / 4, tip - (len * j) / 4, false);
+          rg.strokePath();
+        }
+      }
 
       this.supernovaTick -= dt * 1000;
       if (this.supernovaTick <= 0) {
@@ -2371,6 +2372,7 @@ export class GameScene extends Phaser.Scene {
     this.blades.forEach((b) => b.setVisible(false));
     this.extraWeapons.hideOnGameOver();
     this.arsenal.hideOnGameOver();
+    this.weaponFx.clear();
     this.custodian.hideOnGameOver();
     this.deathFx.setParticleTint(0x9dff6a);
     this.deathFx.explode(40, this.player.x, this.player.y);

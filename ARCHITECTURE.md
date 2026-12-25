@@ -130,6 +130,7 @@ chief_survivors/
     │   ├── GameScene.ts       # Gameplay core: player, nemici, fasi, armi base, gemme XP, level up, Victory/GameOver
     │   └── HudScene.ts        # Visore HUD parallelo sopra GameScene, inventario 6×2, radar, radio, frecce, modali
     └── systems/
+        ├── WeaponFx.ts        # Effetti visivi delle armi: una sagoma diversa per arma (solo disegno, nessun danno)
         ├── AtmosphereManager.ts # Overlay tinta/nebbia fisso a schermo, vignetta rossa emergenza, pulviscolo/spore/scintille
         ├── CustodianSystem.ts   # Macchina a 5 stati del Custode (inactive/ally/betraying/hostile/defeated)
         ├── EscapeSystem.ts      # Fuga 45s, spawn fitto, cerchio verde estrazione, controllo hold 2s
@@ -208,6 +209,7 @@ I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attiva
 - **Testi leggibili su mobile**: il canvas `1280×720` è rimpicciolito a circa metà sui telefoni. Usare `fs(desktop, mobile)` con minimi mobile di `22` nei menu, `20` nell'HUD e pulsanti alti almeno `78`, creati con `makeButton()`.
 - **Indice a pagine** (`showIndexModal`, `flipIndexPage`): 3 evoluzioni per pagina e un Set per pagina, raggruppati per archetipo. Si sfoglia con ◀ ▶, swipe, frecce o `LB` / `RB`.
 - **Potenziamenti permanenti**: valori in `BALANCE.metaUpgrades`, livelli in `permanentUpgrades` del salvataggio, bonus applicati da `GameScene.resetBaseStats()`. I preset di test li ignorano.
+- **Riconoscibilità delle armi** (`src/systems/WeaponFx.ts`): ogni arma ha una forma propria (stella al plasma, cristalli, vampata con fumo, martello e crepe, esagono elettrico, ventaglio, mirino...). Una nuova arma deve avere una sagoma nuova, non un cerchio di un altro colore. `notifyWeaponFired(id)` fa pulsare la sua icona nell'inventario.
 - **Risorteggi**: `GameScene.rerollsLeft` = `BALANCE.upgrades.baseRerolls` + potenziamento `reroll`, ripristinato da `resetBaseStats()`. `rollUpgrades(avoid)` mette in fondo le carte appena viste; `canRerollChange()` nasconde il pulsante quando nessuna carta può cambiare.
 
 ### 5.3 Drop e Pool Gemme XP (`WorldDrops.ts` + `GameScene.ts`)

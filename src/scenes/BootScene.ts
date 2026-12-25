@@ -123,12 +123,46 @@ export class BootScene extends Phaser.Scene {
   }
 
   private makeProjectiles(): void {
-    this.tex('bullet', 16, 6, (g) => {
-      g.fillStyle(0xffd35a, 0.35);
-      g.fillRoundedRect(0, 0, 16, 6, 3);
+    this.tex('bullet', 26, 6, (g) => {
+      g.fillStyle(0xffb52e, 0.4);
+      g.fillRoundedRect(0, 0, 26, 6, 3);
       g.fillStyle(0xfff3c0);
-      g.fillRect(3, 2, 12, 2);
+      g.fillRect(10, 2, 15, 2);
     });
+    this.tex('turretShot', 18, 8, (g) => {
+      // doppio tracciante verde: colpi della torretta, distinti da quelli dorati dell'MA5
+      g.fillStyle(0x38f2b8, 0.4);
+      g.fillRect(0, 0, 18, 8);
+      g.fillStyle(0xc9ffee, 1);
+      g.fillRect(3, 1, 14, 2);
+      g.fillRect(3, 5, 14, 2);
+    });
+    this.tex('gaussShot', 38, 8, (g) => {
+      g.fillStyle(0x4fd8ff, 0.4);
+      this.poly(g, [0, 4, 28, 0, 38, 4, 28, 8]);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(8, 3, 28, 2);
+    });
+    const hammer = (key: string, metal: number, glow: number) =>
+      this.tex(key, 60, 84, (g) => {
+        // manico (l'origine è in basso al centro, dove lo impugna il giocatore)
+        g.fillStyle(0x5a6a78, 1);
+        g.fillRect(27, 24, 6, 60);
+        g.fillStyle(glow, 1);
+        g.fillRect(27, 58, 6, 5);
+        // testa con lama posteriore
+        g.fillStyle(metal, 1);
+        this.poly(g, [12, 6, 46, 4, 50, 30, 14, 30]);
+        g.fillStyle(0xdfe8ef, 1);
+        this.poly(g, [46, 4, 59, 0, 54, 17, 59, 34, 50, 30]);
+        g.fillStyle(glow, 1);
+        g.fillRect(4, 9, 9, 18);
+        g.fillRect(20, 13, 22, 7);
+        g.lineStyle(2, 0x101820, 1);
+        this.poly(g, [12, 6, 46, 4, 50, 30, 14, 30], true);
+      });
+    hammer('hammerFx', 0x74604f, 0xff8a3c);
+    hammer('hammerFxEvo', 0x6b4a5e, 0xff4a8a);
     this.tex('plasmaBullet', 22, 8, (g) => {
       g.fillStyle(0x4fd8ff, 0.42);
       g.fillRoundedRect(0, 0, 22, 8, 4);
@@ -137,37 +171,39 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0xffffff, 1);
       g.fillRoundedRect(6, 3, 12, 2, 1);
     });
-    this.tex('grenade', 20, 20, (g) => {
-      g.fillStyle(0x4fa8ff, 0.3);
-      g.fillCircle(10, 10, 10);
+    this.tex('grenade', 30, 30, (g) => {
+      // granata al plasma: nucleo con quattro punte, gira in volo
+      g.fillStyle(0x2f8cff, 0.45);
+      this.poly(g, [15, 0, 19, 11, 30, 15, 19, 19, 15, 30, 11, 19, 0, 15, 11, 11]);
       g.fillStyle(0x7ec8ff);
-      g.fillCircle(10, 10, 6);
+      g.fillCircle(15, 15, 6);
       g.fillStyle(0xffffff);
-      g.fillCircle(10, 10, 3);
+      g.fillCircle(15, 15, 3);
     });
-    this.tex('blade', 64, 18, (g) => {
-      g.fillStyle(0x4fd8ff, 0.22);
-      g.fillEllipse(32, 9, 64, 18);
-      g.fillStyle(0x8fe9ff);
-      this.poly(g, [4, 9, 22, 2, 62, 5, 26, 9, 62, 13, 22, 16]);
-      g.fillStyle(0xffffff, 0.9);
-      this.poly(g, [10, 9, 22, 6, 46, 7, 24, 9, 46, 11, 22, 12]);
-      g.fillStyle(0x2a3540);
-      g.fillRect(0, 7, 7, 4);
+    this.tex('blade', 76, 30, (g) => {
+      // spada energetica: due lame curve che partono dall'impugnatura
+      g.fillStyle(0x4fd8ff, 0.4);
+      this.poly(g, [6, 15, 16, 2, 40, 0, 76, 8, 42, 9, 24, 15, 42, 21, 76, 22, 40, 30, 16, 28]);
+      g.fillStyle(0xd9f8ff, 1);
+      this.poly(g, [10, 14, 18, 5, 40, 3, 72, 8, 40, 7, 22, 14]);
+      this.poly(g, [10, 16, 18, 25, 40, 27, 72, 22, 40, 23, 22, 16]);
+      g.fillStyle(0x5d7180, 1);
+      g.fillRect(0, 10, 9, 10);
     });
-    this.tex('needle', 14, 6, (g) => {
-      g.fillStyle(0xff4ce6, 0.4);
-      g.fillEllipse(7, 3, 14, 6);
-      g.fillStyle(0xff6bf2, 1);
-      this.poly(g, [0, 3, 5, 0.8, 14, 3, 5, 5.2]);
+    this.tex('needle', 26, 9, (g) => {
+      g.fillStyle(0xff4ce6, 0.45);
+      this.poly(g, [0, 4.5, 8, 0, 26, 4.5, 8, 9]);
+      g.fillStyle(0xff8bf5, 1);
+      this.poly(g, [3, 4.5, 9, 2, 24, 4.5, 9, 7]);
       g.fillStyle(0xffffff, 1);
-      g.fillRect(4, 2.2, 6, 1.6);
+      this.poly(g, [8, 4.5, 11, 3.5, 21, 4.5, 11, 5.5]);
     });
-    this.tex('pellet', 12, 6, (g) => {
-      g.fillStyle(0xffbe55, 0.45);
-      g.fillRoundedRect(0, 0, 12, 6, 3);
-      g.fillStyle(0xfff1c4, 1);
-      g.fillRoundedRect(2, 1.5, 8, 3, 1.5);
+    this.tex('pellet', 11, 9, (g) => {
+      // pallettone corto e tozzo
+      g.fillStyle(0xff8a2a, 0.55);
+      g.fillRoundedRect(0, 0, 11, 9, 4);
+      g.fillStyle(0xffe2a8, 1);
+      g.fillRoundedRect(3, 2.5, 7, 4, 2);
     });
     this.tex('scatterPellet', 16, 7, (g) => {
       g.fillStyle(0xff8c2a, 0.45);
@@ -520,14 +556,11 @@ export class BootScene extends Phaser.Scene {
           g.fillRect(20, 20, 4, 2);
           break;
         case 'grenade':
-          g.fillStyle(color, 0.3);
-          g.fillCircle(24, 24, 17);
-          g.lineStyle(2, 0xbfe8ff, 0.9);
-          g.strokeCircle(24, 24, 16);
+          // Granata al plasma a punte, come in partita
           g.fillStyle(color, 1);
-          g.fillCircle(24, 24, 10);
+          this.poly(g, [24, 3, 29, 17, 39, 9, 31, 19, 45, 24, 31, 29, 39, 39, 29, 31, 24, 45, 19, 31, 9, 39, 17, 29, 3, 24, 17, 19, 9, 9, 19, 17]);
           g.fillStyle(0xffffff, 1);
-          g.fillCircle(24, 24, 4.5);
+          g.fillCircle(24, 24, 6);
           break;
         case 'blade':
           // Twin Energy Sword arc
@@ -706,11 +739,11 @@ export class BootScene extends Phaser.Scene {
           g.fillCircle(23, 21, 3.2);
           break;
         case 'powerDrain':
-          g.fillStyle(color, 0.25);
-          g.fillCircle(24, 24, 17);
-          g.lineStyle(2.5, color, 0.9);
-          g.strokeCircle(24, 24, 14);
-          g.strokeCircle(24, 24, 8);
+          // Impulso esagonale, come in partita
+          g.fillStyle(color, 0.3);
+          this.poly(g, [43, 24, 33.5, 40.5, 14.5, 40.5, 5, 24, 14.5, 7.5, 33.5, 7.5]);
+          g.lineStyle(3, color, 1);
+          this.poly(g, [43, 24, 33.5, 40.5, 14.5, 40.5, 5, 24, 14.5, 7.5, 33.5, 7.5], true);
           g.fillStyle(0xffffff, 1);
           this.poly(g, [25, 9, 17, 25, 23, 25, 21, 39, 31, 21, 25, 21]);
           break;

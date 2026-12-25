@@ -29,6 +29,7 @@ interface RocketShot {
   blastRadius: number;
   knockback: number;
   evolved: boolean;
+  puffCd: number;
 }
 
 interface TurretUnit {
@@ -49,27 +50,6 @@ interface TurretShot {
   hitSet: Set<Sprite>;
 }
 
-interface ActiveLineBeam {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  halfWidth: number;
-  color: number;
-  age: number;
-  life: number;
-}
-
-interface ExpandingRing {
-  x: number;
-  y: number;
-  maxR: number;
-  color: number;
-  fillAlpha: number;
-  age: number;
-  life: number;
-}
-
 /**
  * Gestisce le 6 nuove armi Halo aggiunte nello Step 2 (e rispettive evoluzioni):
  * - Cinetiche: M90 Shotgun (`shotgun` -> Scattershot Z-180), SRS99 Sniper (`sniper` -> Raggio Binario Z-750)
@@ -80,16 +60,12 @@ interface ExpandingRing {
  */
 export class ArsenalWeapons {
   private scene: GameScene;
-  private beamGfx: Phaser.GameObjects.Graphics;
-  private fxGfx: Phaser.GameObjects.Graphics;
   private turretBarGfx: Phaser.GameObjects.Graphics;
 
   private pellets: PelletShot[] = [];
   private rockets: RocketShot[] = [];
   private turrets: TurretUnit[] = [];
   private turretShots: TurretShot[] = [];
-  private beams: ActiveLineBeam[] = [];
-  private rings: ExpandingRing[] = [];
 
   private shotgunCd = 0;
   private sniperCd = 0;
@@ -100,8 +76,6 @@ export class ArsenalWeapons {
 
   constructor(scene: GameScene) {
     this.scene = scene;
-    this.beamGfx = scene.add.graphics().setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
-    this.fxGfx = scene.add.graphics().setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
     this.turretBarGfx = scene.add.graphics().setDepth(10);
   }
 
@@ -135,8 +109,6 @@ export class ArsenalWeapons {
   }
 
   hideOnGameOver(): void {
-    this.beamGfx.clear();
-    this.fxGfx.clear();
     this.turretBarGfx.clear();
     for (const p of this.pellets) p.img.setVisible(false);
     for (const r of this.rockets) r.img.setVisible(false);
@@ -155,7 +127,6 @@ export class ArsenalWeapons {
     this.updateHammer(dms);
     this.updateTurrets(dt, dms);
     this.updatePowerDrain(dms);
-    this.drawVisuals(dt);
   }
 
   // ------------------------------------------------ 1. M90 Shotgun / Scattershot Z-180
@@ -184,6 +155,8 @@ export class ArsenalWeapons {
             (evolved ? cfg.evolvedDamageMul : 1);
 
           sfx.playShotgun();
+          this.scene.weaponFx.muzzleCone(this.scene.player.x, this.scene.player.y, baseAngle, cfg.spreadRad, evolved ? 0xff5a1c : 0xff9a3c);
+          this.scene.notifyWeaponFired('shotgun');
           if (evolved) {
             this.scene.grantTemporarySpeedBoost(cfg.evolvedSpeedBoostMul, cfg.evolvedSpeedBoostMs);
           }
@@ -194,7 +167,7 @@ export class ArsenalWeapons {
             const a = baseAngle + frac * cfg.spreadRad + Phaser.Math.FloatBetween(-0.04, 0.04);
             const sx = this.scene.player.x + Math.cos(a) * 20;
             const sy = this.scene.player.y + Math.sin(a) * 20;
-            const img = this.scene.add.image(sx, sy, tex).setDepth(7).setRotation(a).setBlendMode(Phaser.BlendModes.ADD);
+            const img = this.scene.add.image(sx, sy, tex).setDepth(7).setScale(1.3).setRotation(a).setBlendMode(Phaser.BlendModes.ADD);
             this.pellets.push({
               img,
               vx: Math.cos(a) * cfg.speed,
@@ -290,16 +263,18 @@ export class ArsenalWeapons {
       (cfg.damageBase + (lvl - 1) * cfg.damagePerLvl) *
       this.scene.stats.damageMul *
       (evolved ? cfg.evolvedDamageMul : 1);
-    const beamColor = evolved ? 0xff9f2e : 0xffe48f;
+    const beamColor = evolved ? 0xff7a1a : 0xffe48f;
 
     sfx.playSniper();
+    this.scene.weaponFx.reticle(target.x, target.y, beamColor);
+    this.scene.notifyWeaponFired('sniper');
     this.scene.cameras.main.shake(80, 0.003);
 
     const hitSet = new Set<Sprite>();
     for (const a of angles) {
       const x2 = px + Math.cos(a) * cfg.beamLength;
       const y2 = py + Math.sin(a) * cfg.beamLength;
-      this.beams.push({ x1: px, y1: py, x2, y2, halfWidth, color: beamColor, age: 0, life: 0.24 });
+      this.scene.weaponFx.sniperTrace(px, py, x2, y2, beamColor);
 
       for (const obj of this.scene.enemies.getChildren().slice()) {
         const e = obj as Sprite;
@@ -326,7 +301,7 @@ export class ArsenalWeapons {
 
   private triggerBinaryKillBlast(x: number, y: number, dmg: number, suppressParticles: boolean): void {
     const r = BALANCE.weapons.sniper.evolvedKillBlastRadius * this.scene.stats.areaMul;
-    this.rings.push({ x, y, maxR: r, color: 0xffa838, fillAlpha: 0.22, age: 0, life: 0.24 });
+    this.scene.weaponFx.plasmaBurst(x, y, r, 0xff7a1a);
     if (!suppressParticles) {
       this.scene.spawnShardBurst(x, y, [0xffd35a, 0xff9f2e, 0xffffff], 8);
     }
@@ -364,6 +339,7 @@ export class ArsenalWeapons {
           const baseBlast = (cfg.blastRadiusBase + (lvl - 1) * cfg.blastRadiusPerLvl) * this.scene.stats.areaMul;
 
           sfx.playRocketLaunch();
+          this.scene.notifyWeaponFired('rocket');
 
           if (evolved) {
             const count = cfg.evolvedCount;
@@ -375,6 +351,7 @@ export class ArsenalWeapons {
               const img = this.scene.add
                 .image(this.scene.player.x, this.scene.player.y, 'hydraMissile')
                 .setDepth(8)
+                .setScale(1.35)
                 .setRotation(a);
               this.rockets.push({
                 img,
@@ -388,6 +365,7 @@ export class ArsenalWeapons {
                 blastRadius: cfg.evolvedBlastRadius * this.scene.stats.areaMul,
                 knockback: cfg.knockback * 0.75,
                 evolved: true,
+                puffCd: 0,
               });
             }
           } else {
@@ -396,6 +374,7 @@ export class ArsenalWeapons {
             const img = this.scene.add
               .image(this.scene.player.x, this.scene.player.y, 'rocketProj')
               .setDepth(8)
+              .setScale(1.6)
               .setRotation(a);
             this.rockets.push({
               img,
@@ -409,6 +388,7 @@ export class ArsenalWeapons {
               blastRadius: baseBlast,
               knockback: cfg.knockback,
               evolved: false,
+              puffCd: 0,
             });
           }
         } else {
@@ -437,6 +417,12 @@ export class ArsenalWeapons {
 
       r.img.x += r.vx * dt;
       r.img.y += r.vy * dt;
+      r.puffCd -= dt;
+      if (r.puffCd <= 0) {
+        r.puffCd = r.evolved ? 0.06 : 0.035;
+        const back = Math.atan2(r.vy, r.vx);
+        this.scene.weaponFx.smokePuff(r.img.x - Math.cos(back) * 20, r.img.y - Math.sin(back) * 20, r.evolved ? 3.5 : 6);
+      }
 
       let detonate = r.life <= 0;
       if (!detonate && !r.evolved && (r.img.x - r.tx) ** 2 + (r.img.y - r.ty) ** 2 < 26 * 26) {
@@ -465,7 +451,7 @@ export class ArsenalWeapons {
   private detonateRocket(x: number, y: number, radius: number, dmg: number, knockback: number, evolved: boolean): void {
     sfx.playExplosion();
     this.scene.cameras.main.shake(evolved ? 85 : 135, evolved ? 0.003 : 0.005);
-    this.rings.push({ x, y, maxR: radius, color: evolved ? 0xffa838 : 0xff6a4a, fillAlpha: 0.3, age: 0, life: 0.28 });
+    this.scene.weaponFx.fireball(x, y, radius);
     this.scene.spawnShardBurst(x, y, [0xff6a4a, 0xffd35a, 0xffffff], evolved ? 8 : 14);
 
     for (const obj of this.scene.enemies.getChildren().slice()) {
@@ -528,7 +514,8 @@ export class ArsenalWeapons {
     const cfg = BALANCE.weapons.hammer;
     sfx.playHammerSlam();
     this.scene.cameras.main.shake(120, 0.005);
-    this.rings.push({ x, y, maxR: radius, color: evolved ? 0xff4a8a : 0xff7b42, fillAlpha: 0.28, age: 0, life: 0.3 });
+    this.scene.weaponFx.hammerSlam(x, y, radius, evolved);
+    this.scene.notifyWeaponFired('hammer');
     this.scene.spawnShardBurst(x, y, [evolved ? 0xff80b5 : 0xffd35a, 0xff5c70, 0xffffff], 12);
 
     for (const obj of this.scene.enemies.getChildren().slice()) {
@@ -571,9 +558,10 @@ export class ArsenalWeapons {
         const tx = this.scene.player.x + Math.cos(a) * 52;
         const ty = this.scene.player.y + Math.sin(a) * 52;
         const life = (evolved ? cfg.evolvedDurationSec : cfg.durationSec) * this.scene.stats.durationMul * techDurMul;
-        const img = this.scene.add.image(tx, ty, evolved ? 'turretUnitEvo' : 'turretUnit').setDepth(7);
+        const img = this.scene.add.image(tx, ty, evolved ? 'turretUnitEvo' : 'turretUnit').setDepth(7).setScale(1.25);
         this.turrets.push({ img, life, maxLife: life, fireCd: 150, evolved });
-        this.rings.push({ x: tx, y: ty, maxR: 38, color: evolved ? 0xffd35a : 0x38f2b8, fillAlpha: 0.2, age: 0, life: 0.22 });
+        this.scene.weaponFx.deploy(tx, ty, evolved ? 0xffd35a : 0x38f2b8);
+        this.scene.notifyWeaponFired('turret');
       }
     }
 
@@ -618,7 +606,7 @@ export class ArsenalWeapons {
       sfx.playTurretShoot();
 
       const img = this.scene.add
-        .image(t.img.x + Math.cos(a) * 18, t.img.y + Math.sin(a) * 18, t.evolved ? 'plasmaBullet' : 'bullet')
+        .image(t.img.x + Math.cos(a) * 18, t.img.y + Math.sin(a) * 18, t.evolved ? 'gaussShot' : 'turretShot')
         .setDepth(7)
         .setRotation(a);
       this.turretShots.push({
@@ -694,15 +682,8 @@ export class ArsenalWeapons {
     const slowMs = cfg.slowMs * this.scene.stats.durationMul * this.scene.synergyMods.techDurationMul;
 
     sfx.playEmpPulse();
-    this.rings.push({
-      x: px,
-      y: py,
-      maxR: radius,
-      color: evolved ? 0x5dff7a : 0x4da6ff,
-      fillAlpha: 0.22,
-      age: 0,
-      life: 0.34,
-    });
+    this.scene.weaponFx.empPulse(px, py, radius, evolved ? 0x5dff7a : 0x4da6ff);
+    this.scene.notifyWeaponFired('powerDrain');
 
     const hitList: Sprite[] = [];
     for (const obj of this.scene.enemies.getChildren().slice()) {
@@ -726,53 +707,12 @@ export class ArsenalWeapons {
       // Arc lightning to a few nearby enemies
       const arcTargets = hitList.filter((e) => e.active).slice(0, cfg.evolvedArcTargets);
       for (const target of arcTargets) {
-        this.beams.push({ x1: px, y1: py, x2: target.x, y2: target.y, halfWidth: 3.5, color: 0x5dff7a, age: 0, life: 0.16 });
+        this.scene.weaponFx.bolt(px, py, target.x, target.y, 0x5dff7a, 5);
         this.scene.damageEnemy(target, dmg * cfg.evolvedArcDmgMul, 'emp', {
           weaponArchetype: 'tech',
           shieldDmgMul: cfg.shieldDmgMul,
         });
       }
-    }
-  }
-
-  // ------------------------------------------------ visual drawing
-  private drawVisuals(dt: number): void {
-    const bg = this.beamGfx;
-    bg.clear();
-    for (let i = this.beams.length - 1; i >= 0; i--) {
-      const b = this.beams[i];
-      b.age += dt;
-      if (b.age >= b.life) {
-        this.beams.splice(i, 1);
-        continue;
-      }
-      const alpha = 1 - b.age / b.life;
-      bg.lineStyle(b.halfWidth * 2.0 * (0.6 + 0.4 * alpha), b.color, alpha * 0.35);
-      bg.lineBetween(b.x1, b.y1, b.x2, b.y2);
-      bg.lineStyle(b.halfWidth * 1.05, b.color, alpha * 0.9);
-      bg.lineBetween(b.x1, b.y1, b.x2, b.y2);
-      bg.lineStyle(Math.max(1.5, b.halfWidth * 0.4), 0xffffff, alpha);
-      bg.lineBetween(b.x1, b.y1, b.x2, b.y2);
-    }
-
-    const fg = this.fxGfx;
-    fg.clear();
-    for (let i = this.rings.length - 1; i >= 0; i--) {
-      const r = this.rings[i];
-      r.age += dt;
-      if (r.age >= r.life) {
-        this.rings.splice(i, 1);
-        continue;
-      }
-      const k = r.age / r.life;
-      const curR = r.maxR * (0.2 + 0.8 * Math.sin((k * Math.PI) / 2));
-      const alpha = 1 - k;
-      fg.fillStyle(r.color, r.fillAlpha * alpha);
-      fg.fillCircle(r.x, r.y, curR);
-      fg.lineStyle(3.5, r.color, 0.95 * alpha);
-      fg.strokeCircle(r.x, r.y, curR);
-      fg.lineStyle(1.5, 0xffffff, 0.65 * alpha);
-      fg.strokeCircle(r.x, r.y, curR * 0.9);
     }
   }
 

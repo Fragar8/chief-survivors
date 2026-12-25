@@ -735,6 +735,18 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  /** Impulso sull'icona dell'arma che ha appena sparato, con un minimo tra due impulsi per le armi rapide. */
+  flashWeaponSlot(id: string): void {
+    const slot = this.weaponSlots.find((s) => s.itemId === id);
+    if (!slot) return;
+    const last = (slot.container.getData('flashAt') as number | undefined) ?? -9999;
+    if (this.time.now - last < 320) return;
+    slot.container.setData('flashAt', this.time.now);
+    this.tweens.killTweensOf(slot.container);
+    slot.container.setScale(1.28);
+    this.tweens.add({ targets: slot.container, scale: 1, duration: 300, ease: 'Cubic.easeOut' });
+  }
+
   private refreshInventory(gs: GameScene): void {
     this.lastInvVersion = gs.inventoryVersion;
     const state = gs.getInventoryState();
