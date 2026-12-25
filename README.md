@@ -5,7 +5,7 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
 > **Disclaimer:** Questo progetto è un **passatempo personale senza scopo di lucro**, creato esclusivamente per divertimento e apprendimento. Non ha alcuna finalità commerciale e non è affiliato, sponsorizzato o approvato da Microsoft, 343 Industries o Halo Studios. Tutti i marchi e i riferimenti citati appartengono ai rispettivi proprietari.
 
 **Gioca online (versione standard):** https://fragar8.github.io/chief-survivors/ *(modalità produzione, senza menu/preset di test)*
-**Versione di prova (`?test=1`, branch `v3-collection`):** https://fragar8.github.io/chief-survivors/?test=1 *(abilita i preset rapidi nell'Hub e il menu `[T] TEST`)*
+**Versione di prova (`?test=1`, branch `dev`):** https://fragar8.github.io/chief-survivors/?test=1 *(abilita i preset rapidi nell'Hub e il menu `[T] TEST`)*
 
 ## Caratteristiche della Collection (condivise)
 - Menu iniziale con **CAMPAGNE**, **POTENZIAMENTI**, **INDICE** e **SALVATAGGIO**. Per giocare: **Campagne** → Halo 1 / Halo 2 / Halo 3 → **personaggio** → **Inizia missione** (Halo 2 e Halo 3 sono visibili ma *in arrivo*)
@@ -45,7 +45,8 @@ Slot predisposto in `src/campaigns/index.ts`.
 
 ## Branch e Pubblicazione
 - **`main`**: versione pubblica, su `https://fragar8.github.io/chief-survivors/`.
-- **`v3-collection`**: branch di sviluppo attivo, su `https://fragar8.github.io/chief-survivors/?test=1` con gli strumenti di test. Va unito in `main` per arrivare al link pubblico.
+- **`dev`**: branch di sviluppo attivo, su `https://fragar8.github.io/chief-survivors/?test=1` con gli strumenti di test. Va unito in `main` per arrivare al link pubblico.
+- **`v3-collection`**: vecchio branch di sviluppo, sostituito da `dev`.
 - Tag storici: **`v1-classic`** (vecchia versione v1) e **`v2-halo1`** (snapshot solo Halo 1 pre-Collection).
 
 ## Sviluppo locale
@@ -59,8 +60,8 @@ npm run build
 ```
 
 Per i dettagli su architettura, bilanciamento, asset e linee guida di sviluppo consulta [ARCHITECTURE.md](ARCHITECTURE.md).
-Per la roadmap di sviluppo (`v3-collection`: 12 armi/passivi/evoluzioni Halo, 4 Set di Archetipo e future campagne Halo 2/3) consulta [ROADMAP.md](ROADMAP.md).
+Per la roadmap di sviluppo (12 armi/passivi/evoluzioni Halo, 4 Set di Archetipo e future campagne Halo 2/3) consulta [ROADMAP.md](ROADMAP.md).
 Per il piano di porting multi-piattaforma (**Windows `.exe`**, **Linux / SteamOS / Steam Deck `.AppImage`** e **Android `.apk`**) consulta [PORTING_PLAN.md](PORTING_PLAN.md).
 
 ## Deploy su GitHub Pages
-Il workflow `.github/workflows/deploy-pages.yml` pubblica le due versioni a ogni push su **`main`** o **`v3-collection`**: `main` alla radice e `v3-collection` in `/v3/`, dove `?test=1` porta in automatico. I salvataggi del browser sono condivisi tra le due versioni.
+Il workflow `.github/workflows/deploy-pages.yml` pubblica le due versioni a ogni push su **`main`** o **`dev`**: `main` alla radice e `dev` in `/dev/`, dove `?test=1` porta in automatico. I salvataggi del browser sono condivisi tra le due versioni.

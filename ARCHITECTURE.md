@@ -60,13 +60,14 @@ npm run preview    # Anteprima locale del build in dist/
 ### Strategia Git e GitHub Pages
 - **Repository**: `https://github.com/Fragar8/chief-survivors`
 - **URL online (standard)**: `https://fragar8.github.io/chief-survivors/` *(modalità produzione, senza menu/preset di test)*
-- **URL con ambienti di test (`?test=1`)**: `https://fragar8.github.io/chief-survivors/?test=1` *(branch `v3-collection`, servito da `/v3/`; abilita la pagina TEST e `[T] TEST`)*
+- **URL con ambienti di test (`?test=1`)**: `https://fragar8.github.io/chief-survivors/?test=1` *(branch `dev`, servito da `/dev/`; abilita la pagina TEST e `[T] TEST`)*
 - **Branch e Tag**:
   - **`main`**: branch pubblicato sul link standard.
-  - **`v3-collection`**: branch di sviluppo attivo della **Chief Survivors Collection**, pubblicato su `?test=1`.
+  - **`dev`**: branch di sviluppo attivo della **Chief Survivors Collection**, pubblicato su `?test=1`.
+  - **`v3-collection`**: vecchio branch di sviluppo, sostituito da `dev`.
   - Tag **`v2-halo1`**: snapshot stabile pre-Collection (solo Halo 1).
   - Tag **`v1-classic`** (`f7806ae`): snapshot storico della vecchia versione v1 (sprite classici, Brute/Super Brute).
-- **Deploy**: `.github/workflows/deploy-pages.yml` a ogni push su `main` o `v3-collection` compila entrambi i branch e pubblica un solo sito (`main` in `/`, `v3-collection` in `/v3/`). Il push su `v3-collection` rilancia il workflow di `main`, l'unico autorizzato al deploy.
+- **Deploy**: `.github/workflows/deploy-pages.yml` a ogni push su `main` o `dev` compila entrambi i branch e pubblica un solo sito (`main` in `/`, `dev` in `/dev/`).
 
 > Su Windows, se `git` o `gh` non sono nel PATH standard della shell:
 > `$env:Path = "C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI;" + $env:Path`
@@ -78,7 +79,7 @@ npm run preview    # Anteprima locale del build in dist/
 ```text
 chief_survivors/
 ├── .github/workflows/
-│   └── deploy-pages.yml       # Build & deploy automatico su GitHub Pages (main in /, v3-collection in /v3/)
+│   └── deploy-pages.yml       # Build & deploy automatico su GitHub Pages (main in /, dev in /dev/)
 ├── public/
 │   ├── manifest.webmanifest   # Metadati PWA / fullscreen mobile
 │   └── assets/                # UNICA sorgente degli sprite runtime (copiati in dist/ da Vite)
@@ -261,4 +262,4 @@ I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attiva
   3. Aggiungi testi IT/EN in `src/i18n.ts` e icona procedurale in `BootScene.makeIcons()` (o PNG in `public/assets/`).
   4. Implementa la logica in `GameScene.ts` o `ExtraWeapons.ts` e collega il caso in `GameScene.applyUpgrade()`.
 - **Pubblicare nuove modifiche online su GitHub Pages**:
-  - Lo sviluppo avviene sul branch **`v3-collection`**, che viene poi unito (`merge`) su **`main`** e pushato su `origin/main` (il workflow `.github/workflows/deploy-pages.yml` aggiornerà automaticamente `https://fragar8.github.io/chief-survivors/` e `?test=1`).
+  - Lo sviluppo avviene sul branch **`dev`**, che viene poi unito (`merge`) su **`main`** e pushato su `origin/main` (il workflow `.github/workflows/deploy-pages.yml` aggiornerà automaticamente `https://fragar8.github.io/chief-survivors/` e `?test=1`).

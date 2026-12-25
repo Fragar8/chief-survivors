@@ -1,4 +1,4 @@
-# Chief Survivors Collection — Roadmap & Piano Tecnico (`v3-collection`)
+# Chief Survivors Collection — Roadmap & Piano Tecnico
 
 Documento di riferimento versionato nel repository con lo stato di avanzamento della **Chief Survivors Collection**, la progettazione delle meccaniche roguelike e la predisposizione per il futuro roguelite.
 
@@ -10,7 +10,7 @@ Obiettivo: trasformare il prototipo singolo (solo Halo 1 / Master Chief) in una 
 
 - **Git e snapshot sicuro**:
   - Tag annotato **`v2-halo1`** su `main` (snapshot stabile di Halo 1 solo online su GitHub Pages).
-  - Branch di sviluppo attivo **`v3-collection`** (commit `d1d877e`).
+  - Sviluppato su **`v3-collection`** (commit `d1d877e`); il branch attivo ora è **`dev`**.
 - **Layer Multi-Campagna (`src/campaigns/`)**:
   - `types.ts`: interfacce `CampaignId` (`'halo1' | 'halo2' | 'halo3'`), `CampaignStatus`, `CampaignConfig`.
   - `halo1.ts`: campagna attuale estratta in **Halo 1 — Installazione 04** (`08:30`, 4 fasi, Custode, Fuga Finale 45s).
