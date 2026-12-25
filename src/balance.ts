@@ -384,14 +384,18 @@ export const BALANCE = {
     musicDuckVolumeMul: 0.35,
     musicDuckFilterHz: 650,
     musicNormalFilterHz: 20000,
-    musicTrackCandidates: [
-      'assets/music/theme.mp3',
-      'assets/music/theme.ogg',
-      'assets/music/theme.wav',
-      'assets/music/bgm.mp3',
-      'assets/music/bgm.ogg',
-      'assets/music/bgm.wav',
-    ] as readonly string[],
+    // Per ogni brano si usa il primo file trovato: 'home' nel menu, 'battle' in missione
+    musicTracks: {
+      home: ['assets/music/home_theme.mp3'] as readonly string[],
+      battle: [
+        'assets/music/theme.mp3',
+        'assets/music/theme.ogg',
+        'assets/music/theme.wav',
+        'assets/music/bgm.mp3',
+        'assets/music/bgm.ogg',
+        'assets/music/bgm.wav',
+      ] as readonly string[],
+    },
   },
 
   // ------------------------------------------------------------------ Giocatore

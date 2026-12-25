@@ -46,7 +46,7 @@ Il timer principale in alto è un **conto alla rovescia da `08:30` a `00:00`**:
 - **Engine**: Phaser `^3.90.0` (Arcade Physics, WebGL/Canvas auto, `roundPixels: true`, `1280×720` con `Scale.FIT`)
 - **Linguaggio**: TypeScript `^7.1.2`
 - **Bundler**: Vite `^8.4.4` (`base: './'` in `vite.config.ts`)
-- **Audio**: Web Audio API procedurale (SFX) + player musicale gapless in loop (`public/assets/music/theme.mp3` su bus condiviso)
+- **Audio**: Web Audio API procedurale (SFX) + player musicale gapless in loop con due brani, `home` nel menu e `battle` in missione (file in `BALANCE.audio.musicTracks`, su bus condiviso)
 - **Analytics**: GoatCounter caricato condizionalmente da `src/main.ts` (`setupWebAnalytics()`, solo su protocolli `http:`/`https:`, disattivato nelle build native)
 
 ### Comandi npm (`package.json`)
@@ -97,6 +97,7 @@ chief_survivors/
 │       ├── drone2shield.png   # Drone Sentinel con scudo azzurro (attivo)
 │       ├── drone2.png         # Drone Sentinel senza scudo (attivo)
 │       ├── music/
+│       │   ├── home_theme.mp3 # Musica del menu iniziale
 │       │   └── theme.mp3      # Colonna sonora 8-bit in loop (opzionale; supporta anche .ogg/.wav e bgm.*)
 │       └── *.png              # Sprite legacy v1 conservati (player, grunt, elite, brute, super_brute)
 ├── index.html                 # Viewport mobile, CSS #app flexbox, #touch-joystick, #rotate-hint, #fs-btn, #save-json-modal

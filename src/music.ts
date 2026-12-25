@@ -5,7 +5,17 @@ const MUSIC_MUTE_STORAGE_KEY = 'chief_survivors_music_muted';
 
 export type MusicLoadState = 'idle' | 'loading' | 'ready' | 'missing';
 
+export type MusicTrackId = keyof typeof BALANCE.audio.musicTracks;
+
+interface TrackState {
+  loadState: MusicLoadState;
+  url: string | null;
+  buffer: AudioBuffer | null;
+  promise: Promise<AudioBuffer | null> | null;
+}
+
 export interface MusicStatus {
+  track: MusicTrackId;
   loadState: MusicLoadState;
   playing: boolean;
   wantPlaying: boolean;
@@ -21,14 +31,15 @@ export interface MusicStatus {
  * Grafo audio:
  *   AudioBufferSourceNode (loop) -> fadeGain -> BiquadFilter (lowpass) -> duckGain -> musicGain -> sfx.outputGain
  *
- * Carica la prima traccia disponibile tra `BALANCE.audio.musicTrackCandidates` (es. `assets/music/theme.mp3`).
- * Se nessun file è presente, resta silenzioso in stato `'missing'` senza errori né blocchi.
+ * Due brani: `home` (menu) e `battle` (missione), con i file in `BALANCE.audio.musicTracks`.
+ * Se il file di un brano non è presente, resta silenzioso in stato `'missing'` senza errori né blocchi.
  */
 export class MusicPlayer {
-  private loadState: MusicLoadState = 'idle';
-  private trackUrl: string | null = null;
-  private buffer: AudioBuffer | null = null;
-  private loadPromise: Promise<AudioBuffer | null> | null = null;
+  private readonly tracks: Record<MusicTrackId, TrackState> = {
+    home: { loadState: 'idle', url: null, buffer: null, promise: null },
+    battle: { loadState: 'idle', url: null, buffer: null, promise: null },
+  };
+  private track: MusicTrackId = 'battle';
 
   private wantPlaying = false;
   private playing = false;
@@ -43,17 +54,19 @@ export class MusicPlayer {
 
   private source: AudioBufferSourceNode | null = null;
   private fadeGain: GainNode | null = null;
-  private stopTimer: number | null = null;
 
   constructor() {
     this.muted = this.readStoredMute();
     if (typeof window !== 'undefined') {
       sfx.onUnlock(() => {
         this.ensureBus();
-        void this.ensureLoaded().then((buf) => {
-          if (buf && this.wantPlaying && !this.playing) {
+        const id = this.track;
+        void this.ensureLoaded(id).then((buf) => {
+          if (buf && this.wantPlaying && !this.playing && this.track === id) {
             this.startSource(buf);
           }
+          // Dal menu prepara già il brano della missione, così parte subito
+          void this.ensureLoaded('battle');
         });
       });
     }
@@ -111,17 +124,18 @@ export class MusicPlayer {
     };
   }
 
-  private async ensureLoaded(): Promise<AudioBuffer | null> {
-    if (this.buffer) return this.buffer;
-    if (this.loadState === 'missing') return null;
-    if (this.loadPromise) return this.loadPromise;
+  private async ensureLoaded(id: MusicTrackId): Promise<AudioBuffer | null> {
+    const track = this.tracks[id];
+    if (track.buffer) return track.buffer;
+    if (track.loadState === 'missing') return null;
+    if (track.promise) return track.promise;
 
     const bus = sfx.getAudioBus();
     if (!bus) return null;
 
-    this.loadState = 'loading';
-    this.loadPromise = (async () => {
-      for (const url of BALANCE.audio.musicTrackCandidates) {
+    track.loadState = 'loading';
+    track.promise = (async () => {
+      for (const url of BALANCE.audio.musicTracks[id]) {
         try {
           const res = await fetch(url);
           if (!res.ok) continue;
@@ -129,28 +143,21 @@ export class MusicPlayer {
           if (ct.includes('text/html')) continue;
           const arr = await res.arrayBuffer();
           const decoded = await bus.ctx.decodeAudioData(arr);
-          this.buffer = decoded;
-          this.trackUrl = url;
-          this.loadState = 'ready';
+          track.buffer = decoded;
+          track.url = url;
+          track.loadState = 'ready';
           return decoded;
         } catch {
           // Try next candidate
         }
       }
-      this.loadState = 'missing';
+      track.loadState = 'missing';
       return null;
     })().finally(() => {
-      this.loadPromise = null;
+      track.promise = null;
     });
 
-    return this.loadPromise;
-  }
-
-  private clearStopTimer(): void {
-    if (this.stopTimer !== null) {
-      window.clearTimeout(this.stopTimer);
-      this.stopTimer = null;
-    }
+    return track.promise;
   }
 
   private disposeSourceNow(src: AudioBufferSourceNode | null, fade: GainNode | null): void {
@@ -171,7 +178,6 @@ export class MusicPlayer {
     const nodes = this.ensureBus();
     if (!nodes || nodes.ctx.state !== 'running') return;
 
-    this.clearStopTimer();
     if (this.source || this.fadeGain) {
       this.disposeSourceNow(this.source, this.fadeGain);
       this.source = null;
@@ -206,8 +212,14 @@ export class MusicPlayer {
     this.playing = true;
   }
 
-  play(opts?: { restart?: boolean }): void {
+  play(opts?: { restart?: boolean; track?: MusicTrackId }): void {
     const restart = Boolean(opts?.restart);
+    const id = opts?.track ?? 'battle';
+    if (id !== this.track) {
+      // Cambio brano: il vecchio sfuma mentre entra il nuovo
+      this.stop();
+      this.track = id;
+    }
     this.wantPlaying = true;
     this.setDucked(false);
     sfx.unlock();
@@ -224,7 +236,6 @@ export class MusicPlayer {
 
     this.sessionId++;
     const sid = this.sessionId;
-    this.clearStopTimer();
     if (this.source || this.fadeGain) {
       this.disposeSourceNow(this.source, this.fadeGain);
       this.source = null;
@@ -232,13 +243,14 @@ export class MusicPlayer {
       this.playing = false;
     }
 
-    if (this.buffer) {
-      this.startSource(this.buffer);
+    const ready = this.tracks[id].buffer;
+    if (ready) {
+      this.startSource(ready);
       return;
     }
 
-    void this.ensureLoaded().then((buf) => {
-      if (buf && this.wantPlaying && this.sessionId === sid) {
+    void this.ensureLoaded(id).then((buf) => {
+      if (buf && this.wantPlaying && !this.playing && this.sessionId === sid) {
         this.startSource(buf);
       }
     });
@@ -248,7 +260,6 @@ export class MusicPlayer {
     this.wantPlaying = false;
     this.sessionId++;
     this.ducked = false;
-    this.clearStopTimer();
 
     const oldSrc = this.source;
     const oldFade = this.fadeGain;
@@ -265,14 +276,11 @@ export class MusicPlayer {
         oldFade.gain.cancelScheduledValues(t);
         oldFade.gain.setValueAtTime(Math.max(0.0001, oldFade.gain.value), t);
         oldFade.gain.linearRampToValueAtTime(0.0001, t + fadeSec);
+        oldSrc.onended = () => this.disposeSourceNow(oldSrc, oldFade);
         oldSrc.stop(t + fadeSec + 0.03);
       } catch {
-        // Ignore scheduling errors
-      }
-      this.stopTimer = window.setTimeout(() => {
-        this.stopTimer = null;
         this.disposeSourceNow(oldSrc, oldFade);
-      }, Math.ceil((fadeSec + 0.08) * 1000));
+      }
     } else {
       this.disposeSourceNow(oldSrc, oldFade);
     }
@@ -310,12 +318,13 @@ export class MusicPlayer {
 
   getStatus(): MusicStatus {
     return {
-      loadState: this.loadState,
+      track: this.track,
+      loadState: this.tracks[this.track].loadState,
       playing: this.playing,
       wantPlaying: this.wantPlaying,
       ducked: this.ducked,
       muted: this.muted,
-      trackUrl: this.trackUrl,
+      trackUrl: this.tracks[this.track].url,
     };
   }
 }

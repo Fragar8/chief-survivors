@@ -145,6 +145,7 @@ export class HudScene extends Phaser.Scene {
   private paused = false;
   private pauseAudioBtnText?: Phaser.GameObjects.Text;
   private pauseMusicBtnText?: Phaser.GameObjects.Text;
+  private menuMusicBtnText?: Phaser.GameObjects.Text;
   private radioContainer!: Phaser.GameObjects.Container;
   private radioBg!: Phaser.GameObjects.Graphics;
   private radioTag!: Phaser.GameObjects.Text;
@@ -1307,6 +1308,17 @@ export class HudScene extends Phaser.Scene {
       onClick: () => this.showSaveModal('hub'),
     });
     this.addText(c, cx, 578, isTouchDevice() ? t().start.controlsTouch : t().start.controls, this.fs(14, 22), '#8fd6f0');
+
+    this.menuMusicBtnText = this.makeButton(c, {
+      x: 190,
+      y: 652,
+      w: 270,
+      h: 80,
+      label: t().pause.musicOn,
+      color: 0x8fd6f0,
+      onClick: () => this.toggleMusic(),
+    }).txt;
+    this.refreshAudioLabel();
 
     if (isDevTestMode()) {
       this.makeButton(c, { x: cx - 145, y: 652, w: 270, h: 80, label: 'TEST (DEV)', color: GOLD, onClick: () => this.showTestPage() });
@@ -2742,10 +2754,11 @@ export class HudScene extends Phaser.Scene {
       this.pauseAudioBtnText.setText(touchLabel(muted ? t().pause.audioMuted : t().pause.audioOn));
       this.pauseAudioBtnText.setColor(muted ? '#ff7a6b' : '#8fd6f0');
     }
-    if (this.pauseMusicBtnText) {
-      this.pauseMusicBtnText.setText(touchLabel(musicMuted ? t().pause.musicOff : t().pause.musicOn));
-      this.pauseMusicBtnText.setColor(musicMuted ? '#ff7a6b' : '#8fd6f0');
-      this.pauseMusicBtnText.setAlpha(muted ? 0.55 : 1);
+    for (const txt of [this.pauseMusicBtnText, this.menuMusicBtnText]) {
+      if (!txt?.active) continue;
+      txt.setText(touchLabel(musicMuted ? t().pause.musicOff : t().pause.musicOn));
+      txt.setColor(musicMuted ? '#ff7a6b' : '#8fd6f0');
+      txt.setAlpha(muted ? 0.55 : 1);
     }
   }
 

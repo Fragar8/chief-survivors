@@ -458,7 +458,7 @@ export class GameScene extends Phaser.Scene {
     const showStart = !GameScene.deployedOnce || this.forceShowStart;
     this.scene.launch('Hud', { showStart });
     if (showStart) {
-      music.stop(0.25);
+      music.play({ track: 'home' });
       this.scene.pause();
     } else if (this.activePresetId !== 'normal') {
       music.play({ restart: true });
