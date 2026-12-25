@@ -67,6 +67,13 @@ const GOLD_HEX = '#ffd35a';
 /** Su touch toglie le scorciatoie da tastiera "[ESC]" dalle etichette. */
 const touchLabel = (label: string): string => (isTouchDevice() ? label.replace(/\s*\[[^\]]*\]\s*/g, '') : label);
 
+/** Risorteggio delle carte del Level Up: il contatore vive in GameScene. */
+export interface LevelUpReroll {
+  left: () => number;
+  canChange: (current: UpgradeChoice[]) => boolean;
+  roll: (current: UpgradeChoice[]) => UpgradeChoice[];
+}
+
 const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; tagBg: number }> = {
   ai: { color: 0x4fd8ff, hex: '#4fd8ff', tagBg: 0x0c344a },
   custodian: { color: 0xffd35a, hex: '#ffd35a', tagBg: 0x3b2d0a },
@@ -164,6 +171,7 @@ export class HudScene extends Phaser.Scene {
   private onPick?: (choice: UpgradeChoice) => void;
   private onAutoMedkit?: () => void;
   private onSkip?: () => void;
+  private reroll?: LevelUpReroll;
   private gameOverActive = false;
   private startPending = false;
   private startScreenMode: 'none' | 'hub' | 'campaigns' | 'roster' | 'upgrades' | 'test' | 'save' | 'index' = 'none';
@@ -212,6 +220,7 @@ export class HudScene extends Phaser.Scene {
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
     this.onSkip = undefined;
+    this.reroll = undefined;
     this.gameOverActive = false;
     this.testMenuOpen = false;
     this.paused = false;
@@ -1375,7 +1384,8 @@ export class HudScene extends Phaser.Scene {
     this.addText(c, GAME_W / 2, 104, t().collection.creditsCount(credits), this.fs(22, 28), GOLD_HEX, { fontStyle: 'bold' });
     const detail = this.addText(c, GAME_W / 2, 576, '', this.fs(17, 24), '#cfefff');
 
-    const cw = 370;
+    const cols = 4;
+    const cw = 294;
     const ch = 196;
     let selFocus = 0;
     let buyIdx = 0;
@@ -1391,8 +1401,10 @@ export class HudScene extends Phaser.Scene {
     };
 
     META_UPGRADES.forEach((def, i) => {
-      const cx = GAME_W / 2 + ((i % 3) - 1) * (cw + 24);
-      const cy = 238 + Math.floor(i / 3) * (ch + 20);
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, META_UPGRADES.length - row * cols);
+      const cx = GAME_W / 2 + ((i % cols) - (inRow - 1) / 2) * (cw + 16);
+      const cy = 238 + row * (ch + 20);
       const lvl = getMetaLevel(def.id);
       const cost = getMetaNextCost(def.id);
       const hex = '#' + def.color.toString(16).padStart(6, '0');
@@ -1408,15 +1420,15 @@ export class HudScene extends Phaser.Scene {
         bg.strokeRoundedRect(-cw / 2, -ch / 2, cw, ch, 10);
         for (let k = 0; k < META_MAX_LEVEL; k++) {
           bg.fillStyle(k < lvl ? def.color : 0x23394a, 1);
-          bg.fillRoundedRect(-cw / 2 + 20 + k * 30, 64, 24, 14, 3);
+          bg.fillRoundedRect(-cw / 2 + 20 + k * 28, 64, 22, 14, 3);
         }
       };
       redraws.push(draw);
       draw();
-      card.add([bg, this.add.image(-cw / 2 + 56, -44, ICON_TEXTURE_KEYS[def.icon]).setDisplaySize(68, 68)]);
+      card.add([bg, this.add.image(-cw / 2 + 44, -44, def.icon).setDisplaySize(56, 56)]);
       const left = { align: 'left', fontStyle: 'bold' };
-      this.addText(card, -cw / 2 + 106, -62, t().shop.items[def.id].name, this.fs(22, 28), hex, left).setOrigin(0, 0.5);
-      this.addText(card, -cw / 2 + 106, -26, t().shop.level(lvl, META_MAX_LEVEL), this.fs(16, 22), '#8fd6f0', left).setOrigin(0, 0.5);
+      this.addText(card, -cw / 2 + 84, -62, t().shop.items[def.id].name, this.fs(22, 28), hex, left).setOrigin(0, 0.5);
+      this.addText(card, -cw / 2 + 84, -26, t().shop.level(lvl, META_MAX_LEVEL), this.fs(16, 22), '#8fd6f0', left).setOrigin(0, 0.5);
       const now = formatMetaBonus(def, lvl);
       const effect = cost === null ? now : `${now} → ${formatMetaBonus(def, lvl + 1)}`;
       this.addText(card, -cw / 2 + 20, 26, effect, this.fs(20, 26), '#dff8ff', left).setOrigin(0, 0.5);
@@ -2001,12 +2013,14 @@ export class HudScene extends Phaser.Scene {
     onPick: (choice: UpgradeChoice) => void,
     onAutoMedkit?: () => void,
     onSkip?: () => void,
+    reroll?: LevelUpReroll,
   ): void {
     setTouchJoystickEnabled(false);
     this.levelUpChoices = choices;
     this.onPick = onPick;
     this.onAutoMedkit = onAutoMedkit;
     this.onSkip = onSkip;
+    this.reroll = reroll;
     this.renderLevelUpOverlay(true);
   }
 
@@ -2109,7 +2123,10 @@ export class HudScene extends Phaser.Scene {
     };
     const touch = isTouchDevice();
     const med = Boolean(this.onAutoMedkit);
-    action(med ? -395 : -175, med ? 240 : 330, touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn, 0x38f2b8, '#c2ffea', 0x07241e, 0x0f3b32, () => {
+    const reroll = !med && this.reroll?.canChange(choices) ? this.reroll : undefined;
+    const sideX = med ? 395 : reroll ? 349 : 175; // entro il pulsante schermo intero (HTML, in basso a destra)
+    const sideW = med ? 240 : reroll ? 310 : 330;
+    action(-sideX, sideW, touch ? t().levelUp.indexBtnTouch : t().levelUp.indexBtn, 0x38f2b8, '#c2ffea', 0x07241e, 0x0f3b32, () => {
       if (this.time.now < this.levelUpReadyAt) return;
       sfx.playUpgradePick();
       this.showIndexModal('levelUp');
@@ -2119,10 +2136,25 @@ export class HudScene extends Phaser.Scene {
         this.enableAutoMedkit(false),
       );
     }
-    action(med ? 395 : 175, med ? 240 : 330, touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn, 0xff8a7a, '#ffd6cf', 0x261012, 0x421a1e, () =>
+    if (reroll) {
+      const left = reroll.left();
+      if (left > 0) action(0, 360, t().levelUp.rerollBtn(left), 0xff8ad8, '#ffd9f2', 0x2a0f24, 0x4a1a40, () => this.rerollLevelUp());
+      else action(0, 360, t().levelUp.rerollEmpty, 0x5d6b78, '#94a3b0', 0x0c1620, 0x14222e, () => {});
+    }
+    action(sideX, sideW, touch ? t().levelUp.skipBtnTouch : t().levelUp.skipBtn, 0xff8a7a, '#ffd6cf', 0x261012, 0x421a1e, () =>
       this.skipLevelUp(false),
     );
     this.attachFocusRing(c, 0, animate ? 220 : 0);
+  }
+
+  private rerollLevelUp(): void {
+    // Vale anche da tastiera: due pressioni ravvicinate non devono consumare due risorteggi
+    if (this.time.now < this.levelUpReadyAt) return;
+    const r = this.reroll;
+    if (!this.onPick || !r || r.left() <= 0 || !r.canChange(this.levelUpChoices)) return;
+    this.levelUpChoices = r.roll(this.levelUpChoices);
+    sfx.playUpgradePick();
+    this.renderLevelUpOverlay(true);
   }
 
   private skipLevelUp(fromKeyboard = false): void {
@@ -2133,6 +2165,7 @@ export class HudScene extends Phaser.Scene {
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
     this.onSkip = undefined;
+    this.reroll = undefined;
     this.levelUpChoices = [];
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -2149,6 +2182,7 @@ export class HudScene extends Phaser.Scene {
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
     this.onSkip = undefined;
+    this.reroll = undefined;
     this.levelUpChoices = [];
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -2166,6 +2200,7 @@ export class HudScene extends Phaser.Scene {
     this.onPick = undefined;
     this.onAutoMedkit = undefined;
     this.onSkip = undefined;
+    this.reroll = undefined;
     this.levelUpChoices = [];
     this.overlay?.destroy();
     this.overlay = undefined;
@@ -2896,6 +2931,8 @@ export class HudScene extends Phaser.Scene {
         this.activateFocused();
       } else if (action === 'index' && this.time.now >= this.levelUpReadyAt) {
         this.showIndexModal('levelUp');
+      } else if (action === 'tabNext') {
+        this.rerollLevelUp();
       } else if (action === 'skip') {
         this.skipLevelUp(false);
       }
@@ -2980,6 +3017,10 @@ export class HudScene extends Phaser.Scene {
       }
       if (ev.key === 'x' || ev.key === 'X') {
         this.skipLevelUp(true);
+        return;
+      }
+      if (ev.key === 'r' || ev.key === 'R') {
+        this.rerollLevelUp();
         return;
       }
     }

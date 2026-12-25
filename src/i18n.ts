@@ -236,6 +236,8 @@ export interface Strings {
     skipBtn: string;
     skipBtnTouch: string;
     skippedHud: string;
+    rerollBtn: (left: number) => string;
+    rerollEmpty: string;
   };
   gameOver: {
     title: string;
@@ -304,6 +306,7 @@ const STRINGS: Record<Lang, Strings> = {
         speed: { name: 'VELOCITÀ', desc: 'Velocità di movimento.' },
         magnet: { name: 'RACCOLTA', desc: 'Raggio di raccolta delle gemme XP.' },
         xp: { name: 'ESPERIENZA', desc: 'Esperienza ottenuta: sali di livello più in fretta.' },
+        reroll: { name: 'RISORTEGGI', desc: 'Risorteggi in più a partita per cambiare le carte del Level Up.' },
       },
     },
     roster: {
@@ -565,6 +568,8 @@ const STRINGS: Record<Lang, Strings> = {
       skipBtn: 'SALTA SCELTA  [X]',
       skipBtnTouch: 'SALTA SCELTA',
       skippedHud: 'SCELTA SALTATA',
+      rerollBtn: (left) => `⟳ RISORTEGGIA (${left})  [R]`,
+      rerollEmpty: 'RISORTEGGI FINITI',
     },
     gameOver: {
       title: 'SPARTAN CADUTO',
@@ -824,6 +829,7 @@ const STRINGS: Record<Lang, Strings> = {
         speed: { name: 'SPEED', desc: 'Movement speed.' },
         magnet: { name: 'PICKUP', desc: 'XP gem pickup radius.' },
         xp: { name: 'EXPERIENCE', desc: 'Experience gained: level up faster.' },
+        reroll: { name: 'REROLLS', desc: 'Extra rerolls per run to swap Level Up cards.' },
       },
     },
     roster: {
@@ -1085,6 +1091,8 @@ const STRINGS: Record<Lang, Strings> = {
       skipBtn: 'SKIP CHOICE  [X]',
       skipBtnTouch: 'SKIP CHOICE',
       skippedHud: 'UPGRADE SKIPPED',
+      rerollBtn: (left) => `⟳ REROLL (${left})  [R]`,
+      rerollEmpty: 'NO REROLLS LEFT',
     },
     gameOver: {
       title: 'SPARTAN DOWN',

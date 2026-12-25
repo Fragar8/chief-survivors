@@ -477,6 +477,7 @@ export const BALANCE = {
   upgrades: {
     maxWeaponSlots: 6, // massimo armi attive nell'inventario
     maxPassiveSlots: 6, // massimo passivi nell'inventario
+    baseRerolls: 3, // risorteggi del Level Up gratis a ogni partita
     maxLevels: {
       ma5: 5,
       shotgun: 5,
@@ -539,6 +540,7 @@ export const BALANCE = {
       speed: 0.02, // +2% velocità
       magnet: 0.08, // +8% raggio raccolta XP
       xp: 0.04, // +4% esperienza
+      reroll: 1, // +1 risorteggio a partita
     },
   },
 

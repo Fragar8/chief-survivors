@@ -4,14 +4,14 @@
  */
 import { BALANCE } from './balance';
 import { getSave, recordPurchase } from './saveManager';
-import type { PassiveId } from './upgrades';
+import { ICON_TEXTURE_KEYS } from './upgrades';
 
-export type MetaUpgradeId = 'health' | 'shield' | 'damage' | 'speed' | 'magnet' | 'xp';
+export type MetaUpgradeId = 'health' | 'shield' | 'damage' | 'speed' | 'magnet' | 'xp' | 'reroll';
 
 export interface MetaUpgradeDef {
   id: MetaUpgradeId;
-  /** Icona riutilizzata dal passivo equivalente. */
-  icon: PassiveId;
+  /** Chiave texture dell'icona (di solito quella del passivo equivalente). */
+  icon: string;
   color: number;
   perLevel: number;
   /** `flat` = punti aggiunti, `pct` = frazione (0.04 = +4%). */
@@ -21,12 +21,13 @@ export interface MetaUpgradeDef {
 const P = BALANCE.metaUpgrades.perLevel;
 
 export const META_UPGRADES: readonly MetaUpgradeDef[] = [
-  { id: 'health', icon: 'health', color: 0x5dff7a, perLevel: P.health, unit: 'flat' },
-  { id: 'shield', icon: 'shield', color: 0x4fd8ff, perLevel: P.shield, unit: 'flat' },
-  { id: 'damage', icon: 'damage', color: 0xff6a4a, perLevel: P.damage, unit: 'pct' },
-  { id: 'speed', icon: 'speed', color: 0xffd35a, perLevel: P.speed, unit: 'pct' },
-  { id: 'magnet', icon: 'magnet', color: 0x7fffff, perLevel: P.magnet, unit: 'pct' },
-  { id: 'xp', icon: 'duration', color: 0xc27bff, perLevel: P.xp, unit: 'pct' },
+  { id: 'health', icon: ICON_TEXTURE_KEYS.health, color: 0x5dff7a, perLevel: P.health, unit: 'flat' },
+  { id: 'shield', icon: ICON_TEXTURE_KEYS.shield, color: 0x4fd8ff, perLevel: P.shield, unit: 'flat' },
+  { id: 'damage', icon: ICON_TEXTURE_KEYS.damage, color: 0xff6a4a, perLevel: P.damage, unit: 'pct' },
+  { id: 'speed', icon: ICON_TEXTURE_KEYS.speed, color: 0xffd35a, perLevel: P.speed, unit: 'pct' },
+  { id: 'magnet', icon: ICON_TEXTURE_KEYS.magnet, color: 0x7fffff, perLevel: P.magnet, unit: 'pct' },
+  { id: 'xp', icon: ICON_TEXTURE_KEYS.duration, color: 0xc27bff, perLevel: P.xp, unit: 'pct' },
+  { id: 'reroll', icon: 'icon_reroll', color: 0xff8ad8, perLevel: P.reroll, unit: 'flat' },
 ];
 
 export const META_MAX_LEVEL = BALANCE.metaUpgrades.costs.length;
@@ -52,9 +53,9 @@ export function formatMetaBonus(def: MetaUpgradeDef, level: number): string {
   return def.unit === 'pct' ? `+${Math.round(v * 100)}%` : `+${v}`;
 }
 
-/** Bonus totali correnti (punti per salute/scudo, frazioni per gli altri). */
+/** Bonus totali correnti (punti per salute/scudo/risorteggi, frazioni per gli altri). */
 export function getMetaBonuses(): Record<MetaUpgradeId, number> {
-  const out: Record<MetaUpgradeId, number> = { health: 0, shield: 0, damage: 0, speed: 0, magnet: 0, xp: 0 };
+  const out: Record<MetaUpgradeId, number> = { health: 0, shield: 0, damage: 0, speed: 0, magnet: 0, xp: 0, reroll: 0 };
   for (const def of META_UPGRADES) out[def.id] = def.perLevel * getMetaLevel(def.id);
   return out;
 }

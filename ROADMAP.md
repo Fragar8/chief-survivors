@@ -76,7 +76,8 @@ Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario
 ## Step 2.5 — Nuova interfaccia e Potenziamenti permanenti *(Completato)*
 
 - **Menu iniziale**: `CAMPAGNE`, `POTENZIAMENTI`, `INDICE`, `SALVATAGGIO`; percorso Campagne → personaggio → missione.
-- **Potenziamenti permanenti (`src/metaUpgrades.ts`)**: 6 voci da 5 livelli acquistabili con i crediti. Costi ed effetti in `BALANCE.metaUpgrades` sono valori di partenza da rifinire giocando.
+- **Potenziamenti permanenti (`src/metaUpgrades.ts`)**: 7 voci da 5 livelli acquistabili con i crediti. Costi ed effetti in `BALANCE.metaUpgrades` sono valori di partenza da rifinire giocando.
+- **Risorteggio al Level Up**: 3 gratis a partita, fino a 8 con il potenziamento permanente `reroll`.
 - **Indice a pagine** per archetipo e testi/pulsanti ingranditi su mobile in tutte le schermate e nell'HUD.
 
 ---
@@ -86,7 +87,7 @@ Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario
 - **Halo 2 — Nuova Mombasa / Delta Halo**: nuovo modulo `src/campaigns/halo2.ts` che riusa l'intero motore, arsenale, HUD e salvataggio.
 - **Halo 3 — L'Arca**: nuovo modulo `src/campaigns/halo3.ts`.
 - **Nuovi personaggi** (es. ODST / Serg. Johnson) con tratti unici e requisiti di sblocco dedicati in `src/characters.ts`.
-- **Progressione Roguelite originale**: evoluzione del negozio di potenziamenti permanenti (Step 2.5), senza copiare in modo standard Reroll/Banish.
+- **Progressione Roguelite originale**: evoluzione del negozio di potenziamenti permanenti (Step 2.5), oltre al risorteggio già presente.
 
 ---
 

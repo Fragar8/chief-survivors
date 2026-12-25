@@ -13,6 +13,7 @@ import {
   type InventoryItemId,
   type PassiveId,
   type UpgradeChoice,
+  type UpgradeDef,
   type UpgradeId,
   type WeaponId,
 } from '../upgrades';
@@ -234,6 +235,7 @@ export class GameScene extends Phaser.Scene {
   private bladeAngle = 0;
   private supernovaTick = 0;
   private pendingLevelUps = 0;
+  private rerollsLeft = 0;
   private nextWave = 0;
   private bubbleFlash = 0;
   private moveVx = 0;
@@ -327,13 +329,14 @@ export class GameScene extends Phaser.Scene {
     const meta =
       this.activePresetId === 'normal'
         ? getMetaBonuses()
-        : { health: 0, shield: 0, damage: 0, speed: 0, magnet: 0, xp: 0 };
+        : { health: 0, shield: 0, damage: 0, speed: 0, magnet: 0, xp: 0, reroll: 0 };
     this.maxHp = cs.maxHp + meta.health;
     this.hp = this.maxHp;
     this.maxShield = cs.maxShield + meta.shield;
     this.shield = this.maxShield;
     this.shieldRegen = BALANCE.player.shieldRegen * cs.shieldRegenMul;
     this.xpMul = 1 + meta.xp;
+    this.rerollsLeft = BALANCE.upgrades.baseRerolls + meta.reroll;
     this.stats = {
       speed: BALANCE.player.speed * cs.speedMul * (1 + meta.speed),
       fireRate: BALANCE.player.fireRate,
@@ -2117,7 +2120,29 @@ export class GameScene extends Phaser.Scene {
   }
 
   // -------------------------------------------------------------- level up
-  private rollUpgrades(): UpgradeChoice[] {
+  /** Potenziamenti proponibili ora, esclusa l'eventuale evoluzione pronta (che ha una carta sua). */
+  private getUpgradePool(evo: EvolutionRecipe | null): UpgradeDef[] {
+    return UPGRADES.filter((u) => {
+      if (evo && u.id === evo.weaponId) return false;
+      if ((this.upgradeLevels[u.id] ?? 0) >= u.maxLevel) return false;
+      if (u.category === 'weapon') {
+        if (this.evolvedWeapons[u.id as WeaponId]) return false;
+        if (!this.weaponOrder.includes(u.id as WeaponId) && this.weaponOrder.length >= BALANCE.upgrades.maxWeaponSlots) return false;
+      }
+      if (u.category === 'passive') {
+        if (!this.passiveOrder.includes(u.id as PassiveId) && this.passiveOrder.length >= BALANCE.upgrades.maxPassiveSlots) return false;
+      }
+      return true;
+    });
+  }
+
+  /** Vero se un risorteggio può cambiare almeno una carta (non spreca risorteggi a vuoto). */
+  private canRerollChange(current: UpgradeChoice[]): boolean {
+    return this.getUpgradePool(this.getReadyEvolution()).some((u) => !current.some((c) => c.def.id === u.id));
+  }
+
+  /** `avoid`: carte appena viste, riproposte solo se non ci sono abbastanza alternative. */
+  private rollUpgrades(avoid: UpgradeChoice[] = []): UpgradeChoice[] {
     const choices: UpgradeChoice[] = [];
     const evo = this.getReadyEvolution();
     if (evo) {
@@ -2137,19 +2162,10 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    const pool = UPGRADES.filter((u) => {
-      if (evo && u.id === evo.weaponId) return false;
-      if ((this.upgradeLevels[u.id] ?? 0) >= u.maxLevel) return false;
-      if (u.category === 'weapon') {
-        if (this.evolvedWeapons[u.id as WeaponId]) return false;
-        if (!this.weaponOrder.includes(u.id as WeaponId) && this.weaponOrder.length >= BALANCE.upgrades.maxWeaponSlots) return false;
-      }
-      if (u.category === 'passive') {
-        if (!this.passiveOrder.includes(u.id as PassiveId) && this.passiveOrder.length >= BALANCE.upgrades.maxPassiveSlots) return false;
-      }
-      return true;
-    });
+    const pool = this.getUpgradePool(evo);
     Phaser.Utils.Array.Shuffle(pool);
+    const seen = (u: UpgradeDef) => Number(avoid.some((c) => c.def.id === u.id));
+    pool.sort((a, b) => seen(a) - seen(b));
 
     for (const def of pool) {
       if (choices.length >= 3) break;
@@ -2232,6 +2248,14 @@ export class GameScene extends Phaser.Scene {
         this.hud().showMessage(t().levelUp.skippedHud, 0x8fd6f0);
         music.setDucked(false);
         this.scene.resume();
+      },
+      {
+        left: () => this.rerollsLeft,
+        canChange: (current) => this.canRerollChange(current),
+        roll: (current) => {
+          this.rerollsLeft--;
+          return this.rollUpgrades(current);
+        },
       },
     );
   }

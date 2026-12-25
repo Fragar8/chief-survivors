@@ -165,7 +165,7 @@ BootScene  ──(start)──>  GameScene  ──(launch parallelo)──>  Hud
 | `GameScene` | `42` | Particelle ambientali fisse (`dust`, `spores`, `embers`) |
 | `HudScene` | `20` | Pannello inventario armi/passivi (6×2 slot) |
 | `HudScene` | `32–35` | Barra boss Custode, barra estrazione, avviso pre-boss, freccia direzionale, barra radio |
-| `HudScene` | `100` | Modale Level Up (3 carte + `◈ INDICE [I]`, `SALTA SCELTA [X]` e `Auto Kit Medico` se restano solo medkit) |
+| `HudScene` | `100` | Modale Level Up (3 carte + `◈ INDICE [I]`, `RISORTEGGIA [R]`, `SALTA SCELTA [X]` e `Auto Kit Medico` se restano solo medkit) |
 | `HudScene` | `140` | Menu `[T] TEST` (solo dev / `?test=1`) |
 | `HudScene` | `150` | Schermate iniziali (`startScreenMode`: hub, campagne, personaggio, potenziamenti, indice, test) |
 | `HudScene` | `200` | Modali `SPARTAN CADUTO` (Game Over) e `MISSIONE COMPLETATA` (Vittoria) |
@@ -208,6 +208,7 @@ I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attiva
 - **Testi leggibili su mobile**: il canvas `1280×720` è rimpicciolito a circa metà sui telefoni. Usare `fs(desktop, mobile)` con minimi mobile di `22` nei menu, `20` nell'HUD e pulsanti alti almeno `78`, creati con `makeButton()`.
 - **Indice a pagine** (`showIndexModal`, `flipIndexPage`): 3 evoluzioni per pagina e un Set per pagina, raggruppati per archetipo. Si sfoglia con ◀ ▶, swipe, frecce o `LB` / `RB`.
 - **Potenziamenti permanenti**: valori in `BALANCE.metaUpgrades`, livelli in `permanentUpgrades` del salvataggio, bonus applicati da `GameScene.resetBaseStats()`. I preset di test li ignorano.
+- **Risorteggi**: `GameScene.rerollsLeft` = `BALANCE.upgrades.baseRerolls` + potenziamento `reroll`, ripristinato da `resetBaseStats()`. `rollUpgrades(avoid)` mette in fondo le carte appena viste; `canRerollChange()` nasconde il pulsante quando nessuna carta può cambiare.
 
 ### 5.3 Drop e Pool Gemme XP (`WorldDrops.ts` + `GameScene.ts`)
 - **Casse sulla mappa**: si aprono camminandoci sopra (no sparo richiesto).

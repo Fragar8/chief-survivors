@@ -788,6 +788,31 @@ export class BootScene extends Phaser.Scene {
       if (this.textures.exists(key)) continue;
       this.tex(key, 48, 48, (g) => drawIcon(g, id, colors[id]));
     }
+
+    // Potenziamento permanente "Risorteggi": due frecce circolari
+    if (!this.textures.exists('icon_reroll')) {
+      this.tex('icon_reroll', 48, 48, (g) => {
+        const color = 0xff8ad8;
+        const r = 14;
+        for (const start of [0.35, 0.35 + Math.PI]) {
+          const end = start + 2.2;
+          g.lineStyle(4, color, 1);
+          g.beginPath();
+          g.arc(24, 24, r, start, end, false);
+          g.strokePath();
+          const x = 24 + Math.cos(end) * r;
+          const y = 24 + Math.sin(end) * r;
+          const nx = Math.cos(end) * 7;
+          const ny = Math.sin(end) * 7;
+          const tx = -Math.sin(end) * 10;
+          const ty = Math.cos(end) * 10;
+          g.fillStyle(color, 1);
+          g.fillTriangle(x + nx, y + ny, x - nx, y - ny, x + tx, y + ty);
+        }
+        g.fillStyle(0xffffff, 0.9);
+        g.fillCircle(24, 24, 2.6);
+      });
+    }
   }
 
   /** Icone procedurali 48x48 per armi e passivi Step 2 mostrati in anteprima nell'Indice. */
