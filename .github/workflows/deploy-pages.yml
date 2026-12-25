@@ -1,47 +1,77 @@
 name: Deploy Chief Survivors to GitHub Pages
 
+# Un solo sito con due versioni:
+#   /            -> branch main
+#   /?test=1     -> branch v3-collection (servito da /v3/, con redirect automatico)
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'v3-collection']
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: 'pages'
-  cancel-in-progress: false
 
 jobs:
+  # L'ambiente github-pages non accetta deploy da v3-collection: un push li' rilancia il deploy da main.
+  trigger-from-v3:
+    if: github.ref == 'refs/heads/v3-collection'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Run the deploy workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+      - name: Checkout v3-collection
+        uses: actions/checkout@v4
+        with:
+          ref: v3-collection
+          path: v3
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Build
-        run: npm run build
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
+          cache-dependency-path: '*/package-lock.json'
+      - name: Build main
+        working-directory: main
+        run: npm ci && npm run build
+      - name: Build v3-collection
+        working-directory: v3
+        run: npm ci && npm run build
+      - name: Assemble site
+        run: |
+          cp -r v3/dist main/dist/v3
+          sed -i "s#<head>#<head><script>if(new URLSearchParams(location.search).has('test'))location.replace('./v3/'+location.search+location.hash)</script>#" main/dist/index.html
+          grep -q "location.replace('./v3/'" main/dist/index.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './dist'
+          path: './main/dist'
 
   deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: 'pages'
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
