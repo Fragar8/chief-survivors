@@ -17,6 +17,7 @@ export const CAMPAIGNS: readonly CampaignConfig[] = [
     hasFinalEscape: false,
     accentColor: 0xffb627,
     accentHex: '#ffb627',
+    musicTrack: 'battle',
   },
 ];
 

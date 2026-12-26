@@ -148,4 +148,5 @@ export const HALO2_CAMPAIGN: CampaignConfig = {
   hasFinalEscape: false,
   accentColor: 0xb99cff,
   accentHex: '#b99cff',
+  musicTrack: 'halo2',
 };

@@ -486,14 +486,14 @@ export class GameScene extends Phaser.Scene {
       music.play({ track: 'home' });
       this.scene.pause();
     } else if (this.activePresetId !== 'normal') {
-      music.play({ restart: true });
+      music.play({ restart: true, track: this.campaign.musicTrack });
       const p = getTestPreset(this.activePresetId);
       if (p) {
         const label = getLang() === 'it' ? p.labelIt : p.labelEn;
         this.time.delayedCall(250, () => this.hud().showMessage(`TEST: ${label}`, p.color));
       }
     } else {
-      music.play({ restart: true });
+      music.play({ restart: true, track: this.campaign.musicTrack });
       this.time.delayedCall(300, () => this.hud().showMessage(t().messages.survive));
     }
   }
@@ -523,7 +523,7 @@ export class GameScene extends Phaser.Scene {
       // init() è girato prima del menu: rileggi i potenziamenti comprati nel frattempo
       this.resetBaseStats();
     }
-    music.play({ restart: true });
+    music.play({ restart: true, track: this.campaign.musicTrack });
     this.scene.resume();
     if (this.activePresetId !== 'normal') {
       const p = getTestPreset(this.activePresetId);

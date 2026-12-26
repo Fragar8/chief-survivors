@@ -71,7 +71,8 @@ Passa due volte e non si può distruggere.
 - Prova di fluidità su telefono, soprattutto durante Ruggine e Campana.
 - Messaggio di ondata dedicato nelle prime fasi, al posto di quello della prima campagna.
 - Grafica definitiva al posto dei segnaposto, se disponibile.
-- Eventuale musica dedicata, originale o con licenza adatta.
+- Musica dedicata: per ora c'è una cover 8-bit del tema di Halo 2 (`halo2_theme.mp3`); prima di `main`
+  valutare un brano originale o con licenza adatta.
 
 ## Tappa 6: pubblicazione
 

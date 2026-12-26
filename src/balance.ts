@@ -574,7 +574,7 @@ export const BALANCE = {
     musicDuckVolumeMul: 0.35,
     musicDuckFilterHz: 650,
     musicNormalFilterHz: 20000,
-    // Per ogni brano si usa il primo file trovato: 'home' nel menu, 'battle' in missione
+    // Per ogni brano si usa il primo file trovato: 'home' nel menu, gli altri in missione (`musicTrack` della campagna)
     musicTracks: {
       home: ['assets/music/home_theme.mp3'] as readonly string[],
       battle: [
@@ -585,6 +585,7 @@ export const BALANCE = {
         'assets/music/bgm.ogg',
         'assets/music/bgm.wav',
       ] as readonly string[],
+      halo2: ['assets/music/halo2_theme.mp3'] as readonly string[],
     },
   },
 

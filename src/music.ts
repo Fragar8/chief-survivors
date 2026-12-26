@@ -31,13 +31,14 @@ export interface MusicStatus {
  * Grafo audio:
  *   AudioBufferSourceNode (loop) -> fadeGain -> BiquadFilter (lowpass) -> duckGain -> musicGain -> sfx.outputGain
  *
- * Due brani: `home` (menu) e `battle` (missione), con i file in `BALANCE.audio.musicTracks`.
+ * Brani: `home` (menu) e uno per campagna (`battle`, `halo2`), con i file in `BALANCE.audio.musicTracks`.
  * Se il file di un brano non è presente, resta silenzioso in stato `'missing'` senza errori né blocchi.
  */
 export class MusicPlayer {
   private readonly tracks: Record<MusicTrackId, TrackState> = {
     home: { loadState: 'idle', url: null, buffer: null, promise: null },
     battle: { loadState: 'idle', url: null, buffer: null, promise: null },
+    halo2: { loadState: 'idle', url: null, buffer: null, promise: null },
   };
   private track: MusicTrackId = 'battle';
 
@@ -66,7 +67,7 @@ export class MusicPlayer {
             this.startSource(buf);
           }
           // Dal menu prepara già il brano della missione, così parte subito
-          void this.ensureLoaded('battle');
+          if (this.track === 'home') void this.ensureLoaded('battle');
         });
       });
     }
@@ -160,6 +161,16 @@ export class MusicPlayer {
     return track.promise;
   }
 
+  /** Un brano decodificato occupa decine di MB: in missione resta in memoria solo quello in uso (più il menu). */
+  private releaseOtherBattleTracks(keep: MusicTrackId): void {
+    for (const id of Object.keys(this.tracks) as MusicTrackId[]) {
+      const track = this.tracks[id];
+      if (id === 'home' || id === keep || !track.buffer) continue;
+      track.buffer = null;
+      track.loadState = 'idle';
+    }
+  }
+
   private disposeSourceNow(src: AudioBufferSourceNode | null, fade: GainNode | null): void {
     try {
       src?.stop();
@@ -220,6 +231,7 @@ export class MusicPlayer {
       this.stop();
       this.track = id;
     }
+    if (id !== 'home') this.releaseOtherBattleTracks(id);
     this.wantPlaying = true;
     this.setDucked(false);
     sfx.unlock();
