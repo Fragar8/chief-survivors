@@ -3,12 +3,12 @@
  * Modifica i valori qui sotto per tarare difficoltà, nemici, fasi, atmosfera, drop,
  * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
-export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'neonCity' | 'sunkenRuins' | 'herald' | 'citadel' | 'rust';
-export type FloorKey = 'deck' | 'city' | 'ruins' | 'citadel';
+export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'neonCity' | 'sunkenRuins' | 'herald' | 'bell' | 'citadel' | 'rust';
+export type FloorKey = 'deck' | 'city' | 'ruins' | 'chamber' | 'citadel';
 /** Fazioni che si combattono tra loro (vedi `FactionSystem`). */
 export type FactionKey = 'glass' | 'rust';
 export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
-export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'herald' | 'rebel';
+export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'herald' | 'rebel' | 'bell';
 export type RadioMessageKey =
   | 'landingPatrols'
   | 'resistanceElites'
@@ -22,6 +22,10 @@ export type RadioMessageKey =
   | 'ruinsIntro'
   | 'heraldArrive'
   | 'heraldDefeated'
+  | 'bellArrive'
+  | 'bellHint'
+  | 'bellBroken'
+  | 'bellSurvived'
   | 'rebelsArrive'
   | 'rustArrive'
   | 'rebelsLost'
@@ -71,7 +75,7 @@ export interface PhaseEnemyEntry {
 export interface PhaseEventConfig {
   id: string;
   atSec: number;
-  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'heraldArrive' | 'rebelsArrive' | 'rebelsStop' | 'missionEnd';
+  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'heraldArrive' | 'bellArrive' | 'rebelsArrive' | 'rebelsStop' | 'missionEnd';
   kind?: EnemyTypeKey;
   speaker?: RadioSpeaker;
   radioKey?: RadioMessageKey;
@@ -85,7 +89,7 @@ export interface PhaseConfig {
   spawnPauseMs: number; // pausa spawn all'inizio della fase (es. 5000ms prima dei Flood)
   transitionMs: number; // durata tween atmosfera (ms)
   hudColor: string; // colore badge fase nell'HUD
-  untilBoss?: boolean; // l'orologio di missione si ferma a fine fase finché il boss è vivo
+  untilBoss?: boolean; // l'orologio di missione si ferma a fine fase finché il boss o la prova non sono conclusi
   floor?: FloorKey; // pavimento della fase (predefinito: 'deck')
   atmosphere: AtmosphereConfig;
   spawning: {
@@ -116,7 +120,8 @@ export type EnemyTypeKey =
   | 'glassGuard'
   | 'glassGolem'
   | 'rustling'
-  | 'rustHulk';
+  | 'rustHulk'
+  | 'resonator';
 
 const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   grunt: {
@@ -354,6 +359,19 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     maxActive: 14,
     faction: 'rust',
   },
+  resonator: {
+    tex: 'resonator',
+    hp: 5000,
+    speed: 0,
+    damage: 5,
+    xp: 24,
+    radius: 24,
+    displayH: 76,
+    color: 0xe0a94a,
+    gemDropChance: 1,
+    pickupDropChance: 1,
+    isCustomBoss: true,
+  },
 };
 
 const PHASES: readonly PhaseConfig[] = [
@@ -482,6 +500,30 @@ export const BALANCE = {
     beamHalfWidth: 13,
     beamDamage: 20,
     teleportCooldownMs: 7500,
+  },
+
+  // ------------------------------------------ Prova della Campana (Halo 2)
+  bell: {
+    resonators: 5,
+    resonatorRadius: 330,
+    arenaRadius: 500,
+    bellRadius: 105, // il giocatore non può entrarci
+    bellDisplayH: 250,
+    startOffset: 210, // la Campana appare sopra il giocatore
+    firstAttackMs: 1800,
+    chainEveryMs: 2300,
+    chainEveryMinMs: 1450, // con quasi tutti i risonatori spezzati
+    chainCount: 3,
+    chainWarnSec: 0.95,
+    chainLength: 1500,
+    chainHalfWidth: 15,
+    chainDamage: 22,
+    tollEveryMs: 8000,
+    tollWarnSec: 1.4,
+    tollSpeed: 260,
+    tollGapRad: 1.35,
+    tollGapMaxOffset: 1.3,
+    tollDamage: 32,
   },
 
   // ------------------------------------------ Guerra tra fazioni (Halo 2)

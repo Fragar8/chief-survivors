@@ -18,6 +18,7 @@ export type TestPresetId =
   | 'h2_neonCity'
   | 'h2_delta'
   | 'h2_herald'
+  | 'h2_bell'
   | 'h2_citadel'
   | 'h2_rust';
 
@@ -205,7 +206,7 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · CITTÀ',
     labelEn: 'HALO 2 · CITY',
-    tag: '04:32',
+    tag: '08:02',
     color: 0xffb46b,
     startSec: 28,
     playerLevel: 3,
@@ -220,9 +221,9 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · ROVINE',
     labelEn: 'HALO 2 · RUINS',
-    tag: '02:32',
+    tag: '06:32',
     color: 0x8ff0c8,
-    startSec: 148,
+    startSec: 118,
     playerLevel: 11,
     weapons: [
       { id: 'ma5', level: 5 },
@@ -240,9 +241,9 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · ARALDO',
     labelEn: 'HALO 2 · HERALD',
-    tag: '00:03 → BOSS',
+    tag: '04:18 → BOSS',
     color: 0x3fe0c5,
-    startSec: 297,
+    startSec: 252,
     playerLevel: 21,
     weapons: [
       { id: 'ma5', level: 5, evolved: true },
@@ -252,6 +253,28 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     ],
     passives: [
       { id: 'fireRate', level: 3 },
+      { id: 'damage', level: 3 },
+      { id: 'shield', level: 2 },
+      { id: 'area', level: 2 },
+    ],
+  },
+  {
+    id: 'h2_bell',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · CAMPANA',
+    labelEn: 'HALO 2 · BELL',
+    tag: '03:15',
+    color: 0xe0a94a,
+    startSec: 315,
+    playerLevel: 22,
+    weapons: [
+      { id: 'ma5', level: 5, evolved: true },
+      { id: 'grenade', level: 5 },
+      { id: 'blade', level: 4 },
+      { id: 'needler', level: 4 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 4 },
       { id: 'damage', level: 3 },
       { id: 'shield', level: 2 },
       { id: 'area', level: 2 },

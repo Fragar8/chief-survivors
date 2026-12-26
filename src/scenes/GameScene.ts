@@ -41,6 +41,7 @@ import {
 import { AtmosphereManager } from '../systems/AtmosphereManager';
 import { CustodianSystem } from '../systems/CustodianSystem';
 import { HeraldSystem } from '../systems/HeraldSystem';
+import { BellSystem } from '../systems/BellSystem';
 import { FactionSystem } from '../systems/FactionSystem';
 import { EscapeSystem } from '../systems/EscapeSystem';
 import type { HudScene } from './HudScene';
@@ -119,6 +120,7 @@ const FLOOR_TEXTURES: Record<FloorKey, { small: string; big: string }> = {
   deck: { small: 'tile', big: 'tileBig' },
   city: { small: 'floorCity', big: 'floorCityBig' },
   ruins: { small: 'floorRuins', big: 'floorRuinsBig' },
+  chamber: { small: 'floorChamber', big: 'floorChamberBig' },
   citadel: { small: 'floorCitadel', big: 'floorCitadelBig' },
 };
 
@@ -157,6 +159,7 @@ export class GameScene extends Phaser.Scene {
   atmosphere!: AtmosphereManager;
   custodian!: CustodianSystem;
   herald!: HeraldSystem;
+  bell!: BellSystem;
   factions!: FactionSystem;
   escape!: EscapeSystem;
   private miniBossHpGfx!: Phaser.GameObjects.Graphics;
@@ -452,6 +455,7 @@ export class GameScene extends Phaser.Scene {
     this.atmosphere = new AtmosphereManager(this);
     this.custodian = new CustodianSystem(this);
     this.herald = new HeraldSystem(this);
+    this.bell = new BellSystem(this);
     this.factions = new FactionSystem(this);
     this.escape = new EscapeSystem(this);
     this.miniBossHpGfx = this.add.graphics().setDepth(15);
@@ -704,7 +708,9 @@ export class GameScene extends Phaser.Scene {
     const custodian = this.custodian?.getBossHealth();
     if (custodian) return { ...custodian, name: t().hud.custodianBossName };
     const herald = this.herald?.getBossHealth();
-    return herald ? { ...herald, name: this.herald.getName() } : null;
+    if (herald) return { ...herald, name: this.herald.getName() };
+    const bell = this.bell?.getBossHealth();
+    return bell ? { ...bell, name: this.bell.getName() } : null;
   }
 
   private syncBackground(): void {
@@ -742,6 +748,7 @@ export class GameScene extends Phaser.Scene {
     this.weaponFx.update(dt);
     this.custodian.update(dt, dms);
     this.herald.update(dt, dms);
+    this.bell.update(dt, dms);
     this.factions.update(dt, dms);
     this.escape.update(dt, dms);
     this.updateBullets(dms);
@@ -1123,8 +1130,27 @@ export class GameScene extends Phaser.Scene {
   onHeraldDefeated(): void {
     this.clearHordeWithShockwave();
     this.hud().showRadioMessage('ai', t().radio.lines.heraldDefeated, 3200, false);
+    this.openMissionGate();
+  }
+
+  /** Chiamato da `BellSystem` quando i risonatori sono spezzati o il tempo della prova è scaduto. */
+  onBellFinished(broken: boolean): void {
+    this.clearHordeWithShockwave();
+    if (broken) this.worldDrops.spawnSupplyChest(this.player.x + 70, this.player.y, true);
+    this.hud().showRadioMessage('ai', broken ? t().radio.lines.bellBroken : t().radio.lines.bellSurvived, 3200, false);
+    this.openMissionGate();
+  }
+
+  /** L'orologio è fermo alla fine di una fase `untilBoss`. */
+  isMissionGateReached(): boolean {
+    const phase = this.getCurrentPhase();
+    return Boolean(phase.untilBoss) && this.missionMs >= phase.endSec * 1000 - 1;
+  }
+
+  /** Chiude la fase `untilBoss` in corso e passa subito alla successiva, prima che l'orologio si blocchi di nuovo. */
+  private openMissionGate(): void {
     this.missionMs = this.getCurrentPhase().endSec * 1000;
-    this.updatePhases(0); // subito: al prossimo frame advanceMission tornerebbe a bloccare l'orologio
+    this.updatePhases(0);
   }
 
   /** Per ora la campagna in prova finisce qui. */
@@ -1163,6 +1189,7 @@ export class GameScene extends Phaser.Scene {
     this.weaponFx.clear();
     this.custodian.hideOnGameOver();
     this.herald.hideOnGameOver();
+    this.bell.hideOnEnd();
     this.factions.hideOnEnd();
     const saveRes = recordMatchEnd({
       kills: this.kills,
@@ -1233,6 +1260,8 @@ export class GameScene extends Phaser.Scene {
         this.custodian.spawnAsAlly();
       } else if (ev.type === 'heraldArrive') {
         this.herald.spawn();
+      } else if (ev.type === 'bellArrive') {
+        this.bell.start();
       } else if (ev.type === 'rebelsArrive') {
         this.factions.start();
       } else if (ev.type === 'rebelsStop') {
@@ -1582,6 +1611,8 @@ export class GameScene extends Phaser.Scene {
       this.herald.onDefeated(ex, ey);
       return;
     }
+
+    if (def.kind === 'resonator') this.bell.onResonatorBroken(e, ex, ey);
 
     const gemChance = BALANCE.enemies.types[def.kind].gemDropChance;
     if (Math.random() < gemChance) this.spawnGem(ex, ey, def.xp);
@@ -2513,6 +2544,7 @@ export class GameScene extends Phaser.Scene {
     this.weaponFx.clear();
     this.custodian.hideOnGameOver();
     this.herald.hideOnGameOver();
+    this.bell.hideOnEnd();
     this.factions.hideOnEnd();
     this.deathFx.setParticleTint(0x9dff6a);
     this.deathFx.explode(40, this.player.x, this.player.y);

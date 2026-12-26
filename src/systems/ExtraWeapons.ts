@@ -350,7 +350,7 @@ export class ExtraWeapons {
       const prio =
         kind === 'custodianHostile' || kind === 'heraldCore'
           ? 6
-          : kind === 'hunter2' || kind === 'glassGolem'
+          : kind === 'hunter2' || kind === 'glassGolem' || kind === 'resonator'
             ? 5
             : kind === 'flood2grosso' || kind === 'rustHulk'
               ? 4

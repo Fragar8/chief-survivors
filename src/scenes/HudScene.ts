@@ -78,6 +78,7 @@ const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; ta
   ai: { color: 0x4fd8ff, hex: '#4fd8ff', tagBg: 0x0c344a },
   custodian: { color: 0xffd35a, hex: '#ffd35a', tagBg: 0x3b2d0a },
   alarm: { color: 0xff5a4a, hex: '#ff5a4a', tagBg: 0x3f1212 },
+  bell: { color: 0xe0a94a, hex: '#e0a94a', tagBg: 0x33240a },
   rebel: { color: 0xffc46b, hex: '#ffc46b', tagBg: 0x3b2a0c },
   herald: { color: 0x3fe0c5, hex: '#3fe0c5', tagBg: 0x0a3a36 },
 };
@@ -883,6 +884,8 @@ export class HudScene extends Phaser.Scene {
           ? 0x3fe0c5
           : kind === 'stinger'
           ? 0x8ffbe6
+          : kind === 'resonator'
+          ? 0xe0a94a
           : kind === 'glassGuard' || kind === 'glassGolem'
           ? 0x7fa8ff
           : kind === 'rustling' || kind === 'rustHulk'
@@ -911,7 +914,7 @@ export class HudScene extends Phaser.Scene {
       const r =
         kind === 'custodianHostile' || kind === 'heraldCore'
           ? 5.8
-          : kind === 'hunter2' || kind === 'glassGolem'
+          : kind === 'hunter2' || kind === 'glassGolem' || kind === 'resonator'
             ? 5.5
             : kind === 'flood2grosso' || kind === 'rustHulk'
               ? 4.2

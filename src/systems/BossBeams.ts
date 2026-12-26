@@ -33,6 +33,10 @@ export class BossBeams {
     this.gfx.clear();
   }
 
+  isBusy(): boolean {
+    return this.beams.length > 0;
+  }
+
   /** Vero se il segmento tocca il giocatore. */
   hitsPlayer(x1: number, y1: number, x2: number, y2: number, halfWidth: number): boolean {
     const { x: px, y: py } = this.scene.player;

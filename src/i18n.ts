@@ -145,6 +145,7 @@ export interface Strings {
     autoMedkitOn: string;
     custodianBossName: string;
     heraldBossName: string;
+    bellName: string;
     extractionPhaseBadge: string;
     extractionArrowLabel: (meters: number) => string;
     extractionHoldHud: (pct: number) => string;
@@ -383,6 +384,7 @@ const STRINGS: Record<Lang, Strings> = {
       autoMedkitOn: 'AUTO KIT MEDICO: ON',
       custodianBossName: 'CUSTODE — PROTOCOLLO DI ELIMINAZIONE',
       heraldBossName: 'ARALDO DI VETRO',
+      bellName: 'CAMPANA SOMMERSA — RISONATORI',
       extractionPhaseBadge: 'FASE 4 · FUGA ED ESTRAZIONE',
       extractionArrowLabel: (m) => `ESTRAZIONE · ${m}m`,
       extractionHoldHud: (pct) => `ESTRAZIONE IN CORSO... ${pct}%`,
@@ -543,8 +545,9 @@ const STRINGS: Record<Lang, Strings> = {
       neonCity: { badge: 'FASE 1 · CITTÀ AL NEON', banner: 'FASE 1 — CITTÀ AL NEON' },
       sunkenRuins: { badge: 'FASE 2 · ROVINE SOMMERSE', banner: 'FASE 2 — ROVINE SOMMERSE' },
       herald: { badge: 'FASE 3 · ARALDO', banner: '⚠ L’ARALDO DI VETRO ⚠' },
-      citadel: { badge: 'FASE 4 · CITTADELLA SPEZZATA', banner: 'FASE 4 — CITTADELLA SPEZZATA' },
-      rust: { badge: 'FASE 5 · RUGGINE', banner: '⚠ FASE 5 — LA RUGGINE DIVORA TUTTO ⚠' },
+      bell: { badge: 'FASE 4 · CAMPANA SOMMERSA', banner: '⚠ FASE 4 — LA CAMPANA SOMMERSA ⚠' },
+      citadel: { badge: 'FASE 5 · CITTADELLA SPEZZATA', banner: 'FASE 5 — CITTADELLA SPEZZATA' },
+      rust: { badge: 'FASE 6 · RUGGINE', banner: '⚠ FASE 6 — LA RUGGINE DIVORA TUTTO ⚠' },
     },
     radio: {
       speakers: {
@@ -553,6 +556,7 @@ const STRINGS: Record<Lang, Strings> = {
         alarm: 'ALLARME',
         herald: 'ARALDO',
         rebel: 'RIBELLI',
+        bell: 'CAMPANA',
       },
       lines: {
         landingPatrols: "Rilevate pattuglie ostili. Resisti fino al punto d'incontro.",
@@ -566,11 +570,15 @@ const STRINGS: Record<Lang, Strings> = {
         neonCitySwarm: 'Sciami di Vespidi in volo. Non farti circondare.',
         ruinsIntro: 'Queste rovine trasmettono ancora. Qualcuno le ha risvegliate.',
         heraldArrive: 'Ogni riflesso mi appartiene. Presto anche il tuo.',
-        heraldDefeated: 'Araldo in frantumi. Ma il segnale non si è fermato...',
+        heraldDefeated: 'Araldo in frantumi. Il segnale viene da sotto... il pavimento cede!',
+        bellArrive: 'Ogni rintocco cancella un nome. Dimmi il tuo.',
+        bellHint: 'Non si può abbattere. Spezza i risonatori, oppure resisti.',
+        bellBroken: 'Risonatori spezzati, ora tace. Si apre un varco verso la cittadella.',
+        bellSurvived: 'Il rintocco si affievolisce. Fuori di qui, verso la cittadella!',
         rebelsArrive: "Senza l'Araldo non siamo più il suo specchio. Combattiamo con te.",
         rustArrive: 'Qualcosa corrode la cittadella. Attacca chiunque, anche loro.',
         rebelsLost: 'Siamo... polvere. Continua tu.',
-        citadelCleared: 'Cittadella libera. Il segnale viene da più in basso.',
+        citadelCleared: 'Cittadella libera. Ma qualcuno, da lontano, risponde alla Campana.',
       },
     },
     levelUp: {
@@ -927,6 +935,7 @@ const STRINGS: Record<Lang, Strings> = {
       autoMedkitOn: 'AUTO MEDKIT: ON',
       custodianBossName: 'CUSTODIAN — ELIMINATION PROTOCOL',
       heraldBossName: 'GLASS HERALD',
+      bellName: 'DROWNED BELL — RESONATORS',
       extractionPhaseBadge: 'PHASE 4 · ESCAPE & EXTRACTION',
       extractionArrowLabel: (m) => `EXTRACTION · ${m}m`,
       extractionHoldHud: (pct) => `EXTRACTING... ${pct}%`,
@@ -1087,8 +1096,9 @@ const STRINGS: Record<Lang, Strings> = {
       neonCity: { badge: 'PHASE 1 · NEON CITY', banner: 'PHASE 1 — NEON CITY' },
       sunkenRuins: { badge: 'PHASE 2 · SUNKEN RUINS', banner: 'PHASE 2 — SUNKEN RUINS' },
       herald: { badge: 'PHASE 3 · HERALD', banner: '⚠ THE GLASS HERALD ⚠' },
-      citadel: { badge: 'PHASE 4 · SHATTERED CITADEL', banner: 'PHASE 4 — SHATTERED CITADEL' },
-      rust: { badge: 'PHASE 5 · RUST', banner: '⚠ PHASE 5 — RUST DEVOURS ALL ⚠' },
+      bell: { badge: 'PHASE 4 · DROWNED BELL', banner: '⚠ PHASE 4 — THE DROWNED BELL ⚠' },
+      citadel: { badge: 'PHASE 5 · SHATTERED CITADEL', banner: 'PHASE 5 — SHATTERED CITADEL' },
+      rust: { badge: 'PHASE 6 · RUST', banner: '⚠ PHASE 6 — RUST DEVOURS ALL ⚠' },
     },
     radio: {
       speakers: {
@@ -1097,6 +1107,7 @@ const STRINGS: Record<Lang, Strings> = {
         alarm: 'ALERT',
         herald: 'HERALD',
         rebel: 'REBELS',
+        bell: 'BELL',
       },
       lines: {
         landingPatrols: 'Hostile patrols detected. Hold out until the rally point.',
@@ -1110,11 +1121,15 @@ const STRINGS: Record<Lang, Strings> = {
         neonCitySwarm: "Stinger swarms inbound. Don't get surrounded.",
         ruinsIntro: 'These ruins are still transmitting. Someone woke them up.',
         heraldArrive: 'Every reflection belongs to me. Soon yours will too.',
-        heraldDefeated: 'Herald shattered. But the signal has not stopped...',
+        heraldDefeated: 'Herald shattered. The signal comes from below... the floor is giving way!',
+        bellArrive: 'Every toll erases a name. Tell me yours.',
+        bellHint: 'It cannot be destroyed. Break the resonators, or hold out.',
+        bellBroken: 'Resonators broken, it has gone silent. A way to the citadel is open.',
+        bellSurvived: 'The toll is fading. Get out, to the citadel!',
         rebelsArrive: 'Without the Herald we are no longer its mirror. We fight with you.',
         rustArrive: 'Something is corroding the citadel. It attacks everyone, even them.',
         rebelsLost: 'We are... dust. Carry on.',
-        citadelCleared: 'Citadel clear. The signal comes from further below.',
+        citadelCleared: 'Citadel clear. But far away, someone is answering the Bell.',
       },
     },
     levelUp: {

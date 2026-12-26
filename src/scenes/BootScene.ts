@@ -283,6 +283,84 @@ export class BootScene extends Phaser.Scene {
       this.poly(g, [390, 350, 440, 400, 390, 450, 340, 400]);
     });
 
+    // Camera della Campana: pietra bagnata e cerchi d'ottone
+    placeholder('floorChamber', 128, 128, (g) => {
+      g.fillStyle(0x061214);
+      g.fillRect(0, 0, 128, 128);
+      for (let row = 0; row < 4; row++) {
+        for (let col = -1; col < 3; col++) {
+          g.fillStyle((row + col) % 2 ? 0x0a1c1f : 0x0c2124);
+          g.fillRect(col * 48 + (row % 2) * 24 + 1, row * 32 + 1, 46, 30);
+        }
+      }
+      g.fillStyle(0x7ff0c8, 0.05);
+      g.fillEllipse(84, 48, 44, 14);
+    });
+    placeholder('floorChamberBig', 512, 512, (g) => {
+      g.lineStyle(3, 0xe0a94a, 0.13);
+      g.strokeCircle(256, 256, 200);
+      g.lineStyle(2, 0xe0a94a, 0.1);
+      g.strokeCircle(256, 256, 150);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        g.lineBetween(256 + Math.cos(a) * 150, 256 + Math.sin(a) * 150, 256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200);
+      }
+      g.fillStyle(0x7ff0c8, 0.05);
+      g.fillEllipse(60, 70, 130, 60);
+      g.fillEllipse(440, 430, 160, 70);
+    });
+
+    // Campana Sommersa: bronzo incrinato, giogo e batacchio luminoso
+    placeholder('drownedBell', 260, 280, (g) => {
+      g.fillStyle(0x7ff0c8, 0.07);
+      g.fillCircle(130, 150, 128);
+      g.fillStyle(0x2b2418, 1);
+      g.fillRoundedRect(28, 14, 204, 26, 8);
+      g.fillStyle(0x3d3322, 1);
+      g.fillRect(112, 34, 36, 26);
+      g.fillStyle(0x5e4a22, 1);
+      this.poly(g, [94, 58, 166, 58, 196, 110, 206, 184, 236, 226, 24, 226, 54, 184, 64, 110]);
+      g.fillStyle(0x7d6430, 1);
+      this.poly(g, [94, 58, 126, 58, 104, 110, 96, 184, 78, 226, 24, 226, 54, 184, 64, 110]);
+      g.lineStyle(4, 0xe0a94a, 0.95);
+      g.lineBetween(64, 110, 196, 110);
+      g.lineBetween(54, 184, 206, 184);
+      g.lineStyle(3, 0xe0a94a, 1);
+      this.poly(g, [94, 58, 166, 58, 196, 110, 206, 184, 236, 226, 24, 226, 54, 184, 64, 110], true);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle(0xe0a94a, 0.75);
+        this.poly(g, [74 + i * 22, 136, 82 + i * 22, 148, 74 + i * 22, 160, 66 + i * 22, 148]);
+      }
+      g.lineStyle(5, 0x7ff0c8, 0.9);
+      g.lineBetween(150, 62, 142, 100);
+      g.lineBetween(142, 100, 160, 132);
+      g.lineBetween(160, 132, 148, 178);
+      g.fillStyle(0x3d3322, 1);
+      g.fillRect(124, 226, 12, 16);
+      g.fillStyle(0x7ff0c8, 1);
+      g.fillCircle(130, 252, 16);
+      g.fillStyle(0xffffff, 0.9);
+      g.fillCircle(126, 248, 6);
+    });
+
+    // Risonatore: diapason piantato nella pietra
+    placeholder('resonator', 60, 84, (g) => {
+      g.fillStyle(0x0c2124, 1);
+      g.fillEllipse(30, 74, 54, 18);
+      g.fillStyle(0x7d6430, 1);
+      g.fillRect(25, 44, 10, 30);
+      g.fillRoundedRect(10, 38, 40, 12, 5);
+      g.fillRect(10, 6, 9, 38);
+      g.fillRect(41, 6, 9, 38);
+      g.fillStyle(0xe0a94a, 1);
+      g.fillRect(10, 6, 3, 38);
+      g.fillRect(41, 6, 3, 38);
+      g.fillStyle(0x7ff0c8, 0.9);
+      g.fillCircle(30, 24, 7);
+      g.fillStyle(0xffffff, 0.9);
+      g.fillCircle(30, 24, 3);
+    });
+
     // Guardia di vetro: scudo a losanga e lancia
     placeholder('glassGuard', 60, 64, (g) => {
       g.lineStyle(3, 0xcfe0ff, 1);
