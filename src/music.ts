@@ -12,6 +12,7 @@ interface TrackState {
   url: string | null;
   buffer: AudioBuffer | null;
   promise: Promise<AudioBuffer | null> | null;
+  loopEndSec: number; // 0 = fine del file
 }
 
 export interface MusicStatus {
@@ -36,9 +37,9 @@ export interface MusicStatus {
  */
 export class MusicPlayer {
   private readonly tracks: Record<MusicTrackId, TrackState> = {
-    home: { loadState: 'idle', url: null, buffer: null, promise: null },
-    battle: { loadState: 'idle', url: null, buffer: null, promise: null },
-    halo2: { loadState: 'idle', url: null, buffer: null, promise: null },
+    home: { loadState: 'idle', url: null, buffer: null, promise: null, loopEndSec: 0 },
+    battle: { loadState: 'idle', url: null, buffer: null, promise: null, loopEndSec: 0 },
+    halo2: { loadState: 'idle', url: null, buffer: null, promise: null, loopEndSec: 0 },
   };
   private track: MusicTrackId = 'battle';
 
@@ -144,7 +145,7 @@ export class MusicPlayer {
           if (ct.includes('text/html')) continue;
           const arr = await res.arrayBuffer();
           const decoded = await bus.ctx.decodeAudioData(arr);
-          this.fadeOutEnd(decoded, BALANCE.audio.musicEndFadeSec[id]);
+          track.loopEndSec = this.fadeOutEnd(decoded, BALANCE.audio.musicEndFadeSec[id]);
           track.buffer = decoded;
           track.url = url;
           track.loadState = 'ready';
@@ -162,14 +163,22 @@ export class MusicPlayer {
     return track.promise;
   }
 
-  /** Sfuma a zero la coda del brano, direttamente nei campioni: vale a ogni giro del loop. */
-  private fadeOutEnd(buf: AudioBuffer, seconds: number): void {
-    const n = Math.min(buf.length, Math.floor(seconds * buf.sampleRate));
-    if (n <= 0) return;
-    for (let c = 0; c < buf.numberOfChannels; c++) {
-      const tail = buf.getChannelData(c).subarray(buf.length - n);
+  /**
+   * Sfuma a zero la coda del brano, direttamente nei campioni: vale a ogni giro del loop.
+   * Ignora il silenzio finale del file e restituisce il punto (in secondi) da cui ripartire.
+   */
+  private fadeOutEnd(buf: AudioBuffer, seconds: number): number {
+    if (seconds <= 0) return 0;
+    const channels = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
+    let end = buf.length;
+    while (end > 0 && channels.every((d) => Math.abs(d[end - 1]) < 0.001)) end--;
+    const n = Math.min(end, Math.floor(seconds * buf.sampleRate));
+    if (n <= 0) return 0;
+    for (const data of channels) {
+      const tail = data.subarray(end - n, end);
       for (let i = 0; i < n; i++) tail[i] *= Math.cos((((i + 1) / n) * Math.PI) / 2);
     }
+    return end / buf.sampleRate;
   }
 
   /** Un brano decodificato occupa decine di MB: in missione resta in memoria solo quello in uso (più il menu). */
@@ -220,6 +229,7 @@ export class MusicPlayer {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
+    src.loopEnd = this.tracks[this.track].loopEndSec;
 
     const fade = ctx.createGain();
     fade.gain.setValueAtTime(0.0001, t);

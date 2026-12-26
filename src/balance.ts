@@ -587,10 +587,11 @@ export const BALANCE = {
       ] as readonly string[],
       halo2: ['assets/music/halo2_theme.mp3'] as readonly string[],
     },
-    // Secondi di sfumatura in coda ai brani che finiscono di netto, così il loop non stacca
+    // Secondi di sfumatura in coda ai brani che finiscono di netto, così il loop non stacca (0 = brano intero com'è).
+    // Con la sfumatura si salta anche l'eventuale silenzio finale del file
     musicEndFadeSec: { home: 0, battle: 0, halo2: 5 },
     // Volume del singolo brano, moltiplicato per `musicVolume`
-    musicTrackVolumeMul: { home: 1, battle: 1, halo2: 1.5 },
+    musicTrackVolumeMul: { home: 1, battle: 1, halo2: 2.6 },
   },
 
   // ------------------------------------------------------------------ Giocatore
