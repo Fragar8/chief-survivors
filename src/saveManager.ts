@@ -249,7 +249,7 @@ export function recordMatchEnd(params: MatchEndParams): MatchEndResult {
   const creditsEarned =
     params.creditsEarned !== undefined
       ? clampNonNegInt(params.creditsEarned, 0)
-      : Math.max(0, Math.floor(safeKills / 10) + (params.victory ? 100 : 0));
+      : Math.max(0, Math.floor(safeKills / 5) + (params.victory ? 100 : 0));
 
   const isNewBestKills = safeKills > data.bestKills;
   const isNewBestTime = safeTimeMs > data.bestSurvivalMs;

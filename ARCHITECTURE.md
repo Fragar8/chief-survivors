@@ -203,6 +203,7 @@ I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attiva
 - `splitCount` / `splitBlastRadius`: alla morte esplode e genera parassiti figli (`floodCarrier` → 4 `floodInfection`).
 - `isMiniBoss` / `isCustomBoss`: `hunter` ha barra HP sopra la testa; `custodian` usa IA dedicata (`CustodianSystem`) e barra HP fissa in alto nell'HUD.
 - **Ottimizzazione GPU mobile sui Flood**: in `GameScene.killEnemy()` e `triggerBossPhase()`, qualsiasi nemico con `def.kind.startsWith('flood')` non genera particellari di morte né cerchi esplosivi in `ADD` (restano audio e split dei 4 parassiti dei Carrier).
+- **Costi per frame da tenere bassi su mobile**: mai un `Graphics.fillCircle` per nemico (il radar usa un pool di immagini `radarDot`), mai `Text.setText`/`setColor` a ogni colpo o frame (i numeri di danno usano il font bitmap `damageFont`, che copre solo l'ASCII 32-126; l'HUD usa `setTextColor()`). La separazione tra nemici è in `GameScene.separateEnemies()`: una volta per frame e solo vicino allo schermo.
 - **Targeting visibile a schermo**: `GameScene.isEnemyOnScreen()` filtra il bersaglio in base a `cameras.main.worldView` per evitare che le armi (MA5, Granata, Needler, Laser, Drone, Custode alleato) sparino a nemici ancora fuori schermo su mobile (`zoom: 1.35`).
 - **Menu Pausa, Level Up & Hub**: `HudScene` espone **`◈ INDICE [I]`** nell'Hub Collection, nel Menu Pausa (`⏸ PAUSA` / `P` / `ESC`) e nel **Level Up** (dove è disponibile anche **`SALTA SCELTA [X]`**). Il modale **Salvataggio** offre il salvataggio diretto su `localStorage` (`SALVA ORA (LOCALE)`) e l'export/import JSON tramite `#save-json-modal`. Su desktop nativo (Electron) compare anche **`ESCI DAL GIOCO`** in Hub e Pausa. Tutti i menu usano navigazione spaziale 2D (`src/uiNav.ts`) e anello di focus visivo per gamepad.
 
@@ -226,7 +227,10 @@ I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attiva
 ### 5.5 Bilanciamento chiave attuale (`src/balance.ts`)
 - Partita: `510s` (`08:30`) fino al tradimento del Custode.
 - Custode: `75000 HP`, `preBossPauseMs: 6000`, `summonCooldownMs: 2200` (5–8 droni, cap 26, spawnati fuori schermo).
-- Fuga finale: `45s`, distanza `2400px`, raggio `115px`, hold `2s`, spawn fitto (`130ms`, batch `11`, burst iniziale `36`, `enemies.maxActive: 950`).
+- Fuga finale: `45s`, distanza `2400px`, raggio `115px`, hold `2s`, spawn fitto (`130ms`, batch `6`, burst iniziale `18`).
+- Orda Flood: batch `6 → 12` ogni `420 → 85ms`, ondata da `40`. Pochi nemici ma resistenti, per il frame rate mobile: se cambi il numero di spawn, scala in proporzione inversa HP, XP e drop dei Flood.
+- Tetto nemici: `enemies.maxActive: 450`, ignorato dai mini-boss (l'Hunter garantito deve sempre apparire).
+- Crediti a fine partita: `kills / 5`, più `100` in caso di vittoria.
 - Drop/cure: `medkitHealRatio: 0.45`, `maxCrates: 7`, `crateSpawnIntervalMs: 14500`, `maxChests: 4`, `maxActivePickups: 12`, `cratePickupChance: 0.6`.
 
 ---

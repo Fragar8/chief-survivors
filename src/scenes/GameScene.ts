@@ -92,7 +92,7 @@ interface GravityWell {
 }
 
 interface DamagePopup {
-  text: Phaser.GameObjects.Text;
+  text: Phaser.GameObjects.BitmapText;
   vx: number;
   vy: number;
   age: number;
@@ -167,6 +167,8 @@ export class GameScene extends Phaser.Scene {
   private trailFx!: Phaser.GameObjects.Particles.ParticleEmitter;
   private damagePopups: DamagePopup[] = [];
   private damagePopupCursor = 0;
+  private damageNumbersThisFrame = 0;
+  private enemySeparationDue = true;
   private static deployedOnce = false;
 
   // Player state (read by the HUD)
@@ -317,6 +319,8 @@ export class GameScene extends Phaser.Scene {
     this.blades = [];
     this.damagePopups = [];
     this.damagePopupCursor = 0;
+    this.damageNumbersThisFrame = 0;
+    this.enemySeparationDue = true;
     this.wasRecharging = false;
     this.lowShieldBeepCd = 0;
     sfx.stopShieldRecharge();
@@ -445,7 +449,7 @@ export class GameScene extends Phaser.Scene {
       this.onBulletHit(b as unknown as Sprite, e as unknown as Sprite),
     );
     this.physics.add.overlap(this.player, this.enemies, (_p, e) => this.onPlayerTouch(e as unknown as Sprite));
-    this.physics.add.collider(this.enemies, this.enemies);
+    this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_STEP, this.separateEnemies, this);
 
     const cam = this.cameras.main;
     cam.setZoom(isTouchDevice() ? BALANCE.display.mobileCameraZoom : 1);
@@ -699,6 +703,7 @@ export class GameScene extends Phaser.Scene {
     this.updateGems(dt);
     this.worldDrops.update(dt, dms);
     this.updateDamagePopups(dt);
+    this.enemySeparationDue = true;
 
     if (this.pendingLevelUps > 0 && !this.isGameOver) this.openLevelUp();
   }
@@ -861,9 +866,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   spawnEnemy(kind: EnemyKind, x?: number, y?: number): void {
-    if (this.enemies.countActive() >= MAX_ENEMIES) return;
-    this.lastEnemySpawnAt[kind] = this.elapsed;
     const def = ENEMY_DEFS[kind];
+    // I mini-boss ignorano il tetto: l'Hunter garantito deve apparire anche con l'orda al massimo
+    if (!def.isMiniBoss && this.enemies.countActive() >= MAX_ENEMIES) return;
+    this.lastEnemySpawnAt[kind] = this.elapsed;
     if (x === undefined || y === undefined) {
       const p = this.ringPoint();
       x = p.x;
@@ -971,6 +977,22 @@ export class GameScene extends Phaser.Scene {
         this.miniBossHpGfx.fillRect(bx, by, bw * hpRatio, bh);
         this.miniBossHpGfx.lineStyle(1, 0xdff8ff, 0.8);
         this.miniBossHpGfx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
+      }
+    }
+  }
+
+  /**
+   * Separa i nemici sovrapposti, al posto di un collider gruppo contro gruppo.
+   * Gira una sola volta per frame (sotto i 60 fps la fisica fa più passi per frame e ripeterebbe tutto)
+   * e solo per i nemici vicini allo schermo.
+   */
+  private separateEnemies(): void {
+    if (!this.enemySeparationDue) return;
+    this.enemySeparationDue = false;
+    for (const obj of this.enemies.getChildren()) {
+      const e = obj as Sprite;
+      if (e.active && this.isEnemyOnScreen(e, -BALANCE.display.enemySeparationMargin)) {
+        this.physics.world.collide(e, this.enemies);
       }
     }
   }
@@ -1791,14 +1813,7 @@ export class GameScene extends Phaser.Scene {
   private initDamagePopups(): void {
     for (let i = 0; i < 80; i++) {
       const text = this.add
-        .text(0, 0, '', {
-          fontFamily: "Consolas, 'Lucida Console', 'Courier New', monospace",
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: '#fff5cc',
-          stroke: '#060c14',
-          strokeThickness: 4,
-        })
+        .bitmapText(0, 0, 'damageFont', '', 16)
         .setOrigin(0.5)
         .setDepth(15)
         .setVisible(false)
@@ -1816,6 +1831,9 @@ export class GameScene extends Phaser.Scene {
     isCrit = false,
   ): void {
     if (!this.damagePopups.length) return;
+    if (this.damageNumbersThisFrame >= BALANCE.display.maxDamageNumbersPerFrame) return;
+    if (!this.cameras.main.worldView.contains(x, y)) return;
+    this.damageNumbersThisFrame++;
     let slot = this.damagePopups.find((p) => !p.active);
     if (!slot) {
       slot = this.damagePopups[this.damagePopupCursor];
@@ -1853,10 +1871,11 @@ export class GameScene extends Phaser.Scene {
     slot.life = isCrit || source === 'plasma' || source === 'laser' ? 0.65 : 0.52;
     slot.peakScale = isCrit ? 1.48 : source === 'plasma' || source === 'laser' ? 1.38 : isKill ? 1.2 : 1.05;
     slot.active = true;
-    slot.text.setText(label).setColor(color).setPosition(sx, sy).setAlpha(1).setScale(0.6).setVisible(true).setActive(true);
+    slot.text.setText(label).setTint(parseInt(color.slice(1), 16)).setPosition(sx, sy).setAlpha(1).setScale(0.6).setVisible(true).setActive(true);
   }
 
   private updateDamagePopups(dt: number): void {
+    this.damageNumbersThisFrame = 0;
     for (const p of this.damagePopups) {
       if (!p.active) continue;
       p.age += dt;
@@ -1891,7 +1910,7 @@ export class GameScene extends Phaser.Scene {
     slot.life = 0.65;
     slot.peakScale = 1.25;
     slot.active = true;
-    slot.text.setText(label).setColor(color).setPosition(x, y).setAlpha(1).setScale(0.6).setVisible(true).setActive(true);
+    slot.text.setText(label).setTint(parseInt(color.slice(1), 16)).setPosition(x, y).setAlpha(1).setScale(0.6).setVisible(true).setActive(true);
   }
 
   spawnDeathBurst(x: number, y: number, color: number, count: number): void {

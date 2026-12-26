@@ -42,6 +42,7 @@ export class BootScene extends Phaser.Scene {
     this.makeMisc();
     this.makeIcons();
     this.makeGrimoirePreviewIcons();
+    this.makeDamageFont();
     this.scene.start('Game');
   }
 
@@ -51,6 +52,54 @@ export class BootScene extends Phaser.Scene {
     draw(g);
     g.generateTexture(key, w, h);
     g.destroy();
+  }
+
+  /**
+   * Font bitmap dei numeri di danno: i glifi si disegnano una volta sola, bianchi, e si colorano con `setTint`.
+   * Un `Text` normale ridisegnerebbe e ricaricherebbe la sua texture a ogni colpo (lento su mobile).
+   */
+  private makeDamageFont(): void {
+    if (this.cache.bitmapFont.has('damageFont')) return;
+    const size = 32; // doppio della dimensione a schermo, per restare nitido con lo zoom mobile
+    const pad = 6;
+    const perRow = 16;
+    const chars = Phaser.GameObjects.RetroFont.TEXT_SET1; // ASCII 32-126
+    const font = `bold ${size}px Consolas, 'Lucida Console', 'Courier New', monospace`;
+    const probe = document.createElement('canvas').getContext('2d')!;
+    probe.font = font;
+    const advance = Math.ceil(probe.measureText('0').width);
+    const w = advance + pad * 2;
+    const h = size + pad * 2;
+    const tex = this.textures.createCanvas('damageFont', w * perRow, h * Math.ceil(chars.length / perRow));
+    if (!tex) return;
+    const ctx = tex.getContext();
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#060c14';
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < chars.length; i++) {
+      const x = (i % perRow) * w + w / 2;
+      const y = Math.floor(i / perRow) * h + h / 2;
+      ctx.strokeText(chars[i], x, y);
+      ctx.fillText(chars[i], x, y);
+    }
+    tex.refresh();
+    const entry = Phaser.GameObjects.RetroFont.Parse(this, {
+      image: 'damageFont',
+      width: w,
+      height: h,
+      chars,
+      charsPerRow: perRow,
+    } as Phaser.Types.GameObjects.BitmapText.RetroFontConfig) as unknown as {
+      data: Phaser.Types.GameObjects.BitmapText.BitmapFontData;
+    };
+    entry.data.size = size;
+    // +2: distanzia i glifi, così il bordo di uno non copre quello accanto
+    for (const c of Object.values(entry.data.chars) as unknown as { xAdvance: number }[]) c.xAdvance = advance + 2;
+    this.cache.bitmapFont.add('damageFont', entry);
   }
 
   private poly(g: G, pts: number[], stroke = false): void {
@@ -420,6 +469,10 @@ export class BootScene extends Phaser.Scene {
         fogTex.refresh();
       }
     }
+    this.tex('radarDot', 16, 16, (g) => {
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(8, 8, 8);
+    });
     this.tex('scan', 4, 4, (g) => {
       g.fillStyle(0x000000, 0.6);
       g.fillRect(0, 0, 4, 1);

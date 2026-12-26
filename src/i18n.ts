@@ -431,7 +431,7 @@ const STRINGS: Record<Lang, Strings> = {
         heavy: {
           name: 'PESANTE',
           tier2: '+18% danno armi Pesanti e +30% forza di knockback.',
-          tier3: 'Slancio Distruttivo: ogni kill con arma Pesante riduce di 0.2s il cooldown delle armi Pesanti.',
+          tier3: 'Slancio Distruttivo: ogni kill con arma Pesante riduce di 0.1s il cooldown delle armi Pesanti.',
         },
         tech: {
           name: 'TECH',
@@ -517,7 +517,7 @@ const STRINGS: Record<Lang, Strings> = {
         name: 'PESANTE',
         short: 'HVY',
         tier1: '+18% danno armi Pesanti e +30% spinta knockback.',
-        tier2: 'Slancio: le kill Pesanti riducono i cooldown Pesanti di 0.2s.',
+        tier2: 'Slancio: le kill Pesanti riducono i cooldown Pesanti di 0.1s.',
       },
       tech: {
         name: 'TECH',
@@ -954,7 +954,7 @@ const STRINGS: Record<Lang, Strings> = {
         heavy: {
           name: 'HEAVY',
           tier2: '+18% Heavy weapon damage and +30% knockback force.',
-          tier3: 'Momentum: each Heavy weapon kill shaves 0.2s off Heavy cooldowns.',
+          tier3: 'Momentum: each Heavy weapon kill shaves 0.1s off Heavy cooldowns.',
         },
         tech: {
           name: 'TECH',
@@ -1040,7 +1040,7 @@ const STRINGS: Record<Lang, Strings> = {
         name: 'HEAVY',
         short: 'HVY',
         tier1: '+18% Heavy weapon damage and +30% knockback force.',
-        tier2: 'Momentum: Heavy kills reduce Heavy cooldowns by 0.2s.',
+        tier2: 'Momentum: Heavy kills reduce Heavy cooldowns by 0.1s.',
       },
       tech: {
         name: 'TECH',

@@ -173,6 +173,10 @@ export class HudScene extends Phaser.Scene {
   private onAutoMedkit?: () => void;
   private onSkip?: () => void;
   private reroll?: LevelUpReroll;
+  private radarDots: Phaser.GameObjects.Image[] = [];
+  private radarDotCount = 0;
+  private radarDotLayer!: Phaser.GameObjects.Container;
+  private radarTopGfx!: Phaser.GameObjects.Graphics;
   private gameOverActive = false;
   private startPending = false;
   private startScreenMode: 'none' | 'hub' | 'campaigns' | 'roster' | 'upgrades' | 'test' | 'save' | 'index' = 'none';
@@ -236,6 +240,10 @@ export class HudScene extends Phaser.Scene {
     this.add.tileSprite(0, 0, GAME_W, GAME_H, 'scan').setOrigin(0).setAlpha(0.18);
     this.drawVisorFrame();
     this.gfx = this.add.graphics();
+    this.radarDots = [];
+    this.radarDotCount = 0;
+    this.radarDotLayer = this.add.container(0, 0);
+    this.radarTopGfx = this.add.graphics();
 
     const mobile = isTouchDevice();
     const label = (x: number, y: number, text: string) =>
@@ -551,15 +559,19 @@ export class HudScene extends Phaser.Scene {
 
     this.warnText.setY(bossHp || extracting || preBossActive ? 206 : isTouchDevice() ? 142 : 120).setVisible(depleted && !gs.isGameOver).setAlpha(blink ? 1 : 0.35);
     const recharging = gs.isShieldRecharging();
-    this.rechargeText.setVisible(recharging).setColor(gs.character.visorHex);
+    this.rechargeText.setVisible(recharging);
+    this.setTextColor(this.rechargeText, gs.character.visorHex);
     if (gs.character.activeCamo && !gs.isGameOver) {
       this.camoText.setVisible(true).setX(recharging && !isTouchDevice() ? 180 : 30);
       if (gs.camoRemainingMs > 0) {
-        this.camoText.setText(t().hud.camoActive((gs.camoRemainingMs / 1000).toFixed(1))).setColor('#e2b8ff');
+        this.camoText.setText(t().hud.camoActive((gs.camoRemainingMs / 1000).toFixed(1)));
+        this.setTextColor(this.camoText, '#e2b8ff');
       } else if (gs.camoCooldownMs > 0) {
-        this.camoText.setText(t().hud.camoCooldown(Math.ceil(gs.camoCooldownMs / 1000))).setColor('#9f8ab8');
+        this.camoText.setText(t().hud.camoCooldown(Math.ceil(gs.camoCooldownMs / 1000)));
+        this.setTextColor(this.camoText, '#9f8ab8');
       } else {
-        this.camoText.setText(t().hud.camoReady).setColor('#b98aff');
+        this.camoText.setText(t().hud.camoReady);
+        this.setTextColor(this.camoText, '#b98aff');
       }
     } else {
       this.camoText.setVisible(false);
@@ -591,17 +603,22 @@ export class HudScene extends Phaser.Scene {
         : Math.floor(this.time.now / 320) % 2 === 0
           ? '#ff3b3b'
           : '#ff9e5a';
-      this.timerText.setText(text).setColor(pulseHex);
-      this.phaseText.setText(t().hud.extractionPhaseBadge).setColor('#ff5a4a');
+      this.timerText.setText(text);
+      this.setTextColor(this.timerText, pulseHex);
+      this.phaseText.setText(t().hud.extractionPhaseBadge);
+      this.setTextColor(this.phaseText, '#ff5a4a');
     } else {
       const remaining = Math.max(0, gs.campaign.durationMs - gs.elapsed);
       if (gs.bossPhaseTriggered || remaining <= 0) {
-        this.timerText.setText('00:00').setColor('#ff5a4a');
+        this.timerText.setText('00:00');
+        this.setTextColor(this.timerText, '#ff5a4a');
       } else {
         const color = remaining <= 30000 ? '#ffb627' : phase.key === 'flood' ? '#e6ff8a' : '#dff8ff';
-        this.timerText.setText(fmtTime(remaining)).setColor(color);
+        this.timerText.setText(fmtTime(remaining));
+        this.setTextColor(this.timerText, color);
       }
-      this.phaseText.setText(t().phases[phase.key].badge).setColor(phase.hudColor);
+      this.phaseText.setText(t().phases[phase.key].badge);
+      this.setTextColor(this.phaseText, phase.hudColor);
     }
     this.infoText.setText(t().hud.levelKills(gs.level, gs.kills));
 
@@ -808,7 +825,26 @@ export class HudScene extends Phaser.Scene {
     return { x: INV_X, y: INV_Y, w: INV_PANEL_W, h: INV_PANEL_H };
   }
 
+  /** `setColor` ridisegna e ricarica il testo anche a colore invariato: qui solo se cambia davvero. */
+  private setTextColor(txt: Phaser.GameObjects.Text, color: string): void {
+    if (txt.style.color !== color) txt.setColor(color);
+  }
+
+  /** Pallino del radar da un pool di immagini: un `fillCircle` per nemico costava gran parte del frame. */
+  private addRadarDot(x: number, y: number, r: number, color: number, alpha: number): void {
+    let dot = this.radarDots[this.radarDotCount];
+    if (!dot) {
+      dot = this.add.image(0, 0, 'radarDot');
+      this.radarDotLayer.add(dot);
+      this.radarDots.push(dot);
+    }
+    this.radarDotCount++;
+    dot.setPosition(x, y).setScale(r / 8).setTint(color).setAlpha(alpha).setVisible(true);
+  }
+
   private drawRadar(g: Phaser.GameObjects.Graphics, gs: GameScene): void {
+    const prevDots = this.radarDotCount;
+    this.radarDotCount = 0;
     const cx = 110;
     const cy = GAME_H - 140;
     const R = 78;
@@ -878,16 +914,18 @@ export class HudScene extends Phaser.Scene {
                       : kind === 'flood2'
                         ? 1.7
                         : 2;
-      g.fillStyle(color, 0.9);
-      g.fillCircle(cx + dx, cy + dy, r);
+      this.addRadarDot(cx + dx, cy + dy, r, color, 0.9);
     }
     for (const b of gs.worldDrops.getRadarBlips()) {
       const dx = (b.x - px) * k;
       const dy = (b.y - py) * k;
       if (dx * dx + dy * dy > (R - 3) * (R - 3)) continue;
-      g.fillStyle(b.color, 0.95);
-      g.fillCircle(cx + dx, cy + dy, b.radius);
+      this.addRadarDot(cx + dx, cy + dy, b.radius, b.color, 0.95);
     }
+    for (let i = this.radarDotCount; i < prevDots; i++) this.radarDots[i].setVisible(false);
+    // Estrazione e giocatore stanno sopra i pallini
+    const top = this.radarTopGfx;
+    top.clear();
     const esc = gs.escape?.getState();
     if (esc && esc.active) {
       let dx = (esc.zoneX - px) * k;
@@ -898,13 +936,13 @@ export class HudScene extends Phaser.Scene {
         dy = (dy / d) * (R - 5);
       }
       const p = 0.55 + 0.45 * Math.sin(this.time.now / 150);
-      g.lineStyle(2, 0x7bffa2, p);
-      g.strokeCircle(cx + dx, cy + dy, 6.5);
-      g.fillStyle(0x39ff6a, 1);
-      g.fillCircle(cx + dx, cy + dy, 4.5);
+      top.lineStyle(2, 0x7bffa2, p);
+      top.strokeCircle(cx + dx, cy + dy, 6.5);
+      top.fillStyle(0x39ff6a, 1);
+      top.fillCircle(cx + dx, cy + dy, 4.5);
     }
-    g.fillStyle(0xffd35a, 1);
-    g.fillTriangle(cx, cy - 5, cx - 4, cy + 4, cx + 4, cy + 4);
+    top.fillStyle(0xffd35a, 1);
+    top.fillTriangle(cx, cy - 5, cx - 4, cy + 4, cx + 4, cy + 4);
   }
 
   // --------------------------------------------------------------- messages

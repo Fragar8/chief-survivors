@@ -165,53 +165,53 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   },
   floodInfection: {
     tex: 'flood2',
-    hp: 6,
-    speed: 142,
+    hp: 22,
+    speed: 160,
     damage: 4,
-    xp: 1,
+    xp: 2,
     radius: 10,
     displayH: 30,
     color: 0xb8d45a,
     gemDropChance: 0.45,
-    pickupDropChance: 0.018,
+    pickupDropChance: 0.036,
     facesLeft: true,
   },
   floodHuman: {
     tex: 'flood2umano',
-    hp: 34,
-    speed: 104,
+    hp: 130,
+    speed: 120,
     damage: 11,
-    xp: 3,
+    xp: 6,
     radius: 16,
     displayH: 56,
     color: 0x9ec450,
     gemDropChance: 0.78,
-    pickupDropChance: 0.095,
+    pickupDropChance: 0.19,
   },
   floodCovenant: {
     tex: 'flood2covenant',
-    hp: 58,
-    speed: 98,
+    hp: 220,
+    speed: 113,
     damage: 14,
-    xp: 5,
+    xp: 10,
     radius: 19,
     displayH: 64,
     color: 0x8ad448,
     gemDropChance: 0.85,
-    pickupDropChance: 0.13,
+    pickupDropChance: 0.26,
   },
   floodCarrier: {
     tex: 'flood2grosso',
-    hp: 85,
-    speed: 62,
+    hp: 330,
+    speed: 72,
     damage: 16,
-    xp: 7,
+    xp: 14,
     radius: 26,
     displayH: 76,
     color: 0xc8e842,
     gemDropChance: 1,
-    pickupDropChance: 0.28,
-    chestDropChance: 0.18,
+    pickupDropChance: 0.56,
+    chestDropChance: 0.36,
     splitCount: 4, // rilascia 4 parassiti piccoli quando esplode
     splitBlastRadius: 68,
   },
@@ -220,7 +220,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     unshieldedTex: 'drone2',
     hp: 32,
     shieldHp: 28,
-    speed: 132,
+    speed: 144,
     damage: 9,
     xp: 2,
     radius: 15,
@@ -296,7 +296,7 @@ const PHASES: readonly PhaseConfig[] = [
     transitionMs: 3000,
     hudColor: '#c8f05a',
     atmosphere: { tintColor: 0x455814, tintAlpha: 0.18, fogColor: 0x7a961c, fogAlpha: 0.56, particles: 'spores' },
-    spawning: { baseIntervalMs: 420, minIntervalMs: 85, batchStart: 12, batchEnd: 24, waveCount: 80 },
+    spawning: { baseIntervalMs: 420, minIntervalMs: 85, batchStart: 6, batchEnd: 12, waveCount: 40 },
     enemies: [
       { kind: 'floodInfection', startSec: 360, weightStart: 0.44, weightEnd: 0.36 },
       { kind: 'floodHuman', startSec: 360, weightStart: 0.32, weightEnd: 0.28 },
@@ -332,6 +332,8 @@ export const BALANCE = {
   // ------------------------------------------------------------------ Display
   display: {
     mobileCameraZoom: 1.35, // zoom camera su telefono (1 = desktop, >1 = più vicino/grande)
+    maxDamageNumbersPerFrame: 16, // tetto ai numeri di danno creati in un frame (esplosioni su grandi orde)
+    enemySeparationMargin: 96, // i nemici si separano tra loro solo entro questo margine fuori schermo (px)
   },
 
   // ------------------------------------------------------------------ Custode
@@ -364,8 +366,8 @@ export const BALANCE = {
     extractRadius: 115, // glowing green extraction circle radius (px)
     holdDurationMs: 2000, // stay inside for 2s to extract
     spawnIntervalMs: 130, // super dense spawn interval during escape (ms)
-    spawnBatch: 11, // enemies per spawn tick
-    initialBurst: 36, // immediate Flood + Sentinel burst on escape start
+    spawnBatch: 6, // enemies per spawn tick
+    initialBurst: 18, // immediate Flood + Sentinel burst on escape start
     enemies: [
       { kind: 'floodInfection' as EnemyTypeKey, weight: 0.34 },
       { kind: 'floodHuman' as EnemyTypeKey, weight: 0.24 },
@@ -427,7 +429,7 @@ export const BALANCE = {
 
   // --------------------------------------------------------------------- Nemici
   enemies: {
-    maxActive: 950, // numero massimo di nemici attivi contemporaneamente
+    maxActive: 450, // numero massimo di nemici attivi (pesa sul frame rate mobile; i mini-boss lo ignorano)
     spawnRadius: 790, // distanza media di spawn fuori dallo schermo (px)
     despawnRadius: 1500, // distanza oltre la quale nemici/casse vengono riposizionati (px)
     hpScaleSeconds: 225, // secondi per raddoppiare gli HP base: hp * (1 + t / hpScaleSeconds)
@@ -565,8 +567,8 @@ export const BALANCE = {
     heavy: {
       tier1DamageMul: 1.18, // +18% danno armi Pesanti (2/3)
       tier1KnockbackMul: 1.3, // +30% forza di knockback (2/3)
-      tier2KillCdrMs: 200, // riduzione cooldown residuo armi Pesanti per kill (3/3)
-      tier2KillCdrMinGapMs: 120, // rate-limit di sicurezza per evitare azzeramenti istantanei
+      tier2KillCdrMs: 100, // riduzione cooldown residuo armi Pesanti per kill (3/3)
+      tier2KillCdrMinGapMs: 250, // rate-limit di sicurezza per evitare azzeramenti istantanei
     },
     tech: {
       tier1DurationMul: 1.2, // +20% durata torrette/droni/EMP (2/3)

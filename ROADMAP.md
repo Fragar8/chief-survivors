@@ -58,7 +58,7 @@ Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario
 |---|---|---|---|
 | **Cinetico** (`kinetic`) | `#ffd35a` | `+10%` Probabilità Critico globale e `+15%` cadenza/velocità armi Cinetiche | **Schegge Critiche**: ogni colpo critico genera un micro-scoppio di schegge (`35%` del danno) sui nemici adiacenti |
 | **Plasma** (`plasma`) | `#d96bff` | `+30%` danno agli scudi nemici e `+15%` raggio d'area Plasma | **Instabilità al Plasma**: i nemici colpiti da armi Plasma diventano *Vulnerabili* (`+20%` danno da tutte le fonti per `3s`, scala con `duration`) |
-| **Pesante** (`heavy`) | `#ff6a4a` | `+18%` danno armi Pesanti e `+30%` forza di knockback | **Slancio Distruttivo**: ogni uccisione con arma Pesante riduce di `0.2s` il cooldown residuo delle armi Pesanti (con rate-limit di sicurezza) |
+| **Pesante** (`heavy`) | `#ff6a4a` | `+18%` danno armi Pesanti e `+30%` forza di knockback | **Slancio Distruttivo**: ogni uccisione con arma Pesante riduce di `0.1s` il cooldown residuo delle armi Pesanti (con rate-limit di sicurezza) |
 | **Tech** (`tech`) | `#38f2b8` | `+20%` durata e portata per Droni, Torrette e Drenaggio Energetico | **Rete Tattica**: `+15%` rigenerazione scudo e `-10%` cooldown globale aggiuntivo |
 
 ### Architettura implementata nello Step 2
