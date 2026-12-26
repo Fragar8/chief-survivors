@@ -144,6 +144,7 @@ export class MusicPlayer {
           if (ct.includes('text/html')) continue;
           const arr = await res.arrayBuffer();
           const decoded = await bus.ctx.decodeAudioData(arr);
+          this.fadeOutEnd(decoded, BALANCE.audio.musicEndFadeSec[id]);
           track.buffer = decoded;
           track.url = url;
           track.loadState = 'ready';
@@ -159,6 +160,16 @@ export class MusicPlayer {
     });
 
     return track.promise;
+  }
+
+  /** Sfuma a zero la coda del brano, direttamente nei campioni: vale a ogni giro del loop. */
+  private fadeOutEnd(buf: AudioBuffer, seconds: number): void {
+    const n = Math.min(buf.length, Math.floor(seconds * buf.sampleRate));
+    if (n <= 0) return;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const tail = buf.getChannelData(c).subarray(buf.length - n);
+      for (let i = 0; i < n; i++) tail[i] *= Math.cos((((i + 1) / n) * Math.PI) / 2);
+    }
   }
 
   /** Un brano decodificato occupa decine di MB: in missione resta in memoria solo quello in uso (più il menu). */
