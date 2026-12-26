@@ -589,6 +589,8 @@ export const BALANCE = {
     },
     // Secondi di sfumatura in coda ai brani che finiscono di netto, così il loop non stacca
     musicEndFadeSec: { home: 0, battle: 0, halo2: 5 },
+    // Volume del singolo brano, moltiplicato per `musicVolume`
+    musicTrackVolumeMul: { home: 1, battle: 1, halo2: 1.5 },
   },
 
   // ------------------------------------------------------------------ Giocatore

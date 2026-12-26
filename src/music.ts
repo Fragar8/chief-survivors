@@ -223,7 +223,7 @@ export class MusicPlayer {
 
     const fade = ctx.createGain();
     fade.gain.setValueAtTime(0.0001, t);
-    fade.gain.linearRampToValueAtTime(1, t + Math.max(0.02, BALANCE.audio.musicFadeInSec));
+    fade.gain.linearRampToValueAtTime(BALANCE.audio.musicTrackVolumeMul[this.track], t + Math.max(0.02, BALANCE.audio.musicFadeInSec));
 
     src.connect(fade);
     fade.connect(filter);
@@ -252,7 +252,7 @@ export class MusicPlayer {
       if (nodes && this.fadeGain) {
         const t = nodes.ctx.currentTime;
         this.fadeGain.gain.cancelScheduledValues(t);
-        this.fadeGain.gain.setTargetAtTime(1, t, 0.06);
+        this.fadeGain.gain.setTargetAtTime(BALANCE.audio.musicTrackVolumeMul[id], t, 0.06);
       }
       return;
     }
