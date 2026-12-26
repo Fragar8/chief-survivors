@@ -4,6 +4,7 @@
  * Attivi solo in locale (`import.meta.env.DEV`) oppure aggiungendo `?test=1` all'URL in produzione.
  */
 import type { EnemyTypeKey } from './balance';
+import type { CampaignId } from './campaigns/types';
 import type { PassiveId, WeaponId } from './upgrades';
 
 export type TestPresetId =
@@ -13,10 +14,14 @@ export type TestPresetId =
   | 'phase2_hunter'
   | 'phase3_flood'
   | 'phase4_betrayal'
-  | 'arena_all';
+  | 'arena_all'
+  | 'h2_neonCity'
+  | 'h2_delta'
+  | 'h2_herald';
 
 export interface TestPreset {
   id: TestPresetId;
+  campaignId?: CampaignId; // predefinita: 'halo1'
   labelIt: string;
   labelEn: string;
   tag: string;
@@ -191,6 +196,63 @@ export const TEST_PRESETS: readonly TestPreset[] = [
       { kind: 'floodHuman', count: 2, radius: 320 },
       { kind: 'floodCovenant', count: 1, radius: 330 },
       { kind: 'floodCarrier', count: 2, radius: 350 },
+    ],
+  },
+  {
+    id: 'h2_neonCity',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · CITTÀ',
+    labelEn: 'HALO 2 · CITY',
+    tag: '04:32',
+    color: 0xffb46b,
+    startSec: 28,
+    playerLevel: 3,
+    weapons: [
+      { id: 'ma5', level: 2 },
+      { id: 'grenade', level: 1 },
+    ],
+    passives: [{ id: 'fireRate', level: 1 }],
+  },
+  {
+    id: 'h2_delta',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · ROVINE',
+    labelEn: 'HALO 2 · RUINS',
+    tag: '02:32',
+    color: 0x8ff0c8,
+    startSec: 148,
+    playerLevel: 11,
+    weapons: [
+      { id: 'ma5', level: 5 },
+      { id: 'grenade', level: 3 },
+      { id: 'blade', level: 3 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 2 },
+      { id: 'damage', level: 2 },
+      { id: 'area', level: 1 },
+    ],
+  },
+  {
+    id: 'h2_herald',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · ARALDO',
+    labelEn: 'HALO 2 · HERALD',
+    tag: '00:03 → BOSS',
+    color: 0x3fe0c5,
+    startSec: 297,
+    playerLevel: 21,
+    weapons: [
+      { id: 'ma5', level: 5, evolved: true },
+      { id: 'grenade', level: 4 },
+      { id: 'blade', level: 4 },
+      { id: 'needler', level: 3 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 3 },
+      { id: 'damage', level: 3 },
+      { id: 'shield', level: 2 },
+      { id: 'area', level: 2 },
     ],
   },
 ];

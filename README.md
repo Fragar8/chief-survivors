@@ -8,7 +8,7 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
 **Versione di prova (`?test=1`, branch `dev`):** https://fragar8.github.io/chief-survivors/?test=1 *(abilita i preset rapidi nell'Hub e il menu `[T] TEST`)*
 
 ## Caratteristiche della Collection (condivise)
-- Menu iniziale con **CAMPAGNE**, **POTENZIAMENTI**, **INDICE** e **SALVATAGGIO**. Per giocare: **Campagne** → Halo 1 / Halo 2 / Halo 3 → **personaggio** → **Inizia missione** (Halo 2 e Halo 3 sono visibili ma *in arrivo*)
+- Menu iniziale con **CAMPAGNE**, **POTENZIAMENTI**, **INDICE** e **SALVATAGGIO**. Per giocare: **Campagne** → Halo 1 / Halo 2 / Halo 3 → **personaggio** → **Inizia missione** (Halo 2 è giocabile *in prova* solo con `?test=1`; Halo 3 è *in arrivo*)
 - **Potenziamenti permanenti** acquistabili con i crediti guadagnati in partita: Salute, Scudo, Danno, Velocità, Raccolta, Esperienza e Risorteggi, 5 livelli ciascuno, validi per tutti i personaggi
 - **Lista Personaggi** dedicata:
   - **Master Chief** *(sbloccato di default)*: fucile `MA5`, ricarica scudo più rapida (`-15%` attesa, `+10%` velocità)

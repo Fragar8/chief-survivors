@@ -21,7 +21,7 @@ import {
   getGrimoireEvoName,
   getGrimoireItemName,
 } from '../grimoire';
-import { CAMPAIGNS, type CampaignId } from '../campaigns/index';
+import { CAMPAIGNS, isCampaignPlayable, type CampaignId } from '../campaigns/index';
 import { CHARACTERS, getCharacter, type CharacterId } from '../characters';
 import {
   addCredits,
@@ -78,6 +78,7 @@ const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; ta
   ai: { color: 0x4fd8ff, hex: '#4fd8ff', tagBg: 0x0c344a },
   custodian: { color: 0xffd35a, hex: '#ffd35a', tagBg: 0x3b2d0a },
   alarm: { color: 0xff5a4a, hex: '#ff5a4a', tagBg: 0x3f1212 },
+  herald: { color: 0x3fe0c5, hex: '#3fe0c5', tagBg: 0x0a3a36 },
 };
 
 const INV_X = 30;
@@ -175,6 +176,7 @@ export class HudScene extends Phaser.Scene {
   private reroll?: LevelUpReroll;
   private radarDots: Phaser.GameObjects.Image[] = [];
   private radarDotCount = 0;
+  private bossBarTitle!: Phaser.GameObjects.Text;
   private radarDotLayer!: Phaser.GameObjects.Container;
   private radarTopGfx!: Phaser.GameObjects.Graphics;
   private gameOverActive = false;
@@ -503,13 +505,14 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(1, hpColor, 0.5);
     g.strokeRect(x, hy, w * 0.75, 8);
 
-    const bossHp = gs.custodian?.getBossHealth() ?? null;
+    const bossHp = gs.getBossHealth?.() ?? null;
     const esc = gs.escape?.getState() ?? null;
     if (bossHp && !gs.isGameOver) {
       this.bossBarContainer.setVisible(true);
       const bw = 440;
       const bh = 14;
       const ratio = Phaser.Math.Clamp(bossHp.hp / Math.max(1, bossHp.maxHp), 0, 1);
+      this.bossBarTitle.setText(bossHp.name);
       this.bossBarFill.clear();
       this.bossBarFill.fillStyle(0x0a0408, 0.88);
       this.bossBarFill.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 4);
@@ -875,6 +878,10 @@ export class HudScene extends Phaser.Scene {
       const color =
         kind === 'custodianHostile'
           ? 0xff2e3d
+          : kind === 'heraldCore'
+          ? 0x3fe0c5
+          : kind === 'stinger'
+          ? 0x8ffbe6
           : kind === 'drone2shield'
             ? 0x4fd8ff
             : kind === 'drone2' || kind === 'hostileSentinel'
@@ -897,7 +904,7 @@ export class HudScene extends Phaser.Scene {
                               ? 0x4fd8ff
                               : 0xffa63b;
       const r =
-        kind === 'custodianHostile'
+        kind === 'custodianHostile' || kind === 'heraldCore'
           ? 5.8
           : kind === 'hunter2'
             ? 5.5
@@ -959,7 +966,7 @@ export class HudScene extends Phaser.Scene {
       .container(GAME_W / 2, mobile ? 154 : 138)
       .setDepth(32)
       .setVisible(false);
-    const title = this.glow(
+    this.bossBarTitle = this.glow(
       this.add
         .text(0, mobile ? -20 : -18, t().hud.custodianBossName, {
           fontFamily: FONT,
@@ -978,7 +985,7 @@ export class HudScene extends Phaser.Scene {
         color: '#ffd6d6',
       })
       .setOrigin(0.5);
-    this.bossBarContainer.add([title, this.bossBarFill, this.bossBarHpText]);
+    this.bossBarContainer.add([this.bossBarTitle, this.bossBarFill, this.bossBarHpText]);
   }
 
   private buildEscapeHud(mobile: boolean): void {
@@ -1379,7 +1386,7 @@ export class HudScene extends Phaser.Scene {
     const cy = 344;
     let focus = 0;
     CAMPAIGNS.forEach((camp, i) => {
-      const playable = camp.status === 'playable';
+      const playable = isCampaignPlayable(camp);
       const cx = GAME_W / 2 + (i - 1) * (cw + 24);
       const info = t().collection.campaigns[camp.id];
       const card = this.add.container(cx, cy);
@@ -1406,7 +1413,9 @@ export class HudScene extends Phaser.Scene {
         ? t().collection.comingSoon
         : done
           ? t().collection.completedBadge
-          : t().collection.playableBadge;
+          : camp.status === 'preview'
+            ? t().collection.previewBadge
+            : t().collection.playableBadge;
       this.addText(card, 0, 146, badge, this.fs(18, 26), !playable ? '#9bb0bf' : done ? GOLD_HEX : '#5dff7a', { fontStyle: 'bold' });
 
       const choose = () => {
@@ -1580,9 +1589,9 @@ export class HudScene extends Phaser.Scene {
     TEST_PRESETS.filter((p) => p.id !== 'normal').forEach((p, i) => {
       this.makeButton(c, {
         x: GAME_W / 2 + ((i % 3) - 1) * 394,
-        y: 230 + Math.floor(i / 3) * 170,
+        y: 186 + Math.floor(i / 3) * 146,
         w: 370,
-        h: 130,
+        h: 128,
         label: isIt ? p.labelIt : p.labelEn,
         sub: p.tag,
         color: p.color,
@@ -2355,7 +2364,7 @@ export class HudScene extends Phaser.Scene {
     );
     c.add(
       this.add
-        .text(GAME_W / 2, 190, t().victory.subtitle, { fontFamily: FONT, fontSize: this.fs(20, 26), color: '#baffc9' })
+        .text(GAME_W / 2, 190, this.gs.campaign.status === 'preview' ? t().victory.previewSubtitle : t().victory.subtitle, { fontFamily: FONT, fontSize: this.fs(20, 26), color: '#baffc9' })
         .setOrigin(0.5),
     );
     c.add(

@@ -3,21 +3,11 @@ import type { GameScene } from '../scenes/GameScene';
 import { BALANCE } from '../balance';
 import { t } from '../i18n';
 import { sfx } from '../sfx';
+import { BossBeams } from './BossBeams';
 
 export type CustodianMode = 'inactive' | 'ally' | 'betraying' | 'hostile' | 'defeated';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
-
-interface ActiveLaser {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  halfWidth: number;
-  color: number;
-  age: number;
-  life: number;
-}
 
 /**
  * Gestisce il Custode (sfera fluttuante con occhio luminoso) tramite una macchina a 5 stati:
@@ -32,8 +22,7 @@ export class CustodianSystem {
   private mode: CustodianMode = 'inactive';
   private allySprite?: Phaser.GameObjects.Image;
   private hostileSprite: Sprite | null = null;
-  private beamGfx: Phaser.GameObjects.Graphics;
-  private beams: ActiveLaser[] = [];
+  private beams: BossBeams;
 
   private orbitAngle = 0;
   private allyFireCd = 600;
@@ -48,7 +37,7 @@ export class CustodianSystem {
 
   constructor(scene: GameScene) {
     this.scene = scene;
-    this.beamGfx = scene.add.graphics().setDepth(12).setBlendMode(Phaser.BlendModes.ADD);
+    this.beams = new BossBeams(scene);
   }
 
   getMode(): CustodianMode {
@@ -95,8 +84,7 @@ export class CustodianSystem {
       this.allySprite = this.scene.add.image(bx, by, 'custodianAlly').setDepth(11);
     }
     this.mode = 'betraying';
-    this.beams = [];
-    this.beamGfx.clear();
+    this.beams.clear();
     this.scene.hud().showRadioMessage('ai', t().radio.lines.betrayalAi, 4500, false);
   }
 
@@ -154,7 +142,7 @@ export class CustodianSystem {
     this.mode = 'defeated';
     this.hostileSprite = null;
     this.charging = false;
-    this.beamGfx.clear();
+    this.beams.gfx.clear();
 
     sfx.playExplosion();
     this.scene.cameras.main.flash(240, 120, 210, 255);
@@ -171,12 +159,12 @@ export class CustodianSystem {
   }
 
   hideOnGameOver(): void {
-    this.beamGfx.clear();
+    this.beams.gfx.clear();
     this.allySprite?.setVisible(false);
   }
 
   update(dt: number, dms: number): void {
-    this.drawBeams(dt);
+    this.beams.draw(dt);
 
     if (this.mode === 'ally') {
       this.updateAlly(dt, dms);
@@ -222,14 +210,13 @@ export class CustodianSystem {
       return;
     }
     this.allyFireCd = cfg.allyFireIntervalMs;
-    this.beams.push({
+    this.beams.add({
       x1: x,
       y1: y,
       x2: target.x,
       y2: target.y,
       halfWidth: 4.5,
       color: 0x4fd8ff,
-      age: 0,
       life: 0.16,
     });
     sfx.playDroneZap();
@@ -275,8 +262,8 @@ export class CustodianSystem {
       const y2 = boss.y + Math.sin(this.aimAngle) * cfg.laserLength;
       const pulse = 0.4 + 0.55 * Math.abs(Math.sin(this.scene.elapsed / 40));
       const locked = this.chargeTimer <= cfg.laserLockSec;
-      this.beamGfx.lineStyle(locked ? 4 : 2.5, locked ? 0xffffff : 0xff3b4a, pulse);
-      this.beamGfx.lineBetween(boss.x, boss.y, x2, y2);
+      this.beams.gfx.lineStyle(locked ? 4 : 2.5, locked ? 0xffffff : 0xff3b4a, pulse);
+      this.beams.gfx.lineBetween(boss.x, boss.y, x2, y2);
       if (this.chargeTimer <= 0) {
         this.charging = false;
         this.fireHostileLaser(boss.x, boss.y, this.aimAngle);
@@ -303,21 +290,19 @@ export class CustodianSystem {
     const cfg = BALANCE.custodian;
     const x2 = x1 + Math.cos(angle) * cfg.laserLength;
     const y2 = y1 + Math.sin(angle) * cfg.laserLength;
-    this.beams.push({
+    this.beams.add({
       x1,
       y1,
       x2,
       y2,
       halfWidth: cfg.laserHalfWidth,
       color: 0xff2e3d,
-      age: 0,
       life: 0.28,
     });
     sfx.playLaserBeam();
     this.scene.cameras.main.shake(120, 0.005);
 
-    const hitDist = this.pointToSegmentDist(this.scene.player.x, this.scene.player.y, x1, y1, x2, y2);
-    if (hitDist <= BALANCE.player.hitboxRadius + cfg.laserHalfWidth) {
+    if (this.beams.hitsPlayer(x1, y1, x2, y2, cfg.laserHalfWidth)) {
       this.scene.damagePlayer(cfg.laserDamage);
     }
   }
@@ -343,34 +328,5 @@ export class CustodianSystem {
       this.scene.spawnEnemy('sentinel', px + Math.cos(a) * dist, py + Math.sin(a) * dist);
     }
     return count;
-  }
-
-  private drawBeams(dt: number): void {
-    const g = this.beamGfx;
-    g.clear();
-    for (let i = this.beams.length - 1; i >= 0; i--) {
-      const b = this.beams[i];
-      b.age += dt;
-      if (b.age >= b.life) {
-        this.beams.splice(i, 1);
-        continue;
-      }
-      const alpha = 1 - b.age / b.life;
-      g.lineStyle(b.halfWidth * 2.1 * (0.65 + 0.35 * alpha), b.color, alpha * 0.35);
-      g.lineBetween(b.x1, b.y1, b.x2, b.y2);
-      g.lineStyle(b.halfWidth * 1.15 * (0.6 + 0.4 * alpha), b.color, alpha * 0.85);
-      g.lineBetween(b.x1, b.y1, b.x2, b.y2);
-      g.lineStyle(Math.max(1.8, b.halfWidth * 0.45), 0xffffff, alpha);
-      g.lineBetween(b.x1, b.y1, b.x2, b.y2);
-    }
-  }
-
-  private pointToSegmentDist(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const lenSq = dx * dx + dy * dy;
-    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
-    const k = Phaser.Math.Clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
-    return Math.hypot(px - (x1 + k * dx), py - (y1 + k * dy));
   }
 }

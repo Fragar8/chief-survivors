@@ -38,6 +38,7 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     this.makeFloorTiles();
+    this.makeHalo2Placeholders();
     this.makeProjectiles();
     this.makeMisc();
     this.makeIcons();
@@ -168,6 +169,131 @@ export class BootScene extends Phaser.Scene {
       for (let i = 0; i < 6; i++) this.poly(g, [300 + i * 20, 200, 310 + i * 20, 200, 290 + i * 20, 240, 280 + i * 20, 240]);
       g.lineStyle(1, 0x16405a, 0.4);
       g.strokeRect(120, 120, 120, 80);
+    });
+  }
+
+  /**
+   * Segnaposto di Halo 2 disegnati via codice. Per usare un'immagine vera basta caricarla in `preload()`
+   * con la stessa chiave: `placeholder` non sovrascrive le texture già presenti.
+   */
+  private makeHalo2Placeholders(): void {
+    const placeholder = (key: string, w: number, h: number, draw: (g: G) => void) => {
+      if (!this.textures.exists(key)) this.tex(key, w, h, draw);
+    };
+
+    // Città al neon: asfalto bagnato
+    placeholder('floorCity', 128, 128, (g) => {
+      g.fillStyle(0x0b0c12);
+      g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 70; i++) {
+        g.fillStyle(i % 3 ? 0x12141c : 0x191c27);
+        g.fillRect((i * 53) % 126, (i * 37 + ((i * i) % 11)) % 126, 2, 2);
+      }
+      g.lineStyle(1, 0x05060a, 1);
+      g.lineBetween(18, 0, 40, 34);
+      g.lineBetween(40, 34, 32, 70);
+      g.lineBetween(96, 128, 104, 92);
+    });
+    placeholder('floorCityBig', 512, 512, (g) => {
+      // marciapiede e strisce di corsia
+      g.fillStyle(0x1d2130, 0.9);
+      g.fillRect(0, 0, 512, 56);
+      g.fillStyle(0x2c3246, 0.9);
+      g.fillRect(0, 54, 512, 4);
+      g.lineStyle(1, 0x10131c, 1);
+      for (let x = 0; x <= 512; x += 64) g.lineBetween(x, 0, x, 54);
+      g.fillStyle(0xd9b25a, 0.3);
+      for (let x = 16; x < 512; x += 128) g.fillRect(x, 282, 72, 7);
+      // riflessi al neon
+      g.fillStyle(0xff4fa8, 0.07);
+      g.fillEllipse(120, 180, 170, 54);
+      g.fillStyle(0x4fd8ff, 0.07);
+      g.fillEllipse(380, 410, 190, 60);
+      // tombino
+      g.lineStyle(3, 0x2a3040, 0.9);
+      g.strokeCircle(400, 170, 24);
+      g.lineBetween(384, 162, 416, 162);
+      g.lineBetween(382, 170, 418, 170);
+      g.lineBetween(384, 178, 416, 178);
+    });
+
+    // Rovine sommerse: lastre di pietra e muschio
+    placeholder('floorRuins', 128, 128, (g) => {
+      g.fillStyle(0x0f1a18);
+      g.fillRect(0, 0, 128, 128);
+      const slabs = [
+        [2, 2, 78, 60],
+        [84, 2, 42, 60],
+        [2, 66, 42, 60],
+        [48, 66, 78, 60],
+      ];
+      slabs.forEach(([x, y, w, h], i) => {
+        g.fillStyle(i % 2 ? 0x1c2c29 : 0x203230);
+        g.fillRect(x, y, w, h);
+        g.lineStyle(1, 0x2d443f, 1);
+        g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      });
+      g.fillStyle(0x3a6a3e, 0.35);
+      g.fillEllipse(82, 64, 26, 10);
+      g.fillEllipse(44, 110, 12, 22);
+    });
+    placeholder('floorRuinsBig', 512, 512, (g) => {
+      // incisioni circolari
+      g.lineStyle(3, 0x6fe8cf, 0.16);
+      g.strokeCircle(256, 256, 118);
+      g.strokeCircle(256, 256, 84);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        g.lineBetween(256 + Math.cos(a) * 84, 256 + Math.sin(a) * 84, 256 + Math.cos(a) * 118, 256 + Math.sin(a) * 118);
+      }
+      g.lineBetween(0, 0, 512, 0);
+      g.lineBetween(0, 0, 0, 512);
+      // erba e pozza
+      g.fillStyle(0x3f7a48, 0.14);
+      g.fillEllipse(70, 420, 150, 90);
+      g.fillEllipse(450, 80, 120, 80);
+      g.fillStyle(0x6fc8d8, 0.1);
+      g.fillEllipse(420, 440, 130, 60);
+    });
+
+    // Vespide: scheggia di vetro volante con quattro lame
+    placeholder('stinger', 48, 40, (g) => {
+      g.fillStyle(0x3fe0c5, 0.4);
+      this.poly(g, [24, 18, 4, 2, 14, 18]);
+      this.poly(g, [24, 22, 4, 38, 14, 22]);
+      this.poly(g, [30, 18, 20, 4, 24, 18]);
+      this.poly(g, [30, 22, 20, 36, 24, 22]);
+      g.fillStyle(0x12484a, 1);
+      this.poly(g, [46, 20, 28, 12, 8, 20, 28, 28]);
+      g.lineStyle(1.5, 0x8ffbe6, 1);
+      this.poly(g, [46, 20, 28, 12, 8, 20, 28, 28], true);
+      g.fillStyle(0xff5fa2, 1);
+      g.fillCircle(30, 20, 3.5);
+    });
+
+    // Araldo di Vetro: maschera sospesa tra anelli e schegge
+    placeholder('heraldCore', 112, 112, (g) => {
+      g.fillStyle(0x3fe0c5, 0.12);
+      g.fillCircle(56, 56, 54);
+      g.lineStyle(3, 0x3fe0c5, 0.8);
+      g.strokeCircle(56, 56, 46);
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+        const px = (r: number, d: number) => 56 + Math.cos(a + d) * r;
+        const py = (r: number, d: number) => 56 + Math.sin(a + d) * r;
+        g.fillStyle(k % 2 ? 0xff5fa2 : 0x8ffbe6, 0.95);
+        this.poly(g, [px(54, 0), py(54, 0), px(42, 0.16), py(42, 0.16), px(34, 0), py(34, 0), px(42, -0.16), py(42, -0.16)]);
+      }
+      g.fillStyle(0x0e2f36, 1);
+      this.poly(g, [56, 22, 78, 44, 70, 78, 56, 92, 42, 78, 34, 44]);
+      g.fillStyle(0x1d5a62, 1);
+      this.poly(g, [56, 22, 78, 44, 56, 56]);
+      this.poly(g, [56, 92, 42, 78, 56, 56]);
+      g.lineStyle(2, 0x8ffbe6, 1);
+      this.poly(g, [56, 22, 78, 44, 70, 78, 56, 92, 42, 78, 34, 44], true);
+      g.fillStyle(0xff5fa2, 1);
+      this.poly(g, [40, 50, 52, 55, 42, 59]);
+      this.poly(g, [72, 50, 60, 55, 70, 59]);
     });
   }
 

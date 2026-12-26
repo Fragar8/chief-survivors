@@ -14,7 +14,7 @@ Obiettivo: trasformare il prototipo singolo (solo Halo 1 / Master Chief) in una 
 - **Layer Multi-Campagna (`src/campaigns/`)**:
   - `types.ts`: interfacce `CampaignId` (`'halo1' | 'halo2' | 'halo3'`), `CampaignStatus`, `CampaignConfig`.
   - `halo1.ts`: campagna attuale estratta in **Halo 1 — Installazione 04** (`08:30`, 4 fasi, Custode, Fuga Finale 45s).
-  - `index.ts`: registro campagne con **Halo 1** giocabile e **Halo 2** / **Halo 3** predisposti come `coming_soon`.
+  - `index.ts`: registro campagne con **Halo 1** giocabile **Halo 2** in prova (`preview`, solo con `?test=1`) e **Halo 3** predisposto come `coming_soon`.
 - **Layer Multi-Personaggio (`src/characters.ts` + `public/assets/arbiter.png`)**:
   - **Master Chief** (`chief`, sbloccato di default): arma iniziale `MA5`, `100 HP`, `100 Scudo`, *Fortuna dello Spartan* (`-15%` attesa ricarica scudo, `+10%` velocità ricarica), visore `#4fd8ff`.
   - **Arbiter — Thel 'Vadam** (`arbiter`, requisito: completare `halo1`): arma iniziale `Lama Energetica`, `85 HP`, `115 Scudo`, `+12%` velocità, `+10%` danno, **Mimetizzazione Attiva** (`2.5s` invisibile, immune ai contatti, `+25%` velocità alla rottura scudo, CD `14s`), visore `#c27bff`, sprite reale `public/assets/arbiter.png`.

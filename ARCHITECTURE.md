@@ -118,14 +118,14 @@ chief_survivors/
     ├── campaigns/
     │   ├── types.ts           # Interfacce CampaignConfig, CampaignId ('halo1'|'halo2'|'halo3')
     │   ├── halo1.ts           # Campagna Halo 1 — Installazione 04 (estratta da BALANCE)
-    │   └── index.ts           # Registro campagne (Halo 1 giocabile, Halo 2/3 'coming_soon')
+    │   └── index.ts           # Registro campagne (Halo 1 'playable', Halo 2 'preview' = solo dev/?test=1, Halo 3 'coming_soon')
     ├── upgrades.ts            # Catalogo 12 armi Halo, 12 passivi, 12 evoluzioni, tag Archetipo, chiavi icone
     ├── grimoire.ts            # Catalogo INDICE (12 evoluzioni attive + 4 Set Archetipo)
     ├── i18n.ts                # Rilevamento lingua browser e dizionari IT / EN
     ├── input.ts               # Tastiera globale (sganciata da pausa Phaser), HTML5 Gamepad API (deadzone, asse dominante, multi-pad, pass-through B su modali DOM) + joystick touch flottante
     ├── sfx.ts                 # Sintetizzatore Web Audio API (armi base + 6 nuove armi Halo, scudo, esplosioni, laser, allarme, vittoria, playUiMove) + bus globale [M]
     ├── music.ts               # Player musicale gapless in loop (ducking/filtro in pausa & level up, toggle [N] persistente)
-    ├── testPresets.ts         # 7 ambienti prefabbricati di test (attivi in DEV o con ?test=1)
+    ├── testPresets.ts         # 10 ambienti prefabbricati di test, ognuno con la sua campagna (attivi in DEV o con ?test=1)
     ├── scenes/
     │   ├── BootScene.ts       # Caricamento PNG da public/assets/ + texture procedurali (mappa, FX, icone 48x48)
     │   ├── GameScene.ts       # Gameplay core: player, nemici, fasi, armi base, gemme XP, level up, Victory/GameOver
@@ -210,6 +210,7 @@ I **4 Set di Archetipo** (calcolati in `src/systems/SynergySystem.ts`) si attiva
 - **Flusso menu iniziale**: `showStartOverlay` → `showCampaignSelect` → `showCharacterSelectOverlay` → `beginMission`; `showUpgradesScreen` è il negozio e `showTestPage` (solo dev / `?test=1`) raccoglie i preset. `startScreenBack()` risale di un livello per `ESC`, `B` e Back Android.
 - **Testi leggibili su mobile**: il canvas `1280×720` è rimpicciolito a circa metà sui telefoni. Usare `fs(desktop, mobile)` con minimi mobile di `22` nei menu, `20` nell'HUD e pulsanti alti almeno `78`, creati con `makeButton()`.
 - **Indice a pagine** (`showIndexModal`, `flipIndexPage`): 3 evoluzioni per pagina e un Set per pagina, raggruppati per archetipo. Si sfoglia con ◀ ▶, swipe, frecce o `LB` / `RB`.
+- **Campagne in prova** (`status: 'preview'`): `isCampaignPlayable()` le apre solo in dev o con `?test=1`; la vittoria non registra il completamento, non sblocca personaggi e non dà i +100 crediti. La seconda campagna (`campaigns/halo2.ts`) ha città al neon (0:00), rovine sommerse (2:30) e l'Araldo di Vetro (5:00, `HeraldSystem`). Ogni fase sceglie il pavimento con `floor`; i raggi dei boss sono in `BossBeams`. I segnaposto sono in `BootScene.makeHalo2Placeholders()`: basta caricare in `preload()` un'immagine con la stessa chiave per sostituirli.
 - **Potenziamenti permanenti**: valori in `BALANCE.metaUpgrades`, livelli in `permanentUpgrades` del salvataggio, bonus applicati da `GameScene.resetBaseStats()`. I preset di test li ignorano.
 - **Riconoscibilità delle armi** (`src/systems/WeaponFx.ts`): ogni arma ha una forma propria (stella al plasma, cristalli, vampata con fumo, martello e crepe, esagono elettrico, ventaglio, mirino...). Una nuova arma deve avere una sagoma nuova, non un cerchio di un altro colore. `notifyWeaponFired(id)` fa pulsare la sua icona nell'inventario.
 - **Risorteggi**: `GameScene.rerollsLeft` = `BALANCE.upgrades.baseRerolls` + potenziamento `reroll`, ripristinato da `resetBaseStats()`. `rollUpgrades(avoid)` mette in fondo le carte appena viste; `canRerollChange()` nasconde il pulsante quando nessuna carta può cambiare.

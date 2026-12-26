@@ -3,9 +3,10 @@
  * Modifica i valori qui sotto per tarare difficoltà, nemici, fasi, atmosfera, drop,
  * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
-export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal';
+export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'neonCity' | 'sunkenRuins' | 'herald';
+export type FloorKey = 'deck' | 'city' | 'ruins';
 export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
-export type RadioSpeaker = 'ai' | 'custodian' | 'alarm';
+export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'herald';
 export type RadioMessageKey =
   | 'landingPatrols'
   | 'resistanceElites'
@@ -13,7 +14,12 @@ export type RadioMessageKey =
   | 'custodianArrive'
   | 'betrayalAi'
   | 'betrayalCustodian'
-  | 'reactorCritical';
+  | 'reactorCritical'
+  | 'neonCityIntro'
+  | 'neonCitySwarm'
+  | 'ruinsIntro'
+  | 'heraldArrive'
+  | 'heraldDefeated';
 
 export interface AtmosphereConfig {
   tintColor: number; // colore overlay a schermo intero
@@ -43,6 +49,8 @@ export interface EnemyTypeConfig {
   isCustomBoss?: boolean; // boss gestito da IA dedicata (es. Custode)
   splitCount?: number; // parassiti rilasciati all'esplosione (es. Flood Carrier)
   splitBlastRadius?: number; // raggio esplosione visiva alla morte del Carrier
+  swarmCount?: number; // nemici generati insieme nello stesso punto (es. sciame di Vespidi)
+  weave?: number; // ampiezza del volo a zig-zag rispetto alla velocità
   facesLeft?: boolean; // true se lo sprite originale guarda a sinistra
 }
 
@@ -56,7 +64,7 @@ export interface PhaseEnemyEntry {
 export interface PhaseEventConfig {
   id: string;
   atSec: number;
-  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive';
+  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'heraldArrive';
   kind?: EnemyTypeKey;
   speaker?: RadioSpeaker;
   radioKey?: RadioMessageKey;
@@ -70,6 +78,7 @@ export interface PhaseConfig {
   spawnPauseMs: number; // pausa spawn all'inizio della fase (es. 5000ms prima dei Flood)
   transitionMs: number; // durata tween atmosfera (ms)
   hudColor: string; // colore badge fase nell'HUD
+  floor?: FloorKey; // pavimento della fase (predefinito: 'deck')
   atmosphere: AtmosphereConfig;
   spawning: {
     baseIntervalMs: number;
@@ -93,7 +102,9 @@ export type EnemyTypeKey =
   | 'floodCovenant'
   | 'floodCarrier'
   | 'sentinel'
-  | 'custodian';
+  | 'custodian'
+  | 'stinger'
+  | 'herald';
 
 const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   grunt: {
@@ -244,6 +255,35 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     isMiniBoss: true,
     isCustomBoss: true,
   },
+  stinger: {
+    tex: 'stinger',
+    hp: 8,
+    speed: 150,
+    damage: 4,
+    xp: 1,
+    radius: 12,
+    displayH: 34,
+    color: 0x8ffbe6,
+    gemDropChance: 0.5,
+    pickupDropChance: 0.02,
+    swarmCount: 6,
+    weave: 0.85,
+  },
+  herald: {
+    tex: 'heraldCore',
+    hp: 14000,
+    speed: 135,
+    damage: 16,
+    xp: 40,
+    radius: 34,
+    displayH: 96,
+    color: 0x3fe0c5,
+    gemDropChance: 1,
+    pickupDropChance: 0.5,
+    chestDropChance: 1,
+    isMiniBoss: true,
+    isCustomBoss: true,
+  },
 };
 
 const PHASES: readonly PhaseConfig[] = [
@@ -357,6 +397,22 @@ export const BALANCE = {
     summonMinCount: 5,
     summonMaxCount: 8,
     maxSummonedSentinels: 26,
+  },
+
+  // ------------------------------------------- Araldo di Vetro (Halo 2)
+  herald: {
+    preferredDist: 270,
+    maxDist: 620, // oltre questa distanza si teletrasporta subito vicino al giocatore
+    fireCooldownMs: 2600,
+    chargeSec: 0.85,
+    lockSec: 0.28, // direzione bloccata: tempo per schivare
+    beamCount: 3,
+    beamSpreadRad: 0.34,
+    beamLength: 640,
+    beamHalfWidth: 13,
+    beamDamage: 20,
+    teleportCooldownMs: 7500,
+    victoryDelayMs: 3500, // attesa tra la sconfitta e la schermata finale
   },
 
   // ------------------------------------------------------- Fuga ed Estrazione

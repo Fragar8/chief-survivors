@@ -67,6 +67,7 @@ export interface Strings {
     campaignsHint: string;
     campaignsSubtitle: string;
     playableBadge: string;
+    previewBadge: string;
     completedBadge: string;
     comingSoonToast: (name: string) => string;
     backBtn: string;
@@ -143,6 +144,7 @@ export interface Strings {
     exitFullscreen: string;
     autoMedkitOn: string;
     custodianBossName: string;
+    heraldBossName: string;
     extractionPhaseBadge: string;
     extractionArrowLabel: (meters: number) => string;
     extractionHoldHud: (pct: number) => string;
@@ -251,6 +253,7 @@ export interface Strings {
   victory: {
     title: string;
     subtitle: string;
+    previewSubtitle: string;
     stats: (time: string, level: number, kills: number) => string;
     replay: string;
     menuBtn: string;
@@ -273,6 +276,7 @@ const STRINGS: Record<Lang, Strings> = {
       campaignsHint: 'HALO 1 · HALO 2 · HALO 3',
       campaignsSubtitle: 'Scegli la campagna da affrontare',
       playableBadge: 'GIOCA',
+      previewBadge: 'IN PROVA',
       completedBadge: '★ COMPLETATA',
       comingSoonToast: (name) => `${name} è in arrivo: per ora puoi giocare Halo 1.`,
       backBtn: '← INDIETRO',
@@ -376,6 +380,7 @@ const STRINGS: Record<Lang, Strings> = {
       exitFullscreen: '⛶ ESCI',
       autoMedkitOn: 'AUTO KIT MEDICO: ON',
       custodianBossName: 'CUSTODE — PROTOCOLLO DI ELIMINAZIONE',
+      heraldBossName: 'ARALDO DI VETRO',
       extractionPhaseBadge: 'FASE 4 · FUGA ED ESTRAZIONE',
       extractionArrowLabel: (m) => `ESTRAZIONE · ${m}m`,
       extractionHoldHud: (pct) => `ESTRAZIONE IN CORSO... ${pct}%`,
@@ -531,12 +536,16 @@ const STRINGS: Record<Lang, Strings> = {
       resistance: { badge: 'FASE 2 · RESISTENZA', banner: 'FASE 2 — RESISTENZA' },
       flood: { badge: 'FASE 3 · FLOOD', banner: '⚠ SEGNALE BIOLOGICO — ARRIVANO I FLOOD ⚠' },
       betrayal: { badge: 'FASE 4 · TRADIMENTO E FUGA', banner: '⚠ FASE 4 — TRADIMENTO E FUGA ⚠' },
+      neonCity: { badge: 'FASE 1 · CITTÀ AL NEON', banner: 'FASE 1 — CITTÀ AL NEON' },
+      sunkenRuins: { badge: 'FASE 2 · ROVINE SOMMERSE', banner: 'FASE 2 — ROVINE SOMMERSE' },
+      herald: { badge: 'FASE 3 · ARALDO', banner: '⚠ L’ARALDO DI VETRO ⚠' },
     },
     radio: {
       speakers: {
         ai: 'IA',
         custodian: 'CUSTODE',
         alarm: 'ALLARME',
+        herald: 'ARALDO',
       },
       lines: {
         landingPatrols: "Rilevate pattuglie ostili. Resisti fino al punto d'incontro.",
@@ -546,6 +555,11 @@ const STRINGS: Record<Lang, Strings> = {
         betrayalAi: 'Aspetta! Non vuole fermare i parassiti, vuole distruggere tutto!',
         betrayalCustodian: 'Protocollo violato. Eliminazione minaccia in corso.',
         reactorCritical: "Reattore critico! Raggiungi il punto d'estrazione!",
+        neonCityIntro: 'Quartiere sotto attacco. Libera le strade.',
+        neonCitySwarm: 'Sciami di Vespidi in volo. Non farti circondare.',
+        ruinsIntro: 'Queste rovine trasmettono ancora. Qualcuno le ha risvegliate.',
+        heraldArrive: 'Ogni riflesso mi appartiene. Presto anche il tuo.',
+        heraldDefeated: 'Araldo in frantumi. Ma il segnale non si è fermato...',
       },
     },
     levelUp: {
@@ -584,6 +598,7 @@ const STRINGS: Record<Lang, Strings> = {
     victory: {
       title: 'MISSIONE COMPLETATA',
       subtitle: 'ESTRAZIONE RIUSCITA — SPARTAN AL SICURO',
+      previewSubtitle: 'ARALDO SCONFITTO — IL RESTO DI HALO 2 È IN LAVORAZIONE',
       stats: (time, level, kills) =>
         `TEMPO DI MISSIONE     ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       replay: 'RIGIOCA  [R]',
@@ -796,6 +811,7 @@ const STRINGS: Record<Lang, Strings> = {
       campaignsHint: 'HALO 1 · HALO 2 · HALO 3',
       campaignsSubtitle: 'Choose the campaign to play',
       playableBadge: 'PLAY',
+      previewBadge: 'PREVIEW',
       completedBadge: '★ COMPLETED',
       comingSoonToast: (name) => `${name} is coming soon: only Halo 1 is playable for now.`,
       backBtn: '← BACK',
@@ -899,6 +915,7 @@ const STRINGS: Record<Lang, Strings> = {
       exitFullscreen: '⛶ EXIT',
       autoMedkitOn: 'AUTO MEDKIT: ON',
       custodianBossName: 'CUSTODIAN — ELIMINATION PROTOCOL',
+      heraldBossName: 'GLASS HERALD',
       extractionPhaseBadge: 'PHASE 4 · ESCAPE & EXTRACTION',
       extractionArrowLabel: (m) => `EXTRACTION · ${m}m`,
       extractionHoldHud: (pct) => `EXTRACTING... ${pct}%`,
@@ -1054,12 +1071,16 @@ const STRINGS: Record<Lang, Strings> = {
       resistance: { badge: 'PHASE 2 · RESISTANCE', banner: 'PHASE 2 — RESISTANCE' },
       flood: { badge: 'PHASE 3 · THE FLOOD', banner: '⚠ BIOLOGICAL ANOMALY — THE FLOOD ⚠' },
       betrayal: { badge: 'PHASE 4 · BETRAYAL & ESCAPE', banner: '⚠ PHASE 4 — BETRAYAL & ESCAPE ⚠' },
+      neonCity: { badge: 'PHASE 1 · NEON CITY', banner: 'PHASE 1 — NEON CITY' },
+      sunkenRuins: { badge: 'PHASE 2 · SUNKEN RUINS', banner: 'PHASE 2 — SUNKEN RUINS' },
+      herald: { badge: 'PHASE 3 · HERALD', banner: '⚠ THE GLASS HERALD ⚠' },
     },
     radio: {
       speakers: {
         ai: 'AI',
         custodian: 'CUSTODIAN',
         alarm: 'ALERT',
+        herald: 'HERALD',
       },
       lines: {
         landingPatrols: 'Hostile patrols detected. Hold out until the rally point.',
@@ -1069,6 +1090,11 @@ const STRINGS: Record<Lang, Strings> = {
         betrayalAi: "Wait! It doesn't want to stop the parasites, it wants to destroy everything!",
         betrayalCustodian: 'Protocol breached. Threat elimination in progress.',
         reactorCritical: 'Reactor critical! Reach the extraction point!',
+        neonCityIntro: 'District under attack. Clear the streets.',
+        neonCitySwarm: "Stinger swarms inbound. Don't get surrounded.",
+        ruinsIntro: 'These ruins are still transmitting. Someone woke them up.',
+        heraldArrive: 'Every reflection belongs to me. Soon yours will too.',
+        heraldDefeated: 'Herald shattered. But the signal has not stopped...',
       },
     },
     levelUp: {
@@ -1107,6 +1133,7 @@ const STRINGS: Record<Lang, Strings> = {
     victory: {
       title: 'MISSION COMPLETE',
       subtitle: 'EXTRACTION SUCCESSFUL — SPARTAN SECURED',
+      previewSubtitle: 'HERALD DEFEATED — THE REST OF HALO 2 IS IN PROGRESS',
       stats: (time, level, kills) =>
         `MISSION TIME    ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       replay: 'PLAY AGAIN  [R]',
