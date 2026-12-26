@@ -2,6 +2,7 @@
 
 Stato: **in prova** (`status: 'preview'`), giocabile solo in sviluppo o con `?test=1`.
 Per i vincoli generali del motore vedi [ARCHITECTURE.md](../ARCHITECTURE.md).
+Le tappe ancora da fare sono in [PIANO_SECONDA_CAMPAGNA.md](PIANO_SECONDA_CAMPAGNA.md).
 
 ## Le fasi
 

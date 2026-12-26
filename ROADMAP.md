@@ -84,7 +84,7 @@ Obiettivo: eliminare la convergenza verso un'unica build mantenendo l'inventario
 
 ## Step 3 — Nuove Campagne & Roguelite Originale *(Futuro)*
 
-- **Halo 2 — Nuova Mombasa / Delta Halo**: nuovo modulo `src/campaigns/halo2.ts` che riusa l'intero motore, arsenale, HUD e salvataggio.
+- **Seconda campagna** *(in prova, solo con `?test=1`)*: tappe 1-3 completate in `src/campaigns/halo2.ts` (vedi [docs/SECONDA_CAMPAGNA.md](docs/SECONDA_CAMPAGNA.md)); tappe rimanenti in [docs/PIANO_SECONDA_CAMPAGNA.md](docs/PIANO_SECONDA_CAMPAGNA.md).
 - **Halo 3 — L'Arca**: nuovo modulo `src/campaigns/halo3.ts`.
 - **Nuovi personaggi** (es. ODST / Serg. Johnson) con tratti unici e requisiti di sblocco dedicati in `src/characters.ts`.
 - **Progressione Roguelite originale**: evoluzione del negozio di potenziamenti permanenti (Step 2.5), oltre al risorteggio già presente.
