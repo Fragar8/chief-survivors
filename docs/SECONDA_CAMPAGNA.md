@@ -61,7 +61,8 @@ una spaccatura tra i nemici con alleati
 inattesi e una terza forza ostile a tutti.
 
 Nomi, aspetto, trama e battute aggiunti con questa campagna sono invece **originali**. Non sono
-personaggi di Halo 2 con un altro nome, quindi non esiste una tabella di corrispondenze.
+personaggi di Halo 2 con un altro nome. Il confronto fase per fase con i momenti che li hanno ispirati è
+in [RIFERIMENTI_HALO2.md](RIFERIMENTI_HALO2.md).
 
 | Elemento originale | Idea |
 |---|---|
