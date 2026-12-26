@@ -17,7 +17,9 @@ export type TestPresetId =
   | 'arena_all'
   | 'h2_neonCity'
   | 'h2_delta'
-  | 'h2_herald';
+  | 'h2_herald'
+  | 'h2_citadel'
+  | 'h2_rust';
 
 export interface TestPreset {
   id: TestPresetId;
@@ -253,6 +255,52 @@ export const TEST_PRESETS: readonly TestPreset[] = [
       { id: 'damage', level: 3 },
       { id: 'shield', level: 2 },
       { id: 'area', level: 2 },
+    ],
+  },
+  {
+    id: 'h2_citadel',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · CITTADELLA',
+    labelEn: 'HALO 2 · CITADEL',
+    tag: '02:30',
+    color: 0x9db8ff,
+    startSec: 360,
+    playerLevel: 24,
+    weapons: [
+      { id: 'ma5', level: 5, evolved: true },
+      { id: 'grenade', level: 5 },
+      { id: 'blade', level: 5 },
+      { id: 'needler', level: 4 },
+      { id: 'spartanLaser', level: 3 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 4 },
+      { id: 'damage', level: 4 },
+      { id: 'shield', level: 3 },
+      { id: 'area', level: 3 },
+    ],
+  },
+  {
+    id: 'h2_rust',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · RUGGINE',
+    labelEn: 'HALO 2 · RUST',
+    tag: '01:20',
+    color: 0xff9a5c,
+    startSec: 430,
+    playerLevel: 29,
+    weapons: [
+      { id: 'ma5', level: 5, evolved: true },
+      { id: 'grenade', level: 5 },
+      { id: 'blade', level: 5 },
+      { id: 'needler', level: 5 },
+      { id: 'spartanLaser', level: 4 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 4 },
+      { id: 'damage', level: 4 },
+      { id: 'shield', level: 3 },
+      { id: 'area', level: 3 },
     ],
   },
 ];

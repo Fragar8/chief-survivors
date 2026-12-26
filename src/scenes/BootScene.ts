@@ -256,6 +256,112 @@ export class BootScene extends Phaser.Scene {
       g.fillEllipse(420, 440, 130, 60);
     });
 
+    // Cittadella spezzata: marmo blu con crepe di rame
+    placeholder('floorCitadel', 128, 128, (g) => {
+      g.fillStyle(0x0b1024);
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle(0x131a38);
+      this.poly(g, [64, 2, 126, 64, 64, 126, 2, 64]);
+      g.lineStyle(1, 0x24305e, 1);
+      this.poly(g, [64, 2, 126, 64, 64, 126, 2, 64], true);
+      g.lineStyle(1, 0x1b2448, 1);
+      this.poly(g, [64, 30, 98, 64, 64, 98, 30, 64], true);
+    });
+    placeholder('floorCitadelBig', 512, 512, (g) => {
+      const crack = (pts: number[]) => {
+        for (const [w, alpha] of [[7, 0.08], [2, 0.34]]) {
+          g.lineStyle(w, 0xd98a4a, alpha);
+          for (let i = 0; i + 3 < pts.length; i += 2) g.lineBetween(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]);
+        }
+      };
+      crack([40, 90, 120, 130, 150, 210, 240, 236, 300, 320]);
+      crack([150, 210, 110, 280, 130, 350]);
+      crack([380, 60, 420, 140, 400, 200, 470, 260]);
+      g.lineStyle(3, 0x9db8ff, 0.12);
+      this.poly(g, [390, 330, 460, 400, 390, 470, 320, 400], true);
+      g.fillStyle(0x9db8ff, 0.05);
+      this.poly(g, [390, 350, 440, 400, 390, 450, 340, 400]);
+    });
+
+    // Guardia di vetro: scudo a losanga e lancia
+    placeholder('glassGuard', 60, 64, (g) => {
+      g.lineStyle(3, 0xcfe0ff, 1);
+      g.lineBetween(12, 6, 12, 60);
+      g.fillStyle(0xffffff, 1);
+      this.poly(g, [12, 0, 17, 12, 7, 12]);
+      g.fillStyle(0x24366e, 1);
+      this.poly(g, [32, 18, 46, 30, 42, 58, 22, 58, 18, 30]);
+      g.fillStyle(0x3f5cae, 1);
+      this.poly(g, [32, 18, 46, 30, 32, 40]);
+      g.fillStyle(0x7fa8ff, 1);
+      this.poly(g, [32, 2, 40, 11, 32, 20, 24, 11]);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(29, 9, 9, 2.5);
+      g.fillStyle(0x7fa8ff, 0.7);
+      this.poly(g, [48, 24, 59, 40, 48, 56, 39, 40]);
+      g.lineStyle(1.5, 0xdfeaff, 1);
+      this.poly(g, [48, 24, 59, 40, 48, 56, 39, 40], true);
+    });
+
+    // Golem di vetro: blocchi sfaccettati attorno a un nucleo
+    placeholder('glassGolem', 104, 100, (g) => {
+      const block = (pts: number[], fill: number) => {
+        g.fillStyle(fill, 1);
+        this.poly(g, pts);
+        g.lineStyle(2, 0xa9c2ff, 0.9);
+        this.poly(g, pts, true);
+      };
+      block([6, 38, 22, 28, 30, 50, 24, 78, 8, 74], 0x24366e);
+      block([98, 38, 82, 28, 74, 50, 80, 78, 96, 74], 0x24366e);
+      block([34, 72, 50, 72, 48, 98, 32, 98], 0x1b2a58);
+      block([54, 72, 70, 72, 72, 98, 56, 98], 0x1b2a58);
+      block([52, 18, 82, 34, 74, 74, 30, 74, 22, 34], 0x32498f);
+      block([52, 2, 63, 11, 58, 24, 46, 24, 41, 11], 0x4a68bd);
+      g.fillStyle(0xffffff, 1);
+      this.poly(g, [52, 36, 62, 48, 52, 60, 42, 48]);
+      g.fillStyle(0x7fa8ff, 0.8);
+      this.poly(g, [52, 40, 58, 48, 52, 56, 46, 48]);
+    });
+
+    // Ruggine: grumo di ingranaggi, piccolo e grande
+    const rust = (g: G, cx: number, cy: number, r: number, teeth: number) => {
+      g.fillStyle(0x5c2510, 1);
+      for (let i = 0; i < teeth; i++) {
+        const a = (i / teeth) * Math.PI * 2;
+        const at = (rad: number, d: number) => [cx + Math.cos(a + d) * rad, cy + Math.sin(a + d) * rad];
+        this.poly(g, [...at(r, -0.2), ...at(r * 1.35, 0), ...at(r, 0.2), cx, cy]);
+      }
+      g.fillStyle(0x8a3a18, 1);
+      g.fillCircle(cx, cy, r);
+      g.fillStyle(0xd9682c, 0.8);
+      g.fillCircle(cx - r * 0.3, cy - r * 0.35, r * 0.4);
+      g.fillCircle(cx + r * 0.45, cy + r * 0.4, r * 0.22);
+      g.fillStyle(0x1c0a04, 1);
+      g.fillCircle(cx + r * 0.15, cy, r * 0.42);
+      g.fillStyle(0xffd08a, 1);
+      g.fillCircle(cx + r * 0.2, cy, r * 0.2);
+    };
+    placeholder('rustling', 40, 40, (g) => rust(g, 20, 20, 13, 7));
+    placeholder('rustHulk', 96, 88, (g) => {
+      rust(g, 22, 58, 15, 6);
+      rust(g, 74, 58, 15, 6);
+      rust(g, 48, 38, 27, 9);
+    });
+
+    // Scheggia ribelle: alleato color ambra
+    placeholder('rebelShard', 52, 60, (g) => {
+      g.fillStyle(0xffc46b, 0.18);
+      g.fillEllipse(26, 30, 50, 58);
+      g.fillStyle(0x7a4a14, 1);
+      this.poly(g, [26, 20, 40, 32, 34, 58, 18, 58, 12, 32]);
+      g.fillStyle(0xffc46b, 1);
+      this.poly(g, [26, 20, 40, 32, 26, 42, 12, 32]);
+      this.poly(g, [26, 2, 34, 11, 26, 20, 18, 11]);
+      g.fillStyle(0xffffff, 1);
+      this.poly(g, [40, 30, 51, 8, 46, 36]);
+      g.fillRect(24, 9, 8, 2.5);
+    });
+
     // Vespide: scheggia di vetro volante con quattro lame
     placeholder('stinger', 48, 40, (g) => {
       g.fillStyle(0x3fe0c5, 0.4);

@@ -78,6 +78,7 @@ const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; ta
   ai: { color: 0x4fd8ff, hex: '#4fd8ff', tagBg: 0x0c344a },
   custodian: { color: 0xffd35a, hex: '#ffd35a', tagBg: 0x3b2d0a },
   alarm: { color: 0xff5a4a, hex: '#ff5a4a', tagBg: 0x3f1212 },
+  rebel: { color: 0xffc46b, hex: '#ffc46b', tagBg: 0x3b2a0c },
   herald: { color: 0x3fe0c5, hex: '#3fe0c5', tagBg: 0x0a3a36 },
 };
 
@@ -611,7 +612,7 @@ export class HudScene extends Phaser.Scene {
       this.phaseText.setText(t().hud.extractionPhaseBadge);
       this.setTextColor(this.phaseText, '#ff5a4a');
     } else {
-      const remaining = Math.max(0, gs.campaign.durationMs - gs.elapsed);
+      const remaining = Math.max(0, gs.campaign.durationMs - gs.missionMs);
       if (gs.bossPhaseTriggered || remaining <= 0) {
         this.timerText.setText('00:00');
         this.setTextColor(this.timerText, '#ff5a4a');
@@ -882,6 +883,10 @@ export class HudScene extends Phaser.Scene {
           ? 0x3fe0c5
           : kind === 'stinger'
           ? 0x8ffbe6
+          : kind === 'glassGuard' || kind === 'glassGolem'
+          ? 0x7fa8ff
+          : kind === 'rustling' || kind === 'rustHulk'
+          ? 0xd9682c
           : kind === 'drone2shield'
             ? 0x4fd8ff
             : kind === 'drone2' || kind === 'hostileSentinel'
@@ -906,9 +911,9 @@ export class HudScene extends Phaser.Scene {
       const r =
         kind === 'custodianHostile' || kind === 'heraldCore'
           ? 5.8
-          : kind === 'hunter2'
+          : kind === 'hunter2' || kind === 'glassGolem'
             ? 5.5
-            : kind === 'flood2grosso'
+            : kind === 'flood2grosso' || kind === 'rustHulk'
               ? 4.2
               : kind === 'elite2spada' || kind === 'elite2fucile' || kind === 'flood2covenant'
                 ? 3.1
@@ -922,6 +927,11 @@ export class HudScene extends Phaser.Scene {
                         ? 1.7
                         : 2;
       this.addRadarDot(cx + dx, cy + dy, r, color, 0.9);
+    }
+    for (const ally of gs.factions?.getAllies() ?? []) {
+      const dx = (ally.x - px) * k;
+      const dy = (ally.y - py) * k;
+      if (dx * dx + dy * dy <= (R - 3) * (R - 3)) this.addRadarDot(cx + dx, cy + dy, 3.4, 0xffffff, 0.95);
     }
     for (const b of gs.worldDrops.getRadarBlips()) {
       const dx = (b.x - px) * k;
@@ -1588,14 +1598,14 @@ export class HudScene extends Phaser.Scene {
     const c = this.openStartPage('test', isIt ? 'AMBIENTI DI TEST (DEV)' : 'TEST PRESETS (DEV)');
     TEST_PRESETS.filter((p) => p.id !== 'normal').forEach((p, i) => {
       this.makeButton(c, {
-        x: GAME_W / 2 + ((i % 3) - 1) * 394,
-        y: 186 + Math.floor(i / 3) * 146,
-        w: 370,
+        x: GAME_W / 2 + ((i % 4) - 1.5) * 306,
+        y: 200 + Math.floor(i / 4) * 146,
+        w: 292,
         h: 128,
         label: isIt ? p.labelIt : p.labelEn,
         sub: p.tag,
         color: p.color,
-        size: this.fs(17, 24),
+        size: this.fs(17, 21),
         onClick: () => this.dismissStart(p.id),
       });
     });
@@ -1995,14 +2005,14 @@ export class HudScene extends Phaser.Scene {
     const cell = (label: string, color: number, onClick: () => void, sub?: string) => {
       const i = slot++;
       return this.makeButton(c, {
-        x: GAME_W / 2 + ((i % 4) - 1.5) * 306,
-        y: 150 + Math.floor(i / 4) * 134,
-        w: 292,
-        h: 112,
+        x: GAME_W / 2 + ((i % 5) - 2) * 248,
+        y: 142 + Math.floor(i / 5) * 106,
+        w: 238,
+        h: 94,
         label,
         color,
         sub,
-        size: this.fs(15, 22),
+        size: this.fs(14, 18),
         onClick,
       });
     };

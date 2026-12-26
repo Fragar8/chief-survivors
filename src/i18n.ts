@@ -197,6 +197,8 @@ export interface Strings {
     waveJackal: string;
     waveFlood: string;
     waveIncoming: string;
+    waveGlass: string;
+    waveRust: string;
     hunterIncoming: string;
     chestEvo: (name: string) => string;
     chestUpgrade: (name: string, lv: number) => string;
@@ -490,6 +492,8 @@ const STRINGS: Record<Lang, Strings> = {
       waveJackal: '⚠ ONDATA COVENANT — JACKAL CON SCUDO ⚠',
       waveFlood: '⚠ ORDA FLOOD IN ARRIVO ⚠',
       waveIncoming: '⚠ ONDATA COVENANT IN ARRIVO ⚠',
+      waveGlass: '⚠ SCHIERA DI VETRO IN ARRIVO ⚠',
+      waveRust: '⚠ MAREA DI RUGGINE IN ARRIVO ⚠',
       hunterIncoming: '⚠ MINI-BOSS IN ARRIVO: HUNTER COVENANT ⚠',
       chestEvo: (name) => `★ CASSA RIFORNIMENTI: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CASSA: ${name} LV${lv} ★`,
@@ -539,6 +543,8 @@ const STRINGS: Record<Lang, Strings> = {
       neonCity: { badge: 'FASE 1 · CITTÀ AL NEON', banner: 'FASE 1 — CITTÀ AL NEON' },
       sunkenRuins: { badge: 'FASE 2 · ROVINE SOMMERSE', banner: 'FASE 2 — ROVINE SOMMERSE' },
       herald: { badge: 'FASE 3 · ARALDO', banner: '⚠ L’ARALDO DI VETRO ⚠' },
+      citadel: { badge: 'FASE 4 · CITTADELLA SPEZZATA', banner: 'FASE 4 — CITTADELLA SPEZZATA' },
+      rust: { badge: 'FASE 5 · RUGGINE', banner: '⚠ FASE 5 — LA RUGGINE DIVORA TUTTO ⚠' },
     },
     radio: {
       speakers: {
@@ -546,6 +552,7 @@ const STRINGS: Record<Lang, Strings> = {
         custodian: 'CUSTODE',
         alarm: 'ALLARME',
         herald: 'ARALDO',
+        rebel: 'RIBELLI',
       },
       lines: {
         landingPatrols: "Rilevate pattuglie ostili. Resisti fino al punto d'incontro.",
@@ -560,6 +567,10 @@ const STRINGS: Record<Lang, Strings> = {
         ruinsIntro: 'Queste rovine trasmettono ancora. Qualcuno le ha risvegliate.',
         heraldArrive: 'Ogni riflesso mi appartiene. Presto anche il tuo.',
         heraldDefeated: 'Araldo in frantumi. Ma il segnale non si è fermato...',
+        rebelsArrive: "Senza l'Araldo non siamo più il suo specchio. Combattiamo con te.",
+        rustArrive: 'Qualcosa corrode la cittadella. Attacca chiunque, anche loro.',
+        rebelsLost: 'Siamo... polvere. Continua tu.',
+        citadelCleared: 'Cittadella libera. Il segnale viene da più in basso.',
       },
     },
     levelUp: {
@@ -598,7 +609,7 @@ const STRINGS: Record<Lang, Strings> = {
     victory: {
       title: 'MISSIONE COMPLETATA',
       subtitle: 'ESTRAZIONE RIUSCITA — SPARTAN AL SICURO',
-      previewSubtitle: 'ARALDO SCONFITTO — IL RESTO DI HALO 2 È IN LAVORAZIONE',
+      previewSubtitle: 'CITTADELLA LIBERA — IL RESTO DI HALO 2 È IN LAVORAZIONE',
       stats: (time, level, kills) =>
         `TEMPO DI MISSIONE     ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       replay: 'RIGIOCA  [R]',
@@ -1025,6 +1036,8 @@ const STRINGS: Record<Lang, Strings> = {
       waveJackal: '⚠ COVENANT WAVE — SHIELDED JACKALS ⚠',
       waveFlood: '⚠ FLOOD HORDE INCOMING ⚠',
       waveIncoming: '⚠ COVENANT WAVE INCOMING ⚠',
+      waveGlass: '⚠ GLASS RANKS INCOMING ⚠',
+      waveRust: '⚠ RUST TIDE INCOMING ⚠',
       hunterIncoming: '⚠ MINI-BOSS INCOMING: COVENANT HUNTER ⚠',
       chestEvo: (name) => `★ SUPPLY CHEST: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CHEST: ${name} LV${lv} ★`,
@@ -1074,6 +1087,8 @@ const STRINGS: Record<Lang, Strings> = {
       neonCity: { badge: 'PHASE 1 · NEON CITY', banner: 'PHASE 1 — NEON CITY' },
       sunkenRuins: { badge: 'PHASE 2 · SUNKEN RUINS', banner: 'PHASE 2 — SUNKEN RUINS' },
       herald: { badge: 'PHASE 3 · HERALD', banner: '⚠ THE GLASS HERALD ⚠' },
+      citadel: { badge: 'PHASE 4 · SHATTERED CITADEL', banner: 'PHASE 4 — SHATTERED CITADEL' },
+      rust: { badge: 'PHASE 5 · RUST', banner: '⚠ PHASE 5 — RUST DEVOURS ALL ⚠' },
     },
     radio: {
       speakers: {
@@ -1081,6 +1096,7 @@ const STRINGS: Record<Lang, Strings> = {
         custodian: 'CUSTODIAN',
         alarm: 'ALERT',
         herald: 'HERALD',
+        rebel: 'REBELS',
       },
       lines: {
         landingPatrols: 'Hostile patrols detected. Hold out until the rally point.',
@@ -1095,6 +1111,10 @@ const STRINGS: Record<Lang, Strings> = {
         ruinsIntro: 'These ruins are still transmitting. Someone woke them up.',
         heraldArrive: 'Every reflection belongs to me. Soon yours will too.',
         heraldDefeated: 'Herald shattered. But the signal has not stopped...',
+        rebelsArrive: 'Without the Herald we are no longer its mirror. We fight with you.',
+        rustArrive: 'Something is corroding the citadel. It attacks everyone, even them.',
+        rebelsLost: 'We are... dust. Carry on.',
+        citadelCleared: 'Citadel clear. The signal comes from further below.',
       },
     },
     levelUp: {
@@ -1133,7 +1153,7 @@ const STRINGS: Record<Lang, Strings> = {
     victory: {
       title: 'MISSION COMPLETE',
       subtitle: 'EXTRACTION SUCCESSFUL — SPARTAN SECURED',
-      previewSubtitle: 'HERALD DEFEATED — THE REST OF HALO 2 IS IN PROGRESS',
+      previewSubtitle: 'CITADEL CLEAR — THE REST OF HALO 2 IS IN PROGRESS',
       stats: (time, level, kills) =>
         `MISSION TIME    ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       replay: 'PLAY AGAIN  [R]',

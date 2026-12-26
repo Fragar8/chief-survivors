@@ -41,6 +41,7 @@ import {
 import { AtmosphereManager } from '../systems/AtmosphereManager';
 import { CustodianSystem } from '../systems/CustodianSystem';
 import { HeraldSystem } from '../systems/HeraldSystem';
+import { FactionSystem } from '../systems/FactionSystem';
 import { EscapeSystem } from '../systems/EscapeSystem';
 import type { HudScene } from './HudScene';
 
@@ -118,6 +119,7 @@ const FLOOR_TEXTURES: Record<FloorKey, { small: string; big: string }> = {
   deck: { small: 'tile', big: 'tileBig' },
   city: { small: 'floorCity', big: 'floorCityBig' },
   ruins: { small: 'floorRuins', big: 'floorRuinsBig' },
+  citadel: { small: 'floorCitadel', big: 'floorCitadelBig' },
 };
 
 const SHIELD_DELAY = BALANCE.player.shieldDelayMs;
@@ -155,6 +157,7 @@ export class GameScene extends Phaser.Scene {
   atmosphere!: AtmosphereManager;
   custodian!: CustodianSystem;
   herald!: HeraldSystem;
+  factions!: FactionSystem;
   escape!: EscapeSystem;
   private miniBossHpGfx!: Phaser.GameObjects.Graphics;
   supernovaRing?: Phaser.GameObjects.Graphics;
@@ -188,6 +191,8 @@ export class GameScene extends Phaser.Scene {
   shieldDelayMs: number = SHIELD_DELAY;
   lastDamageAt = 0;
   elapsed = 0;
+  /** Orologio di missione (fasi ed eventi): come `elapsed`, ma si ferma nelle fasi `untilBoss`. */
+  missionMs = 0;
   xp = 0;
   xpToNext = 0;
   level = 1;
@@ -281,6 +286,7 @@ export class GameScene extends Phaser.Scene {
     this.camoCooldownMs = 0;
     this.playerHitFlashUntil = 0;
     this.elapsed = 0;
+    this.missionMs = 0;
     this.xp = 0;
     this.level = 1;
     this.xpToNext = this.xpForLevel(1);
@@ -446,6 +452,7 @@ export class GameScene extends Phaser.Scene {
     this.atmosphere = new AtmosphereManager(this);
     this.custodian = new CustodianSystem(this);
     this.herald = new HeraldSystem(this);
+    this.factions = new FactionSystem(this);
     this.escape = new EscapeSystem(this);
     this.miniBossHpGfx = this.add.graphics().setDepth(15);
     if (this.activePresetId !== 'normal') {
@@ -546,6 +553,7 @@ export class GameScene extends Phaser.Scene {
     const preset = getTestPreset(id);
     if (!preset) return;
     this.elapsed = preset.startSec * 1000;
+    this.missionMs = this.elapsed;
     this.freezeTimer = Boolean(preset.freezeTimer);
 
     // Activate matching phase & atmosphere immediately
@@ -563,7 +571,9 @@ export class GameScene extends Phaser.Scene {
     this.triggeredEvents.clear();
     for (const ph of this.campaign.phases) {
       for (const ev of ph.events) {
-        if (ev.atSec < preset.startSec) this.triggeredEvents.add(ev.id);
+        if (ev.atSec >= preset.startSec) continue;
+        this.triggeredEvents.add(ev.id);
+        if (ev.type === 'rebelsArrive') this.factions.start();
       }
     }
 
@@ -649,6 +659,7 @@ export class GameScene extends Phaser.Scene {
 
   devSkipTime(seconds: number): void {
     this.elapsed += seconds * 1000;
+    this.advanceMission(seconds * 1000);
     this.nextWave = (Math.floor(this.elapsed / BALANCE.spawning.waveIntervalMs) + 1) * BALANCE.spawning.waveIntervalMs;
     this.updatePhases(0);
   }
@@ -710,6 +721,7 @@ export class GameScene extends Phaser.Scene {
     const dms = dt * 1000;
     if (!this.freezeTimer) {
       this.elapsed += dms;
+      this.advanceMission(dms);
     }
     if (this.camoRemainingMs > 0) this.camoRemainingMs = Math.max(0, this.camoRemainingMs - dms);
     if (this.camoCooldownMs > 0) this.camoCooldownMs = Math.max(0, this.camoCooldownMs - dms);
@@ -730,6 +742,7 @@ export class GameScene extends Phaser.Scene {
     this.weaponFx.update(dt);
     this.custodian.update(dt, dms);
     this.herald.update(dt, dms);
+    this.factions.update(dt, dms);
     this.escape.update(dt, dms);
     this.updateBullets(dms);
     this.updateGems(dt);
@@ -987,7 +1000,13 @@ export class GameScene extends Phaser.Scene {
       const slowUntil = (e.getData('slowUntil') as number) ?? 0;
       const slowMul = this.elapsed < slowUntil ? ((e.getData('slowFactor') as number) ?? 1) : 1;
       const sp = baseSp * slowMul;
-      if (def.weave) {
+      const foe = def.faction ? (e.getData('foe') as { x: number; y: number; active: boolean } | null) : null;
+      if (foe?.active) {
+        const fx = foe.x - e.x;
+        const fy = foe.y - e.y;
+        const fd = Math.hypot(fx, fy) || 1;
+        e.setVelocity((fx / fd) * sp, (fy / fd) * sp);
+      } else if (def.weave) {
         const side = Math.sin(this.elapsed * 0.004 + (e.getData('wobblePhase') as number)) * def.weave;
         e.setVelocity(((dx - dy * side) / d) * sp, ((dy + dx * side) / d) * sp);
       } else {
@@ -1100,12 +1119,20 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** Chiamato da `HeraldSystem`: per ora la campagna in prova finisce qui. */
+  /** Chiamato da `HeraldSystem`: libera l'arena e fa ripartire l'orologio dalla fase successiva. */
   onHeraldDefeated(): void {
-    this.bossPhaseTriggered = true; // ferma gli spawn
     this.clearHordeWithShockwave();
     this.hud().showRadioMessage('ai', t().radio.lines.heraldDefeated, 3200, false);
-    this.time.delayedCall(BALANCE.herald.victoryDelayMs, () => this.triggerVictory());
+    this.missionMs = this.getCurrentPhase().endSec * 1000;
+    this.updatePhases(0); // subito: al prossimo frame advanceMission tornerebbe a bloccare l'orologio
+  }
+
+  /** Per ora la campagna in prova finisce qui. */
+  private endPreviewMission(): void {
+    this.bossPhaseTriggered = true; // ferma gli spawn
+    this.clearHordeWithShockwave();
+    this.hud().showRadioMessage('ai', t().radio.lines.citadelCleared, 3200, false);
+    this.time.delayedCall(BALANCE.factions.victoryDelayMs, () => this.triggerVictory());
   }
 
   /** Chiamato da `CustodianSystem` alla morte del boss: avvia subito i 45s di Fuga ed Estrazione. */
@@ -1136,6 +1163,7 @@ export class GameScene extends Phaser.Scene {
     this.weaponFx.clear();
     this.custodian.hideOnGameOver();
     this.herald.hideOnGameOver();
+    this.factions.hideOnEnd();
     const saveRes = recordMatchEnd({
       kills: this.kills,
       survivalMs: this.elapsed,
@@ -1166,12 +1194,18 @@ export class GameScene extends Phaser.Scene {
     return this.campaign.phases[this.currentPhaseIndex] ?? this.campaign.phases[0];
   }
 
+  /** Fa avanzare l'orologio di missione senza superare la fine di una fase `untilBoss` ancora aperta. */
+  private advanceMission(ms: number): void {
+    const gate = this.campaign.phases.find((p, i) => i >= this.currentPhaseIndex && p.untilBoss);
+    this.missionMs = Math.min(this.missionMs + ms, gate ? gate.endSec * 1000 - 1 : Infinity);
+  }
+
   /**
-   * Gestisce il passaggio tra le 4 fasi temporali (`campaign.phases`) e l'esecuzione
+   * Gestisce il passaggio tra le fasi temporali (`campaign.phases`) e l'esecuzione
    * degli eventi scriptati (messaggi radio, mini-boss Hunter, arrivo Custode, tradimento e pausa pre-boss).
    */
   private updatePhases(dms: number): void {
-    const sec = this.elapsed / 1000;
+    const sec = this.missionMs / 1000;
     while (
       this.currentPhaseIndex + 1 < this.campaign.phases.length &&
       sec >= this.campaign.phases[this.currentPhaseIndex + 1].startSec
@@ -1199,6 +1233,13 @@ export class GameScene extends Phaser.Scene {
         this.custodian.spawnAsAlly();
       } else if (ev.type === 'heraldArrive') {
         this.herald.spawn();
+      } else if (ev.type === 'rebelsArrive') {
+        this.factions.start();
+      } else if (ev.type === 'rebelsStop') {
+        this.factions.stopReinforcements();
+      } else if (ev.type === 'missionEnd') {
+        this.endPreviewMission();
+        return;
       } else if (ev.type === 'betrayalTwist' && !this.bossPhaseTriggered) {
         this.triggerBossPhase();
       } else if (ev.type === 'radio' && ev.speaker && ev.radioKey) {
@@ -1261,7 +1302,7 @@ export class GameScene extends Phaser.Scene {
     const sp = phase.spawning;
     if (sp.batchEnd <= 0 || phase.enemies.length === 0) return;
 
-    const sec = this.elapsed / 1000;
+    const sec = this.missionMs / 1000;
     const span = Math.max(1, (Number.isFinite(phase.endSec) ? phase.endSec : phase.startSec + 180) - phase.startSec);
     const prog = Phaser.Math.Clamp((sec - phase.startSec) / span, 0, 1);
 
@@ -1303,7 +1344,11 @@ export class GameScene extends Phaser.Scene {
             ? t().messages.waveJackal
             : phase.key === 'resistance'
               ? t().messages.waveElite
-              : t().messages.waveIncoming;
+              : phase.key === 'citadel'
+                ? t().messages.waveGlass
+                : phase.key === 'rust'
+                  ? t().messages.waveRust
+                  : t().messages.waveIncoming;
       this.hud().showMessage(msg, phase.key === 'flood' ? 0xc8f05a : 0xff6a5a);
     }
   }
@@ -1463,12 +1508,20 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private killEnemy(e: Sprite): void {
+  /** Danno inflitto da un'altra fazione o da un ribelle: niente critici, numeri né uccisioni per il giocatore. */
+  damageEnemyByFaction(e: Sprite, dmg: number): void {
+    if (!e.active) return;
+    const hp = (e.getData('hp') as number) - dmg;
+    e.setData('hp', hp);
+    if (hp <= 0) this.killEnemy(e, false);
+  }
+
+  private killEnemy(e: Sprite, creditPlayer = true): void {
     const def = e.getData('def') as EnemyDef;
     const ex = e.x;
     const ey = e.y;
-    const isFlood = def.kind.startsWith('flood');
-    // Sui Flood evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga
+    const isFlood = def.kind.startsWith('flood') || def.faction === 'rust';
+    // Sui Flood e sulla Ruggine evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga
     if (!isFlood) {
       this.deathFx.setParticleTint(def.color);
       const hexCount = def.isMiniBoss ? 34 : def.radius >= 24 ? 22 : def.radius >= 17 ? 14 : 10;
@@ -1533,7 +1586,7 @@ export class GameScene extends Phaser.Scene {
     const gemChance = BALANCE.enemies.types[def.kind].gemDropChance;
     if (Math.random() < gemChance) this.spawnGem(ex, ey, def.xp);
     this.worldDrops.maybeDropFromEnemy(ex, ey, def.kind);
-    this.kills++;
+    if (creditPlayer) this.kills++;
     e.destroy();
   }
 
@@ -2460,6 +2513,7 @@ export class GameScene extends Phaser.Scene {
     this.weaponFx.clear();
     this.custodian.hideOnGameOver();
     this.herald.hideOnGameOver();
+    this.factions.hideOnEnd();
     this.deathFx.setParticleTint(0x9dff6a);
     this.deathFx.explode(40, this.player.x, this.player.y);
     this.cameras.main.shake(300, 0.012);

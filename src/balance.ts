@@ -3,10 +3,12 @@
  * Modifica i valori qui sotto per tarare difficoltà, nemici, fasi, atmosfera, drop,
  * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
-export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'neonCity' | 'sunkenRuins' | 'herald';
-export type FloorKey = 'deck' | 'city' | 'ruins';
+export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'neonCity' | 'sunkenRuins' | 'herald' | 'citadel' | 'rust';
+export type FloorKey = 'deck' | 'city' | 'ruins' | 'citadel';
+/** Fazioni che si combattono tra loro (vedi `FactionSystem`). */
+export type FactionKey = 'glass' | 'rust';
 export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
-export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'herald';
+export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'herald' | 'rebel';
 export type RadioMessageKey =
   | 'landingPatrols'
   | 'resistanceElites'
@@ -19,7 +21,11 @@ export type RadioMessageKey =
   | 'neonCitySwarm'
   | 'ruinsIntro'
   | 'heraldArrive'
-  | 'heraldDefeated';
+  | 'heraldDefeated'
+  | 'rebelsArrive'
+  | 'rustArrive'
+  | 'rebelsLost'
+  | 'citadelCleared';
 
 export interface AtmosphereConfig {
   tintColor: number; // colore overlay a schermo intero
@@ -49,6 +55,7 @@ export interface EnemyTypeConfig {
   isCustomBoss?: boolean; // boss gestito da IA dedicata (es. Custode)
   splitCount?: number; // parassiti rilasciati all'esplosione (es. Flood Carrier)
   splitBlastRadius?: number; // raggio esplosione visiva alla morte del Carrier
+  faction?: FactionKey;
   swarmCount?: number; // nemici generati insieme nello stesso punto (es. sciame di Vespidi)
   weave?: number; // ampiezza del volo a zig-zag rispetto alla velocità
   facesLeft?: boolean; // true se lo sprite originale guarda a sinistra
@@ -64,7 +71,7 @@ export interface PhaseEnemyEntry {
 export interface PhaseEventConfig {
   id: string;
   atSec: number;
-  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'heraldArrive';
+  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'heraldArrive' | 'rebelsArrive' | 'rebelsStop' | 'missionEnd';
   kind?: EnemyTypeKey;
   speaker?: RadioSpeaker;
   radioKey?: RadioMessageKey;
@@ -78,6 +85,7 @@ export interface PhaseConfig {
   spawnPauseMs: number; // pausa spawn all'inizio della fase (es. 5000ms prima dei Flood)
   transitionMs: number; // durata tween atmosfera (ms)
   hudColor: string; // colore badge fase nell'HUD
+  untilBoss?: boolean; // l'orologio di missione si ferma a fine fase finché il boss è vivo
   floor?: FloorKey; // pavimento della fase (predefinito: 'deck')
   atmosphere: AtmosphereConfig;
   spawning: {
@@ -104,7 +112,11 @@ export type EnemyTypeKey =
   | 'sentinel'
   | 'custodian'
   | 'stinger'
-  | 'herald';
+  | 'herald'
+  | 'glassGuard'
+  | 'glassGolem'
+  | 'rustling'
+  | 'rustHulk';
 
 const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   grunt: {
@@ -284,6 +296,64 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     isMiniBoss: true,
     isCustomBoss: true,
   },
+  glassGuard: {
+    tex: 'glassGuard',
+    hp: 70,
+    speed: 98,
+    damage: 12,
+    xp: 7,
+    radius: 18,
+    displayH: 58,
+    color: 0x7fa8ff,
+    gemDropChance: 0.85,
+    pickupDropChance: 0.13,
+    chestDropChance: 0.02,
+    faction: 'glass',
+  },
+  glassGolem: {
+    tex: 'glassGolem',
+    hp: 330,
+    speed: 72,
+    damage: 22,
+    xp: 20,
+    radius: 30,
+    displayH: 92,
+    color: 0x7fa8ff,
+    gemDropChance: 1,
+    pickupDropChance: 0.35,
+    chestDropChance: 0.12,
+    maxActive: 6,
+    faction: 'glass',
+  },
+  rustling: {
+    tex: 'rustling',
+    hp: 18,
+    speed: 150,
+    damage: 6,
+    xp: 2,
+    radius: 13,
+    displayH: 34,
+    color: 0xd9682c,
+    gemDropChance: 0.7,
+    pickupDropChance: 0.03,
+    swarmCount: 4,
+    faction: 'rust',
+  },
+  rustHulk: {
+    tex: 'rustHulk',
+    hp: 150,
+    speed: 90,
+    damage: 18,
+    xp: 12,
+    radius: 25,
+    displayH: 74,
+    color: 0xd9682c,
+    gemDropChance: 1,
+    pickupDropChance: 0.22,
+    chestDropChance: 0.06,
+    maxActive: 14,
+    faction: 'rust',
+  },
 };
 
 const PHASES: readonly PhaseConfig[] = [
@@ -412,7 +482,27 @@ export const BALANCE = {
     beamHalfWidth: 13,
     beamDamage: 20,
     teleportCooldownMs: 7500,
-    victoryDelayMs: 3500, // attesa tra la sconfitta e la schermata finale
+  },
+
+  // ------------------------------------------ Guerra tra fazioni (Halo 2)
+  factions: {
+    maxAllies: 6,
+    reinforceMs: 6000,
+    allyHp: 750,
+    allySpeed: 210,
+    allyDamage: 38,
+    allyAttackMs: 600,
+    allyDisplayH: 54,
+    patrolRadius: 130,
+    leashRadius: 460, // oltre questa distanza i ribelli tornano dal giocatore
+    allySightRadius: 340,
+    tickMs: 250,
+    activeRadius: 800,
+    foeSightRadius: 260,
+    contactMargin: 26,
+    allyDamageTakenMul: 0.5,
+    factionDamageMul: 2.2,
+    victoryDelayMs: 3500, // attesa tra la fine della missione e la schermata finale
   },
 
   // ------------------------------------------------------- Fuga ed Estrazione
