@@ -95,6 +95,7 @@ export interface PhaseConfig {
   hudColor: string; // colore badge fase nell'HUD
   untilBoss?: boolean; // l'orologio di missione si ferma a fine fase finché il boss o la prova non sono conclusi
   floor?: FloorKey; // pavimento della fase (predefinito: 'deck')
+  hpMul?: number; // moltiplicatore HP applicato ai nemici generati in questa fase (predefinito: 1)
   atmosphere: AtmosphereConfig;
   spawning: {
     baseIntervalMs: number;
@@ -337,7 +338,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   },
   hcFloodInfection: {
     tex: 'flood2',
-    hp: 18,
+    hp: 32,
     speed: 150,
     damage: 6,
     xp: 2,
@@ -352,7 +353,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   },
   floodBrute: {
     tex: 'floodBrute',
-    hp: 150,
+    hp: 260,
     speed: 90,
     damage: 18,
     xp: 12,

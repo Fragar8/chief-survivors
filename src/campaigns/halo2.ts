@@ -117,10 +117,11 @@ const PHASES: readonly PhaseConfig[] = [
     ],
   },
   {
-    // Fase 6 (7:15 - 8:30): i Flood invadono Alta Opera — attaccano tutti e i Separatisti restano senza rinforzi
+    // Fase 6 (7:15 - 8:15): i Flood invadono Alta Opera — attaccano tutti e i Separatisti restano senza rinforzi
     key: 'highCharityFlood',
     startSec: 435,
-    endSec: 510,
+    endSec: 495,
+    hpMul: 1.45,
     spawnPauseMs: 2500,
     transitionMs: 2500,
     hudColor: '#b5e853',
@@ -139,9 +140,9 @@ const PHASES: readonly PhaseConfig[] = [
     ],
   },
   {
-    // Fase 7 (8:30+): scontro finale contro Tartarus nella sala di controllo di Delta Halo
+    // Fase 7 (8:15+): scontro finale contro Tartarus nella sala di controllo di Delta Halo
     key: 'tartarus',
-    startSec: 510,
+    startSec: 495,
     endSec: Infinity,
     untilBoss: true,
     spawnPauseMs: 0,
@@ -151,14 +152,14 @@ const PHASES: readonly PhaseConfig[] = [
     atmosphere: { tintColor: 0x3a1812, tintAlpha: 0.16, fogColor: 0x1a0b09, fogAlpha: 0.42, particles: 'embers' },
     spawning: { baseIntervalMs: 999999, minIntervalMs: 999999, batchStart: 0, batchEnd: 0, waveCount: 0 },
     enemies: [],
-    events: [{ id: 'h2_tartarus', atSec: 510, type: 'tartarusArrive' }],
+    events: [{ id: 'h2_tartarus', atSec: 495, type: 'tartarusArrive' }],
   },
 ];
 
 export const HALO2_CAMPAIGN: CampaignConfig = {
   id: 'halo2',
   status: 'preview',
-  durationMs: 510 * 1000,
+  durationMs: 495 * 1000,
   phases: PHASES,
   hasCustodian: false,
   hasFinalEscape: false,

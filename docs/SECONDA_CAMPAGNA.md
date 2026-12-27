@@ -14,7 +14,7 @@ Le tappe ancora da fare sono in [PIANO_SECONDA_CAMPAGNA.md](PIANO_SECONDA_CAMPAG
 | 5:15 | `gravemind` | Gravemind | Prova di sopravvivenza di 45 secondi nell'arena dei tentacoli e delle spore |
 | 6:00 | `highCharity` | Alta Opera · Grande Scisma | Elite Separatisti alleati contro Brute e Guardie d'Onore Brute |
 | 7:15 | `highCharityFlood` | Flood su Alta Opera | I Flood attaccano tutti; i Separatisti restano senza rinforzi |
-| 8:30 | `tartarus` | Tartarus | Boss finale con scudo impenetrabile rotto dalla zona di tiro del Serg. Johnson |
+| 8:15 | `tartarus` | Tartarus | Boss finale con scudo impenetrabile rotto dalla zona di tiro del Serg. Johnson |
 
 ## Trama
 

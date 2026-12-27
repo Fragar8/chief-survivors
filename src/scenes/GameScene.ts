@@ -947,7 +947,7 @@ export class GameScene extends Phaser.Scene {
     e.setDepth(def.isMiniBoss ? 8 : def.radius >= 24 ? 6 : 5);
     const sec = this.elapsed / 1000;
     const hpScale = 1 + sec / BALANCE.enemies.hpScaleSeconds;
-    const maxHp = def.hp * hpScale;
+    const maxHp = def.hp * hpScale * (this.getCurrentPhase().hpMul ?? 1);
     const shieldHp = (def.shieldHp ?? 0) * hpScale;
     e.setData({
       def,

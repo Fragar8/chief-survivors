@@ -17,7 +17,7 @@ dialoghi, atmosfere e sprite pixel-art dedicati in `public/assets/`.
 | 5:15 | Gravemind | `gravemind` / `GravemindSystem.ts` / `gravemind.png` | Fatta |
 | 6:00 | Grande Scisma su Alta Opera | `highCharity` / `FactionSystem.ts` / `brute2.png`, `brute_honor_guard.png`, `elite_rebel.png` | Fatta |
 | 7:15 | I Flood invadono Alta Opera | `highCharityFlood` / `flood_brute.png`, `flood2.png` | Fatta |
-| 8:30 | Tartarus | `tartarus` / `TartarusSystem.ts` / `tartarus.png` | Fatta |
+| 8:15 | Tartarus | `tartarus` / `TartarusSystem.ts` / `tartarus.png` | Fatta |
 | Premio | Sergente Johnson | `characters.ts` (`johnson`) | Fatta (sblocco attivo alla tappa 6) |
 
 ## Fasi implementate
