@@ -182,6 +182,182 @@ export class BootScene extends Phaser.Scene {
       g.lineStyle(1, 0x16405a, 0.4);
       g.strokeRect(120, 120, 120, 80);
     });
+
+    // Fase 1 Halo 1 — Installazione 04: prato scuro, pietra e incisioni Forerunner azzurre
+    this.tex('floorHaloRing', 128, 128, (g) => {
+      g.fillStyle(0x102116);
+      g.fillRect(0, 0, 128, 128);
+      // macchie d'erba/muschio a strati
+      for (let i = 0; i < 36; i++) {
+        g.fillStyle(i % 3 === 0 ? 0x1b3622 : i % 3 === 1 ? 0x152b1c : 0x22422a, 0.7);
+        const rx = (i * 41 + 9) % 120;
+        const ry = (i * 29 + (i % 5) * 7) % 120;
+        g.fillEllipse(rx + 4, ry + 4, 12 + (i % 4) * 4, 7 + (i % 3) * 3);
+      }
+      // filo d'erba sottile
+      g.lineStyle(1.5, 0x2f5a38, 0.55);
+      for (let i = 0; i < 12; i++) {
+        const bx = (i * 37 + 13) % 120;
+        const by = (i * 53 + 11) % 120;
+        g.lineBetween(bx, by, bx - 2, by - 5);
+        g.lineBetween(bx + 2, by, bx + 4, by - 4);
+      }
+      // piccola lastra Forerunner erosa
+      g.fillStyle(0x28353b, 0.9);
+      g.fillRoundedRect(14, 18, 36, 22, 3);
+      g.lineStyle(1, 0x455c66, 0.8);
+      g.strokeRoundedRect(14, 18, 36, 22, 3);
+    });
+    this.tex('floorHaloRingBig', 512, 512, (g) => {
+      // tracce pietra Forerunner con condotti azzurri
+      g.fillStyle(0x1f2d36, 0.55);
+      g.fillRect(0, 224, 512, 64);
+      g.lineStyle(2, 0x3b596b, 0.6);
+      g.lineBetween(0, 224, 512, 224);
+      g.lineBetween(0, 288, 512, 288);
+      g.lineStyle(2, 0x4fd8ff, 0.28);
+      g.lineBetween(0, 256, 512, 256);
+      for (let x = 32; x < 512; x += 128) {
+        g.fillStyle(0x4fd8ff, 0.16);
+        this.poly(g, [x, 240, x + 22, 256, x, 272, x - 22, 256]);
+        g.lineStyle(1.5, 0x7ef2ff, 0.32);
+        this.poly(g, [x, 240, x + 22, 256, x, 272, x - 22, 256], true);
+      }
+      // rocce e riflesso d'acqua dell'anello
+      g.fillStyle(0x2c4a5c, 0.18);
+      g.fillEllipse(140, 108, 170, 74);
+      g.fillStyle(0x4fd8ff, 0.08);
+      g.fillEllipse(140, 104, 110, 42);
+      g.fillStyle(0x2b3636, 0.65);
+      this.poly(g, [356, 386, 404, 372, 434, 404, 412, 432, 366, 428]);
+      g.lineStyle(1.5, 0x4c5e5e, 0.55);
+      this.poly(g, [356, 386, 404, 372, 434, 404, 412, 432, 366, 428], true);
+    });
+
+    // Fase 3 Halo 1 — Biblioteca / Struttura infestata dai Flood
+    this.tex('floorDeckFlood', 128, 128, (g) => {
+      g.fillStyle(0x0b1109);
+      g.fillRect(0, 0, 128, 128);
+      const plates = [
+        [4, 4],
+        [68, 4],
+        [4, 68],
+        [68, 68],
+      ];
+      for (const [x, y] of plates) {
+        g.fillStyle(0x141b12);
+        g.fillRect(x, y, 56, 56);
+        g.fillStyle(0x192116);
+        g.fillRect(x + 4, y + 4, 48, 48);
+        g.lineStyle(1, 0x2a3622, 1);
+        g.strokeRect(x + 0.5, y + 0.5, 55, 55);
+      }
+      // venature e spore oliva Flood
+      g.lineStyle(2, 0x5c7524, 0.55);
+      g.lineBetween(0, 32, 48, 52);
+      g.lineBetween(48, 52, 88, 44);
+      g.lineBetween(48, 52, 64, 118);
+      g.fillStyle(0x4b5e1d, 0.48);
+      g.fillEllipse(48, 52, 26, 16);
+      g.fillStyle(0xa8cf48, 0.5);
+      g.fillCircle(44, 50, 3);
+      g.fillCircle(56, 56, 2.2);
+      // luci ciano ormai quasi spente
+      g.fillStyle(0x3a6a5e, 0.22);
+      g.fillRect(62, 22, 4, 14);
+    });
+    this.tex('floorDeckFloodBig', 512, 512, (g) => {
+      g.fillStyle(0x283614, 0.55);
+      g.fillRect(0, 0, 512, 2);
+      g.fillRect(0, 0, 2, 512);
+      // grandi macchie di biomassa e cluster di spore
+      const patches = [
+        [120, 140, 130, 82],
+        [390, 360, 150, 96],
+        [360, 110, 96, 62],
+      ];
+      for (const [px, py, pw, ph] of patches) {
+        g.fillStyle(0x3f4f18, 0.34);
+        g.fillEllipse(px, py, pw, ph);
+        g.fillStyle(0x6c8724, 0.22);
+        g.fillEllipse(px + 8, py - 4, pw * 0.65, ph * 0.6);
+        g.fillStyle(0xc8f05a, 0.26);
+        g.fillCircle(px - pw * 0.16, py + 4, 5);
+        g.fillCircle(px + pw * 0.12, py - 6, 3.5);
+        g.fillCircle(px + pw * 0.04, py + 12, 4);
+      }
+      // crepe nel ponte metallico
+      g.lineStyle(2, 0x060a05, 0.8);
+      g.lineBetween(180, 260, 240, 310);
+      g.lineBetween(240, 310, 310, 290);
+      g.lineBetween(240, 310, 225, 375);
+    });
+
+    // Fase 4 Halo 1 — Pillar of Autumn: acciaio industriale UNSC, hazard stripes e spie rosse
+    this.tex('floorAutumn', 128, 128, (g) => {
+      g.fillStyle(0x0b0b0e);
+      g.fillRect(0, 0, 128, 128);
+      const plates = [
+        [3, 3, 59, 59],
+        [66, 3, 59, 59],
+        [3, 66, 59, 59],
+        [66, 66, 59, 59],
+      ];
+      for (const [x, y, w, h] of plates) {
+        g.fillStyle(0x16181e);
+        g.fillRect(x, y, w, h);
+        g.fillStyle(0x1c1f26);
+        g.fillRect(x + 4, y + 4, w - 8, h - 8);
+        g.lineStyle(1, 0x2c303a, 1);
+        g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+        g.fillStyle(0x3a3f4a);
+        g.fillCircle(x + 5, y + 5, 1.6);
+        g.fillCircle(x + w - 5, y + 5, 1.6);
+        g.fillCircle(x + 5, y + h - 5, 1.6);
+        g.fillCircle(x + w - 5, y + h - 5, 1.6);
+      }
+      // griglia del reattore bruciata
+      g.fillStyle(0x0d0a0c);
+      g.fillRect(10, 74, 44, 44);
+      g.lineStyle(2, 0x452224, 0.9);
+      for (let i = 0; i < 6; i++) g.lineBetween(12 + i * 7, 74, 12 + i * 7, 118);
+      // spie rosse d'emergenza nelle giunture
+      g.fillStyle(0xff3b3b, 0.45);
+      g.fillRect(62, 20, 4, 16);
+      g.fillRect(20, 62, 16, 4);
+    });
+    this.tex('floorAutumnBig', 512, 512, (g) => {
+      g.fillStyle(0x4a1d1f, 0.5);
+      g.fillRect(0, 0, 512, 3);
+      g.fillRect(0, 0, 3, 512);
+      // strisce di pericolo giallo-nere UNSC
+      g.fillStyle(0x101014, 0.65);
+      g.fillRect(0, 226, 512, 26);
+      g.fillStyle(0xffb627, 0.24);
+      for (let x = -20; x < 530; x += 36) {
+        this.poly(g, [x, 226, x + 16, 226, x + 4, 252, x - 12, 252]);
+      }
+      // bagliore rosso/ambra dalle griglie del reattore
+      g.fillStyle(0xff3b2f, 0.08);
+      g.fillCircle(128, 390, 74);
+      g.fillStyle(0xff7b2f, 0.1);
+      g.fillCircle(128, 390, 36);
+      g.lineStyle(2, 0xff4a3a, 0.26);
+      g.strokeRect(310, 96, 132, 92);
+      // fari d'angolo rossi
+      const corners = [
+        [0, 0],
+        [512, 0],
+        [0, 512],
+        [512, 512],
+      ];
+      for (const [x, y] of corners) {
+        g.fillStyle(0xff3b3b, 0.12);
+        g.fillCircle(x, y, 48);
+        g.fillStyle(0xff7b6b, 0.48);
+        g.fillCircle(x, y, 6);
+      }
+    });
   }
 
   /**
@@ -662,46 +838,58 @@ export class BootScene extends Phaser.Scene {
       g.fillCircle(5, 5, 1.5);
     });
     const drawCustodianSphere = (key: string, glowColor: number, eyeCore: number, rimColor: number) => {
-      this.tex(key, 68, 68, (g) => {
-        const cx = 34;
-        const cy = 34;
+      this.tex(key, 72, 72, (g) => {
+        const cx = 36;
+        const cy = 36;
         // outer halo glow
-        g.fillStyle(glowColor, 0.14);
-        g.fillCircle(cx, cy, 33);
+        g.fillStyle(glowColor, 0.15);
+        g.fillCircle(cx, cy, 35);
         g.fillStyle(glowColor, 0.22);
-        g.fillCircle(cx, cy, 27);
-        // side stabilizer fins (Monitor silhouette)
-        g.fillStyle(0x283442, 1);
-        g.fillRoundedRect(4, 24, 9, 20, 3);
-        g.fillRoundedRect(55, 24, 9, 20, 3);
+        g.fillCircle(cx, cy, 29);
+        // side stabilizer wings (343 Guilty Spark silhouette)
+        g.fillStyle(0x2d3a47, 1);
+        g.fillRoundedRect(3, 24, 10, 24, 3);
+        g.fillRoundedRect(59, 24, 10, 24, 3);
+        g.fillStyle(0x63768a, 1);
+        g.fillRect(5, 27, 6, 18);
+        g.fillRect(61, 27, 6, 18);
         g.lineStyle(1.5, rimColor, 0.9);
-        g.strokeRoundedRect(4, 24, 9, 20, 3);
-        g.strokeRoundedRect(55, 24, 9, 20, 3);
-        // metallic sphere chassis
-        g.fillStyle(0x1f2b38, 1);
-        g.fillCircle(cx, cy, 23);
-        g.fillStyle(0x3a4a5e, 1);
-        g.fillCircle(cx - 2, cy - 2, 19);
-        g.fillStyle(0x52657a, 0.85);
-        g.fillCircle(cx - 6, cy - 7, 11);
-        // armored ring bevel
+        g.strokeRoundedRect(3, 24, 10, 24, 3);
+        g.strokeRoundedRect(59, 24, 10, 24, 3);
+        // layered silver-titanium chassis
+        g.fillStyle(0x273340, 1);
+        g.fillCircle(cx, cy, 25);
+        g.fillStyle(0x47596b, 1);
+        g.fillCircle(cx - 1, cy - 1, 22);
+        g.fillStyle(0x6e8399, 0.92);
+        g.fillCircle(cx - 5, cy - 6, 15);
+        g.fillStyle(0x9bb1c4, 0.55);
+        g.fillCircle(cx - 8, cy - 10, 8);
+        // angular Forerunner panel seams
+        g.lineStyle(1.5, 0x16202a, 0.95);
+        g.strokeCircle(cx, cy, 20);
+        g.lineBetween(cx - 24, cy, cx - 13, cy);
+        g.lineBetween(cx + 13, cy, cx + 24, cy);
+        g.lineBetween(cx, cy - 24, cx, cy - 13);
+        g.lineBetween(cx, cy + 13, cx, cy + 24);
+        // armored outer rim
         g.lineStyle(2, rimColor, 0.95);
-        g.strokeCircle(cx, cy, 23);
-        g.lineStyle(1.5, 0x0f1720, 0.9);
-        g.strokeCircle(cx, cy, 17);
-        // glowing energy vents
-        g.fillStyle(glowColor, 0.85);
-        g.fillRect(cx - 2, 11, 4, 5);
-        g.fillRect(cx - 2, 52, 4, 5);
-        // central glowing eye socket
-        g.fillStyle(0x060b12, 1);
-        g.fillCircle(cx, cy, 11);
-        g.fillStyle(glowColor, 0.45);
-        g.fillCircle(cx, cy, 10);
+        g.strokeCircle(cx, cy, 25);
+        // top/bottom conduit emitter notches
+        g.fillStyle(glowColor, 0.95);
+        g.fillRect(cx - 3, 12, 6, 5);
+        g.fillRect(cx - 3, 55, 6, 5);
+        // sharp concentric optical iris & glowing core
+        g.fillStyle(0x05090f, 1);
+        g.fillCircle(cx, cy, 13);
+        g.lineStyle(1.5, rimColor, 0.85);
+        g.strokeCircle(cx, cy, 12);
+        g.fillStyle(glowColor, 0.5);
+        g.fillCircle(cx, cy, 9.5);
         g.fillStyle(eyeCore, 1);
-        g.fillCircle(cx, cy, 7.5);
-        g.fillStyle(0xffffff, 0.95);
-        g.fillCircle(cx, cy, 3.2);
+        g.fillCircle(cx, cy, 6.8);
+        g.fillStyle(0xffffff, 0.98);
+        g.fillCircle(cx, cy, 3.1);
       });
     };
     drawCustodianSphere('custodianAlly', 0x4fd8ff, 0x7ef2ff, 0x9cecff);

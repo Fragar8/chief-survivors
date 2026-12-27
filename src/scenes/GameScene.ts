@@ -118,7 +118,10 @@ const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = (Object.keys(BALANCE.enemies.typ
 );
 
 const FLOOR_TEXTURES: Record<FloorKey, { small: string; big: string }> = {
+  haloRing: { small: 'floorHaloRing', big: 'floorHaloRingBig' },
   deck: { small: 'tile', big: 'tileBig' },
+  deckFlood: { small: 'floorDeckFlood', big: 'floorDeckFloodBig' },
+  autumn: { small: 'floorAutumn', big: 'floorAutumnBig' },
   city: { small: 'floorCity', big: 'floorCityBig' },
   ruins: { small: 'floorRuins', big: 'floorRuinsBig' },
   chamber: { small: 'floorChamber', big: 'floorChamberBig' },
