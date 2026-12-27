@@ -17,7 +17,7 @@ import {
   type UpgradeId,
   type WeaponId,
 } from '../upgrades';
-import { BALANCE, type EnemyTypeConfig, type EnemyTypeKey, type PhaseConfig } from '../balance';
+import { BALANCE, type EnemyTypeConfig, type EnemyTypeKey, type FloorKey, type PhaseConfig } from '../balance';
 import { getMoveVector, isTouchDevice } from '../input';
 import { VIEW_MAX_H, VIEW_MAX_W } from '../viewport';
 import { getLang, t } from '../i18n';
@@ -111,6 +111,13 @@ const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = (Object.keys(BALANCE.enemies.typ
   },
   {} as Record<EnemyKind, EnemyDef>,
 );
+
+const FLOOR_TEXTURES: Record<FloorKey, { small: string; big: string }> = {
+  haloRing: { small: 'floorHaloRing', big: 'floorHaloRingBig' },
+  deck: { small: 'tile', big: 'tileBig' },
+  deckFlood: { small: 'floorDeckFlood', big: 'floorDeckFloodBig' },
+  autumn: { small: 'floorAutumn', big: 'floorAutumnBig' },
+};
 
 const SHIELD_DELAY = BALANCE.player.shieldDelayMs;
 const BULLET_DAMAGE = BALANCE.weapons.ma5.bulletDamage;
@@ -442,6 +449,7 @@ export class GameScene extends Phaser.Scene {
       this.applyTestPreset(this.activePresetId);
     } else {
       this.atmosphere.transitionTo(this.campaign.phases[0].atmosphere, 0);
+      this.applyFloor(this.campaign.phases[0]);
     }
 
     this.physics.add.overlap(this.bullets, this.enemies, (b, e) =>
@@ -545,6 +553,7 @@ export class GameScene extends Phaser.Scene {
     this.currentPhaseIndex = pIdx;
     this.spawnPauseRemaining = 0;
     this.atmosphere.transitionTo(this.campaign.phases[pIdx].atmosphere, 0);
+    this.applyFloor(this.campaign.phases[pIdx]);
 
     // Align periodic wave & mark earlier scripted events already done
     this.nextWave = (Math.floor(this.elapsed / BALANCE.spawning.waveIntervalMs) + 1) * BALANCE.spawning.waveIntervalMs;
@@ -662,6 +671,12 @@ export class GameScene extends Phaser.Scene {
 
   hud(): HudScene {
     return this.scene.get('Hud') as HudScene;
+  }
+
+  private applyFloor(phase: PhaseConfig): void {
+    const { small, big } = FLOOR_TEXTURES[phase.floor ?? 'deck'];
+    this.bg.setTexture(small);
+    this.bgBig.setTexture(big);
   }
 
   private syncBackground(): void {
@@ -1130,6 +1145,7 @@ export class GameScene extends Phaser.Scene {
       this.spawnPauseRemaining = next.spawnPauseMs;
       this.spawnCd = Math.max(this.spawnCd, next.spawnPauseMs > 0 ? 150 : 0);
       this.atmosphere.transitionTo(next.atmosphere, next.transitionMs);
+      this.applyFloor(next);
       this.hud().showMessage(t().phases[next.key].banner, next.key === 'flood' ? 0xc8f05a : 0x8fd6f0);
       this.events.emit('phaseChanged', next);
     }

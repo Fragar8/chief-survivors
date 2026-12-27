@@ -183,12 +183,38 @@ export class EscapeSystem {
       g.strokePath();
     }
 
-    // Inner beacon crosshair
+    // Inner beacon ring + UNSC evacuation 'H' helipad emblem
     g.lineStyle(2, 0x8dffac, 0.48 + 0.25 * pulse);
-    g.strokeCircle(x, y, R * 0.38);
-    const ch = 18;
-    g.lineBetween(x - ch, y, x + ch, y);
-    g.lineBetween(x, y - ch, x, y + ch);
+    g.strokeCircle(x, y, R * 0.46);
+    g.lineStyle(6, inside ? 0xd8ffe0 : 0x6dff96, inside ? 0.85 : 0.52);
+    const hx = 20;
+    const hy = 26;
+    g.lineBetween(x - hx, y - hy, x - hx, y + hy);
+    g.lineBetween(x + hx, y - hy, x + hx, y + hy);
+    g.lineBetween(x - hx, y, x + hx, y);
+
+    // 4 corner bracket ticks framing the landing pad
+    const br = R * 0.64;
+    const bl = 14;
+    g.lineStyle(3, 0xa8ffbf, 0.72);
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        g.lineBetween(x + sx * br, y + sy * br, x + sx * (br - bl), y + sy * br);
+        g.lineBetween(x + sx * br, y + sy * br, x + sx * br, y + sy * (br - bl));
+      }
+    }
+
+    // 4 orbiting/pulsing strobe beacons on the perimeter
+    for (let i = 0; i < 4; i++) {
+      const ba = rot * 1.4 + (i * Math.PI) / 2;
+      const bx = x + Math.cos(ba) * (R + 2);
+      const by = y + Math.sin(ba) * (R + 2);
+      const blink = 0.55 + 0.45 * Math.sin(this.pulsePhase * 8 + i * 1.5);
+      g.fillStyle(0x4dff82, (inside ? 0.48 : 0.3) * blink);
+      g.fillCircle(bx, by, 10);
+      g.fillStyle(inside ? 0xffffff : 0xd4ffe0, blink);
+      g.fillCircle(bx, by, 4.5);
+    }
 
     // Hold progress arc while extracting
     if (this.holdMs > 0) {

@@ -4,6 +4,7 @@
  * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
 export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal';
+export type FloorKey = 'haloRing' | 'deck' | 'deckFlood' | 'autumn';
 export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
 export type RadioSpeaker = 'ai' | 'custodian' | 'alarm';
 export type RadioMessageKey =
@@ -70,6 +71,7 @@ export interface PhaseConfig {
   spawnPauseMs: number; // pausa spawn all'inizio della fase (es. 5000ms prima dei Flood)
   transitionMs: number; // durata tween atmosfera (ms)
   hudColor: string; // colore badge fase nell'HUD
+  floor?: FloorKey; // pavimento della fase (predefinito: 'deck')
   atmosphere: AtmosphereConfig;
   spawning: {
     baseIntervalMs: number;
@@ -248,14 +250,15 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
 
 const PHASES: readonly PhaseConfig[] = [
   {
-    // Fase 1 (0:00 - 3:00): Sbarco — atmosfera luminosa, solo Grunt e poi Jackal dal 1:30
+    // Fase 1 (0:00 - 3:00): Sbarco sull'Installazione 04 — prato/pietra Forerunner luminoso
     key: 'landing',
     startSec: 0,
     endSec: 180,
     spawnPauseMs: 0,
     transitionMs: 0,
     hudColor: '#8fd6f0',
-    atmosphere: { tintColor: 0x000000, tintAlpha: 0, fogColor: 0x000000, fogAlpha: 0, particles: 'none' },
+    floor: 'haloRing',
+    atmosphere: { tintColor: 0x163042, tintAlpha: 0.05, fogColor: 0x6ec8f0, fogAlpha: 0.11, particles: 'none' },
     spawning: { baseIntervalMs: 1350, minIntervalMs: 850, batchStart: 1, batchEnd: 3, waveCount: 18 },
     enemies: [
       { kind: 'grunt', startSec: 0, weightStart: 1.0, weightEnd: 0.65 },
@@ -266,14 +269,15 @@ const PHASES: readonly PhaseConfig[] = [
     ],
   },
   {
-    // Fase 2 (3:00 - 6:00): Resistenza — overlay blu/viola, pulviscolo, Elite e Hunter a 4:30
+    // Fase 2 (3:00 - 6:00): Resistenza — struttura Forerunner, overlay blu/viola, pulviscolo, Elite e Hunter a 4:30
     key: 'resistance',
     startSec: 180,
     endSec: 360,
     spawnPauseMs: 0,
     transitionMs: 3000,
     hudColor: '#b99cff',
-    atmosphere: { tintColor: 0x1b2668, tintAlpha: 0.22, fogColor: 0x2c1b58, fogAlpha: 0.28, particles: 'dust' },
+    floor: 'deck',
+    atmosphere: { tintColor: 0x1b2668, tintAlpha: 0.14, fogColor: 0x2c1b58, fogAlpha: 0.24, particles: 'dust' },
     spawning: { baseIntervalMs: 720, minIntervalMs: 260, batchStart: 4, batchEnd: 8, waveCount: 32 },
     enemies: [
       { kind: 'grunt', startSec: 180, weightStart: 0.36, weightEnd: 0.18 },
@@ -288,14 +292,15 @@ const PHASES: readonly PhaseConfig[] = [
     ],
   },
   {
-    // Fase 3 (6:00 - 8:30): Flood — pausa 5s, nebbia verde/gialla, spore e orda Flood
+    // Fase 3 (6:00 - 8:30): Flood — struttura infestata, pausa 5s, nebbia verde/gialla, spore e orda Flood
     key: 'flood',
     startSec: 360,
     endSec: 510,
     spawnPauseMs: 5000,
     transitionMs: 3000,
     hudColor: '#c8f05a',
-    atmosphere: { tintColor: 0x455814, tintAlpha: 0.18, fogColor: 0x7a961c, fogAlpha: 0.56, particles: 'spores' },
+    floor: 'deckFlood',
+    atmosphere: { tintColor: 0x3f5212, tintAlpha: 0.14, fogColor: 0x738e1a, fogAlpha: 0.44, particles: 'spores' },
     spawning: { baseIntervalMs: 420, minIntervalMs: 85, batchStart: 6, batchEnd: 12, waveCount: 40 },
     enemies: [
       { kind: 'floodInfection', startSec: 360, weightStart: 0.44, weightEnd: 0.36 },
@@ -309,14 +314,15 @@ const PHASES: readonly PhaseConfig[] = [
     ],
   },
   {
-    // Fase 4 (8:30+): Tradimento e Fuga — pronta per il plot twist del Custode e countdown finale
+    // Fase 4 (8:30+): Tradimento e Fuga sulla Pillar of Autumn
     key: 'betrayal',
     startSec: 510,
     endSec: Infinity,
     spawnPauseMs: 0,
     transitionMs: 3000,
     hudColor: '#ff5a4a',
-    atmosphere: { tintColor: 0x4a1218, tintAlpha: 0.2, fogColor: 0x7a1a22, fogAlpha: 0.42, particles: 'embers' },
+    floor: 'autumn',
+    atmosphere: { tintColor: 0x4a1218, tintAlpha: 0.18, fogColor: 0x7a1a22, fogAlpha: 0.38, particles: 'embers' },
     spawning: { baseIntervalMs: 999999, minIntervalMs: 999999, batchStart: 0, batchEnd: 0, waveCount: 0 },
     enemies: [],
     events: [{ id: 'betrayal_trigger', atSec: 510, type: 'betrayalTwist' }],
