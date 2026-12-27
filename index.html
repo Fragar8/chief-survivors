@@ -55,6 +55,13 @@
         max-height: 100%;
         touch-action: none;
       }
+      /* Misura notch, fotocamera e barra Home: letta da src/viewport.ts */
+      #safe-area {
+        position: fixed;
+        visibility: hidden;
+        pointer-events: none;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      }
       #touch-joystick {
         position: fixed;
         inset: 0;
@@ -162,6 +169,14 @@
         }
         #fs-btn .fs-label {
           display: none;
+        }
+      }
+      /* In orizzontale sta in alto a destra: in basso c'è la barra XP */
+      @media (orientation: landscape) {
+        #fs-btn {
+          top: max(10px, env(safe-area-inset-top));
+          right: max(10px, env(safe-area-inset-right));
+          bottom: auto;
         }
       }
       #fs-btn svg {
@@ -284,6 +299,7 @@
   <body>
     <div id="app"></div>
     <div id="rotate-hint" aria-hidden="true"></div>
+    <div id="safe-area" aria-hidden="true"></div>
     <div id="touch-joystick" aria-hidden="true">
       <div class="joy-base" id="joy-base"></div>
       <div class="joy-knob" id="joy-knob"></div>
