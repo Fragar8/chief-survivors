@@ -74,6 +74,9 @@ export function shouldUseMobileLayout(): boolean {
   if (isNativeDesktop() || isSteamDeckEnvironment()) return false;
   if (isNativeAndroid() || isAppleMobile()) return true;
 
+  // Portatili Windows con touchscreen: contano mouse e touchpad, layout mobile solo se si usa il dito (tablet)
+  if (/Windows NT/.test(navigator.userAgent) && !window.matchMedia?.('(pointer: coarse)').matches) return false;
+
   const hasTouch = Boolean(
     window.matchMedia?.('(pointer: coarse)').matches ||
       'ontouchstart' in window ||
@@ -89,6 +92,16 @@ export function quitApp(): void {
   if (bridge) {
     bridge.quitApp();
   }
+}
+
+/** Schermo intero nel browser su desktop (su mobile ci pensa #fs-btn). */
+export function canToggleWebFullscreen(): boolean {
+  return !isNativeApp() && !shouldUseMobileLayout() && document.fullscreenEnabled;
+}
+
+export function toggleWebFullscreen(): void {
+  const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  done.catch(() => {});
 }
 
 export function toggleNativeFullscreen(): void {

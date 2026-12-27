@@ -55,7 +55,7 @@ import {
   setTouchJoystickEnabled,
   type GamepadAction,
 } from '../input';
-import { isNativeDesktop, onAndroidBackButton, quitApp } from '../platform';
+import { canToggleWebFullscreen, isNativeDesktop, onAndroidBackButton, quitApp, toggleWebFullscreen } from '../platform';
 import { TEST_PRESETS, isDevTestMode, type TestPresetId } from '../testPresets';
 import type { EscapeHudState } from '../systems/EscapeSystem';
 
@@ -1375,6 +1375,9 @@ export class HudScene extends Phaser.Scene {
     }
     if (isNativeDesktop()) {
       this.makeButton(c, { x: cx + 145, y: 652, w: 270, h: 80, label: t().collection.quitBtn, color: 0xff7a6b, onClick: () => quitApp() });
+    }
+    if (canToggleWebFullscreen()) {
+      this.makeButton(c, { x: 1090, y: 652, w: 270, h: 80, label: t().hud.fullscreen, color: 0x8fd6f0, onClick: () => toggleWebFullscreen() });
     }
     if (canOfferInstall()) {
       this.makeButton(c, { x: cx + 145, y: 652, w: 270, h: 80, label: t().install.menuBtn, color: 0x5dff7a, onClick: () => openInstallModal() });

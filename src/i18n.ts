@@ -82,6 +82,7 @@ export interface Strings {
     menuBtn: string;
     title: string;
     desc: string;
+    descDesktop: string;
     iosSteps: string[];
     otherSteps: string[];
     iosSaveNote: string;
@@ -306,6 +307,7 @@ const STRINGS: Record<Lang, Strings> = {
       menuBtn: 'INSTALLA APP',
       title: 'INSTALLA CHIEF SURVIVORS',
       desc: "Aggiungi il gioco alla schermata Home: si apre a schermo intero e funziona anche senza connessione.",
+      descDesktop: 'Il gioco si apre in una finestra tutta sua e funziona anche senza connessione. Per lo schermo intero usa il pulsante nel menu o F11.',
       iosSteps: [
         'Tocca Condividi (il quadrato con la freccia). In Safari può trovarsi nel menu •••',
         'Scegli «Aggiungi alla schermata Home» (se non lo vedi, scorri o tocca «Altro»)',
@@ -843,6 +845,7 @@ const STRINGS: Record<Lang, Strings> = {
       menuBtn: 'INSTALL APP',
       title: 'INSTALL CHIEF SURVIVORS',
       desc: 'Add the game to your Home Screen: it opens full screen and also works offline.',
+      descDesktop: 'The game opens in its own window and also works offline. For full screen use the menu button or F11.',
       iosSteps: [
         'Tap Share (the square with an arrow). In Safari it may be inside the ••• menu',
         'Choose “Add to Home Screen” (if you don’t see it, scroll or tap “More”)',
