@@ -10,6 +10,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#05080d" />
+    <meta name="apple-mobile-web-app-title" content="Chief Survivors" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Chief Survivors</title>
     <link
@@ -167,6 +169,7 @@
         height: 20px;
         flex-shrink: 0;
       }
+      #install-modal,
       #save-json-modal {
         display: none;
         position: fixed;
@@ -179,6 +182,7 @@
         box-sizing: border-box;
         font-family: Consolas, 'Lucida Console', 'Courier New', monospace;
       }
+      #install-modal.open,
       #save-json-modal.open {
         display: flex;
       }
@@ -191,6 +195,24 @@
         color: #dff8ff;
         box-shadow: 0 0 28px rgba(79, 216, 255, 0.3);
         box-sizing: border-box;
+      }
+      #install-modal .save-json-card {
+        max-height: 100%;
+        overflow-y: auto;
+        touch-action: pan-y;
+      }
+      #install-steps {
+        margin: 0 0 12px;
+        padding-left: 22px;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+      #install-steps:empty,
+      #install-note:empty {
+        display: none;
+      }
+      #install-note {
+        color: #ffd35a;
       }
       .save-json-title {
         margin: 0 0 8px;
@@ -302,6 +324,18 @@
           <button id="save-json-copy" class="save-json-btn gold" type="button"></button>
           <button id="save-json-apply" class="save-json-btn" type="button"></button>
           <button id="save-json-close" class="save-json-btn muted" type="button"></button>
+        </div>
+      </div>
+    </div>
+    <div id="install-modal" role="dialog" aria-modal="true" aria-labelledby="install-title">
+      <div class="save-json-card">
+        <h2 class="save-json-title" id="install-title"></h2>
+        <p class="save-json-desc" id="install-desc"></p>
+        <ol id="install-steps"></ol>
+        <p class="save-json-desc" id="install-note"></p>
+        <div class="save-json-actions">
+          <button id="install-confirm" class="save-json-btn gold" type="button"></button>
+          <button id="install-close" class="save-json-btn muted" type="button"></button>
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
-import { GameScene, GAME_W, GAME_H } from './scenes/GameScene';
+import { GameScene } from './scenes/GameScene';
 import { HudScene } from './scenes/HudScene';
 import { isTouchDevice } from './input';
 import { t } from './i18n';
@@ -8,7 +8,9 @@ import { sfx } from './sfx';
 import { music } from './music';
 import * as saveManager from './saveManager';
 import * as platform from './platform';
-import { isNativeApp, isNativeDesktop, toggleNativeFullscreen } from './platform';
+import { isInstalledApp, isNativeApp, isNativeDesktop, toggleNativeFullscreen } from './platform';
+import { setupPwa } from './pwa';
+import { GAME_W, GAME_H, computeViewSize } from './viewport';
 
 /**
  * Entry point dell'applicazione:
@@ -58,6 +60,10 @@ function fitViewport(force = false): void {
       appEl.style.height = `${h}px`;
     }
     window.scrollTo(0, 0);
+    const view = computeViewSize(w, h, isTouchDevice());
+    if (view.w !== game.scale.gameSize.width || view.h !== game.scale.gameSize.height) {
+      game.scale.setGameSize(view.w, view.h);
+    }
     game.scale.setParentSize(w, h);
     game.scale.refresh();
   }
@@ -74,6 +80,7 @@ function scheduleFit(): void {
 
 game.events.once(Phaser.Core.Events.READY, () => scheduleFit());
 window.addEventListener('resize', scheduleFit);
+window.addEventListener('pageshow', scheduleFit);
 window.addEventListener('orientationchange', scheduleFit);
 screen.orientation?.addEventListener?.('change', scheduleFit);
 window.visualViewport?.addEventListener('resize', scheduleFit);
@@ -103,7 +110,7 @@ function setupMobileFullscreenButton(): void {
     webkitRequestFullscreen?: () => Promise<void> | void;
   };
   const canFs = Boolean(document.fullscreenEnabled || doc.webkitFullscreenEnabled);
-  if (isNativeApp() || !isTouchDevice() || !canFs) return;
+  if (isNativeApp() || isInstalledApp() || !isTouchDevice() || !canFs) return;
 
   btn.classList.add('available');
   const isActive = () => Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
@@ -170,6 +177,7 @@ function setupWebAnalytics(): void {
   document.head.appendChild(script);
 }
 
+setupPwa();
 setupMobileFullscreenButton();
 setupWebAnalytics();
 

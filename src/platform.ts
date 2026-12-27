@@ -50,6 +50,21 @@ export function isSteamDeckEnvironment(): boolean {
   return /SteamDeck/i.test(navigator.userAgent);
 }
 
+/** iPhone, iPod e iPad (gli iPad recenti si presentano come Mac, ma hanno il touchscreen). */
+export function isAppleMobile(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
+/** True se il gioco è stato avviato dall'icona sulla schermata Home (PWA installata). */
+export function isInstalledApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  if ((navigator as Navigator & { standalone?: boolean }).standalone) return true;
+  // Con la Fullscreen API anche una scheda normale risulta 'fullscreen'
+  if (document.fullscreenElement) return false;
+  return Boolean(window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches);
+}
+
 /**
  * Stabilisce se usare layout/zoom mobile (1.35x + joystick touch flottante).
  * Steam Deck e desktop touch restano SEMPRE in layout desktop.
@@ -57,7 +72,7 @@ export function isSteamDeckEnvironment(): boolean {
 export function shouldUseMobileLayout(): boolean {
   if (typeof window === 'undefined') return false;
   if (isNativeDesktop() || isSteamDeckEnvironment()) return false;
-  if (isNativeAndroid()) return true;
+  if (isNativeAndroid() || isAppleMobile()) return true;
 
   const hasTouch = Boolean(
     window.matchMedia?.('(pointer: coarse)').matches ||

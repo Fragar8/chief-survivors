@@ -65,6 +65,9 @@ export class SoundSynth {
       window.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
       window.addEventListener('keydown', onGesture, { capture: true, passive: true });
       window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+      // Su iOS il tocco sblocca l'audio solo quando il dito si solleva
+      window.addEventListener('pointerup', onGesture, { capture: true, passive: true });
+      window.addEventListener('touchend', onGesture, { capture: true, passive: true });
       window.addEventListener('click', onGesture, { capture: true, passive: true });
       const nav = navigator as Navigator & { userActivation?: { hasBeenActive: boolean } };
       if (nav.userActivation?.hasBeenActive) {
@@ -117,7 +120,8 @@ export class SoundSynth {
       this.outputGain = output;
       this.noiseBuffer = this.createNoiseBuffer(ctx);
     }
-    if (this.ctx.state === 'suspended') {
+    // iOS usa anche lo stato 'interrupted' (chiamata, blocco schermo): va ripreso allo stesso modo
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
       this.ctx
         .resume()
         .then(() => this.notifyUnlock())

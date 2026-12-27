@@ -79,6 +79,16 @@ export interface Strings {
     recordsLine: (credits: number, bestKills: number, bestTime: string) => string;
     campaigns: Record<CampaignId, { name: string; subtitle: string }>;
   };
+  install: {
+    menuBtn: string;
+    title: string;
+    desc: string;
+    iosSteps: string[];
+    otherSteps: string[];
+    iosSaveNote: string;
+    confirm: string;
+    close: string;
+  };
   shop: {
     title: string;
     level: (n: number, max: number) => string;
@@ -298,6 +308,20 @@ const STRINGS: Record<Lang, Strings> = {
         halo2: { name: 'HALO 2', subtitle: 'NUOVA MOMBASA' },
         halo3: { name: 'HALO 3', subtitle: "L'ARCA" },
       },
+    },
+    install: {
+      menuBtn: 'INSTALLA APP',
+      title: 'INSTALLA CHIEF SURVIVORS',
+      desc: "Aggiungi il gioco alla schermata Home: si apre a schermo intero e funziona anche senza connessione.",
+      iosSteps: [
+        'Tocca Condividi (il quadrato con la freccia). In Safari può trovarsi nel menu •••',
+        'Scegli «Aggiungi alla schermata Home» (se non lo vedi, scorri o tocca «Altro»)',
+        'Lascia attivo «Apri come app web» e tocca «Aggiungi»',
+      ],
+      otherSteps: ['Apri il menu del browser (⋮)', 'Scegli «Installa app» o «Aggiungi a schermata Home»'],
+      iosSaveNote: "L'app parte con un salvataggio nuovo. Per portare i progressi: SALVATAGGIO, esporta il codice qui e importalo nell'app.",
+      confirm: 'INSTALLA',
+      close: 'CHIUDI',
     },
     shop: {
       title: 'POTENZIAMENTI',
@@ -849,6 +873,20 @@ const STRINGS: Record<Lang, Strings> = {
         halo2: { name: 'HALO 2', subtitle: 'NEW MOMBASA' },
         halo3: { name: 'HALO 3', subtitle: 'THE ARK' },
       },
+    },
+    install: {
+      menuBtn: 'INSTALL APP',
+      title: 'INSTALL CHIEF SURVIVORS',
+      desc: 'Add the game to your Home Screen: it opens full screen and also works offline.',
+      iosSteps: [
+        'Tap Share (the square with an arrow). In Safari it may be inside the ••• menu',
+        'Choose “Add to Home Screen” (if you don’t see it, scroll or tap “More”)',
+        'Keep “Open as Web App” on and tap “Add”',
+      ],
+      otherSteps: ['Open the browser menu (⋮)', 'Choose “Install app” or “Add to Home screen”'],
+      iosSaveNote: 'The app starts with a new save. To bring your progress: SAVE DATA, export the code here and import it in the app.',
+      confirm: 'INSTALL',
+      close: 'CLOSE',
     },
     shop: {
       title: 'UPGRADES',

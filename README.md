@@ -22,6 +22,7 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
 - Audio procedurale sintetizzato via Web Audio API + musica in loop, una per il menu (`public/assets/music/home_theme.mp3`) e una per ogni campagna (`theme.mp3` per la prima, `halo2_theme.mp3` per la seconda; toggle separato `[N]`, attenuazione/filtro automatico in Pausa e Level Up)
 - Localizzazione automatica **IT / EN** in base alla lingua del browser
 - Supporto **desktop, mobile e gamepad / Steam Deck** (joystick touch flottante, zoom adattivo con targeting limitato allo schermo visibile, navigazione spaziale 2D dei menu con anello di focus visivo e fix touchscreen SteamOS, pulsante schermo intero, menu pausa e ottimizzazioni particellari sui Flood)
+- **Installabile come app (PWA)** su iPhone, iPad, Android e desktop: pulsante **`INSTALLA APP`** nel menu iniziale, avvio a schermo intero e gioco offline. Su telefono e tablet il mondo riempie tutto lo schermo, senza bande nere
 
 ## Campagne
 
@@ -44,6 +45,9 @@ Slot predisposto in `src/campaigns/index.ts`.
 - **Desktop:** `WASD` / Frecce per muoversi · `1` / `2` / `3` o clic per i potenziamenti · `X` per saltare la scelta e `R` per risorteggiare al Level Up · `P` / `ESC` per la pausa · `I` (in Hub, Pausa o Level Up) per l'**INDICE** · Frecce + `Invio` / `ESC` nei menu iniziali e nell'Indice (`←` / `→` cambia pagina) · `M` per audio globale on/muto · `N` per musica on/off · `R` per ricominciare · `T` per il menu test (in dev o con `?test=1`)
 - **Gamepad / Steam Deck:** `Stick sinistro / D-Pad` per muoversi e navigare nei menu 2D · `A` conferma · `B` indietro/chiudi · `X` salta scelta (Level Up) o ricomincia (fine partita) · `Y` apre/chiude l'**INDICE** · `LB` / `RB` cambia pagina nell'Indice · `RB` risorteggia (Level Up) · `Start` pausa/riprendi
 - **Mobile:** trascina ovunque per il joystick flottante · tocca carte e pulsanti per potenziamenti, pausa, audio e schermo intero · scorri in orizzontale per sfogliare l'**INDICE**
+
+### Installazione su iPhone / iPad
+Apri il link in Safari, tocca **Condividi** → **Aggiungi alla schermata Home** → **Aggiungi**, poi avvia il gioco dall'icona. iOS non permette lo schermo intero dentro Safari: serve l'app installata. L'app ha un salvataggio separato da Safari: per portare i progressi usa **Salvataggio** → esporta / importa codice JSON.
 
 ## Branch e Pubblicazione
 - **`main`**: versione pubblica, su `https://fragar8.github.io/chief-survivors/`.

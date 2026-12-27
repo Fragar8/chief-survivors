@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { GameScene, InventorySlotData } from './GameScene';
-import { GAME_W, GAME_H } from './GameScene';
+import { GAME_W, GAME_H, VIEW_MAX_H, VIEW_MAX_W, VIEW_X, VIEW_Y } from '../viewport';
+import { canOfferInstall, closeInstallModal, openInstallModal } from '../pwa';
 import {
   ARCHETYPE_COLORS,
   ARCHETYPE_ORDER,
@@ -241,7 +242,11 @@ export class HudScene extends Phaser.Scene {
     this.selectedCampaignId = this.gs.activeCampaignId;
     this.selectedCharacterId = isCharacterUnlocked(this.gs.activeCharacterId) ? this.gs.activeCharacterId : 'chief';
 
-    this.add.tileSprite(0, 0, GAME_W, GAME_H, 'scan').setOrigin(0).setAlpha(0.18);
+    this.centerView(this.scale.gameSize);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.centerView, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.centerView, this));
+
+    this.add.tileSprite(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 'scan').setOrigin(0).setAlpha(0.18);
     this.drawVisorFrame();
     this.gfx = this.add.graphics();
     this.radarDots = [];
@@ -436,6 +441,11 @@ export class HudScene extends Phaser.Scene {
       this.radioActive = false;
       setTouchJoystickEnabled(false);
     });
+  }
+
+  /** Tiene il riquadro 1280x720 dell'interfaccia al centro dell'area di gioco. */
+  private centerView({ width, height }: { width: number; height: number }): void {
+    this.cameras.main?.setScroll((GAME_W - width) / 2, (GAME_H - height) / 2);
   }
 
   private glow(t: Phaser.GameObjects.Text, color = CYAN_HEX): Phaser.GameObjects.Text {
@@ -1047,9 +1057,11 @@ export class HudScene extends Phaser.Scene {
     }
 
     const cam = gs.cameras.main;
-    const sx = (esc.zoneX - cam.worldView.x) * cam.zoom;
-    const sy = (esc.zoneY - cam.worldView.y) * cam.zoom;
-    if (sx >= 36 && sx <= GAME_W - 36 && sy >= 36 && sy <= GAME_H - 36) {
+    const marginX = (cam.width - GAME_W) / 2;
+    const marginY = (cam.height - GAME_H) / 2;
+    const sx = (esc.zoneX - cam.worldView.x) * cam.zoom - marginX;
+    const sy = (esc.zoneY - cam.worldView.y) * cam.zoom - marginY;
+    if (sx >= 36 - marginX && sx <= GAME_W + marginX - 36 && sy >= 36 - marginY && sy <= GAME_H + marginY - 36) {
       this.escapeArrowContainer.setVisible(false);
       return;
     }
@@ -1302,7 +1314,7 @@ export class HudScene extends Phaser.Scene {
     if (!isCharacterUnlocked(this.selectedCharacterId)) this.selectedCharacterId = 'chief';
     const c = this.add.container(0, 0).setDepth(150);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x020810, 0.94).setOrigin(0));
+    c.add(this.add.rectangle(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 0x020810, 0.94).setOrigin(0));
     const hub = mode === 'hub';
     this.glow(this.addText(c, GAME_W / 2, hub ? 104 : 56, title, hub ? this.fs(60, 68) : this.fs(38, 42), '#dff8ff'));
     return c;
@@ -1383,6 +1395,9 @@ export class HudScene extends Phaser.Scene {
     }
     if (isNativeDesktop()) {
       this.makeButton(c, { x: cx + 145, y: 652, w: 270, h: 80, label: t().collection.quitBtn, color: 0xff7a6b, onClick: () => quitApp() });
+    }
+    if (canOfferInstall()) {
+      this.makeButton(c, { x: cx + 145, y: 652, w: 270, h: 80, label: t().install.menuBtn, color: 0x5dff7a, onClick: () => openInstallModal() });
     }
     this.attachFocusRing(c, campaigns.idx);
   }
@@ -1777,7 +1792,7 @@ export class HudScene extends Phaser.Scene {
     const save = getSave();
     const c = this.add.container(0, 0).setDepth(160);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.84).setOrigin(0));
+    c.add(this.add.rectangle(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 0x000814, 0.84).setOrigin(0));
 
     const pw = 900;
     const ph = 600;
@@ -1942,6 +1957,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private closeDomSaveJsonModal(): void {
+    closeInstallModal();
     const modal = document.getElementById('save-json-modal');
     if (modal) modal.classList.remove('open');
     if (this.domSaveKeyHandler) {
@@ -2000,7 +2016,7 @@ export class HudScene extends Phaser.Scene {
     const isIt = getLang() === 'it';
     const c = this.add.container(0, 0).setDepth(140);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
+    c.add(this.add.rectangle(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 0x000814, 0.78).setOrigin(0));
 
     this.glow(this.addText(c, GAME_W / 2, 52, isIt ? 'AMBIENTI DI TEST & COMANDI DEV' : 'TEST PRESETS & DEV TOOLS', this.fs(26, 34), GOLD_HEX), GOLD_HEX);
 
@@ -2115,7 +2131,7 @@ export class HudScene extends Phaser.Scene {
     const choices = this.levelUpChoices;
     const c = this.add.container(0, 0).setDepth(100);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
+    c.add(this.add.rectangle(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 0x000814, 0.78).setOrigin(0));
     this.glow(this.addText(c, GAME_W / 2, 44, t().levelUp.title, this.fs(34, 38), '#dff8ff'));
     this.addText(
       c,
@@ -2304,7 +2320,7 @@ export class HudScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(200);
     this.clearFocusItems();
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x05000a, 0.82).setOrigin(0));
+    c.add(this.add.rectangle(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 0x05000a, 0.82).setOrigin(0));
     c.add(
       this.glow(
         this.add
@@ -2366,7 +2382,7 @@ export class HudScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(200);
     this.clearFocusItems();
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x02120a, 0.84).setOrigin(0));
+    c.add(this.add.rectangle(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 0x02120a, 0.84).setOrigin(0));
     c.add(
       this.glow(
         this.add
@@ -2506,7 +2522,7 @@ export class HudScene extends Phaser.Scene {
     this.clearFocusItems();
     const c = this.add.container(0, 0).setDepth(135);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x000814, 0.78).setOrigin(0));
+    c.add(this.add.rectangle(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 0x000814, 0.78).setOrigin(0));
 
     const desktop = isNativeDesktop();
     const cx = GAME_W / 2;
@@ -2561,7 +2577,7 @@ export class HudScene extends Phaser.Scene {
 
     const c = this.add.container(0, 0).setDepth(160);
     this.overlay = c;
-    c.add(this.add.rectangle(0, 0, GAME_W, GAME_H, 0x030b13, 0.98).setOrigin(0));
+    c.add(this.add.rectangle(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 0x030b13, 0.98).setOrigin(0));
     this.glow(this.addText(c, 50, 52, t().index.title, this.fs(30, 34), '#dffef5', { fontStyle: 'bold' }), '#38f2b8').setOrigin(0, 0.5);
 
     const makeTab = (x: number, label: string, tab: 'evolutions' | 'archetypes') => {
