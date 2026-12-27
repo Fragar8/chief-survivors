@@ -16,11 +16,13 @@ export type TestPresetId =
   | 'phase4_betrayal'
   | 'arena_all'
   | 'h2_newMombasa'
+  | 'h2_scarab'
   | 'h2_deltaHalo'
   | 'h2_regret'
   | 'h2_gravemind'
   | 'h2_highCharity'
-  | 'h2_flood';
+  | 'h2_flood'
+  | 'h2_tartarus';
 
 export interface TestPreset {
   id: TestPresetId;
@@ -217,6 +219,25 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     passives: [{ id: 'fireRate', level: 1 }],
   },
   {
+    id: 'h2_scarab',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · SCARAB',
+    labelEn: 'HALO 2 · SCARAB',
+    tag: '07:18',
+    color: 0x58ff7a,
+    startSec: 72,
+    playerLevel: 7,
+    weapons: [
+      { id: 'ma5', level: 3 },
+      { id: 'grenade', level: 2 },
+      { id: 'blade', level: 1 },
+    ],
+    passives: [
+      { id: 'fireRate', level: 1 },
+      { id: 'speed', level: 1 },
+    ],
+  },
+  {
     id: 'h2_deltaHalo',
     campaignId: 'halo2',
     labelIt: 'HALO 2 · DELTA HALO',
@@ -324,6 +345,30 @@ export const TEST_PRESETS: readonly TestPreset[] = [
       { id: 'damage', level: 4 },
       { id: 'shield', level: 3 },
       { id: 'area', level: 3 },
+    ],
+  },
+  {
+    id: 'h2_tartarus',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · TARTARUS',
+    labelEn: 'HALO 2 · TARTARUS',
+    tag: '00:02 → BOSS',
+    color: 0xff7a52,
+    startSec: 508,
+    playerLevel: 32,
+    weapons: [
+      { id: 'ma5', level: 5, evolved: true },
+      { id: 'grenade', level: 5 },
+      { id: 'blade', level: 5, evolved: true },
+      { id: 'needler', level: 5, evolved: true },
+      { id: 'spartanLaser', level: 5, evolved: true },
+    ],
+    passives: [
+      { id: 'fireRate', level: 4 },
+      { id: 'damage', level: 4 },
+      { id: 'shield', level: 4 },
+      { id: 'area', level: 3 },
+      { id: 'speed', level: 3 },
     ],
   },
 ];

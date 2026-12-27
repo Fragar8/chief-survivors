@@ -2,9 +2,9 @@ import type { PhaseConfig } from '../balance';
 import type { CampaignConfig } from './types';
 
 /**
- * Seconda campagna: Halo 2 (in lavorazione). Nuova Mombasa, Delta Halo, Profeta del Rimpianto,
- * Gravemind, Grande Scisma su Alta Opera (High Charity) e invasione Flood.
- * Le tappe successive aggiungeranno lo Scarab, Tartarus e il finale definitivo.
+ * Seconda campagna: Halo 2 (in prova). Nuova Mombasa (con Scarab), Delta Halo, Profeta del Rimpianto,
+ * Gravemind, Grande Scisma su Alta Opera (High Charity), invasione Flood e scontro finale con Tartarus.
+ * Manca solo la tappa 6 (rifinitura finale e pubblicazione su main).
  */
 const PHASES: readonly PhaseConfig[] = [
   {
@@ -26,6 +26,8 @@ const PHASES: readonly PhaseConfig[] = [
     events: [
       { id: 'h2_radio_newMombasa', atSec: 4, type: 'radio', speaker: 'ai', radioKey: 'newMombasaIntro', durationMs: 4500 },
       { id: 'h2_radio_yanmee', atSec: 30, type: 'radio', speaker: 'ai', radioKey: 'newMombasaSwarm', durationMs: 4000 },
+      { id: 'h2_radio_scarab', atSec: 75, type: 'radio', speaker: 'alarm', radioKey: 'scarabIncoming', durationMs: 4200 },
+      { id: 'h2_scarab', atSec: 75, type: 'scarabPass' },
     ],
   },
   {
@@ -118,7 +120,7 @@ const PHASES: readonly PhaseConfig[] = [
     // Fase 6 (7:15 - 8:30): i Flood invadono Alta Opera — attaccano tutti e i Separatisti restano senza rinforzi
     key: 'highCharityFlood',
     startSec: 435,
-    endSec: Infinity,
+    endSec: 510,
     spawnPauseMs: 2500,
     transitionMs: 2500,
     hudColor: '#b5e853',
@@ -134,8 +136,22 @@ const PHASES: readonly PhaseConfig[] = [
     events: [
       { id: 'h2_rebels_stop', atSec: 435, type: 'rebelsStop' },
       { id: 'h2_radio_hc_flood', atSec: 436, type: 'radio', speaker: 'ai', radioKey: 'highCharityFloodArrive', durationMs: 4500 },
-      { id: 'h2_end', atSec: 510, type: 'missionEnd' },
     ],
+  },
+  {
+    // Fase 7 (8:30+): scontro finale contro Tartarus nella sala di controllo di Delta Halo
+    key: 'tartarus',
+    startSec: 510,
+    endSec: Infinity,
+    untilBoss: true,
+    spawnPauseMs: 0,
+    transitionMs: 2200,
+    hudColor: '#ff7a52',
+    floor: 'ruins',
+    atmosphere: { tintColor: 0x3a1812, tintAlpha: 0.16, fogColor: 0x1a0b09, fogAlpha: 0.42, particles: 'embers' },
+    spawning: { baseIntervalMs: 999999, minIntervalMs: 999999, batchStart: 0, batchEnd: 0, waveCount: 0 },
+    enemies: [],
+    events: [{ id: 'h2_tartarus', atSec: 510, type: 'tartarusArrive' }],
   },
 ];
 

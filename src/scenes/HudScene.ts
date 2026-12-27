@@ -92,6 +92,7 @@ const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; ta
   gravemind: { color: 0xa4d94e, hex: '#a4d94e', tagBg: 0x1d2b0b },
   rebel: { color: 0x5ce1ff, hex: '#5ce1ff', tagBg: 0x0b2d3b },
   regret: { color: 0xffcc4d, hex: '#ffcc4d', tagBg: 0x3a2a08 },
+  johnson: { color: 0x6dff8e, hex: '#6dff8e', tagBg: 0x0d361a },
 };
 
 /** Spazio in alto a destra occupato dal pulsante schermo intero #fs-btn (px CSS). */
@@ -579,15 +580,19 @@ export class HudScene extends Phaser.Scene {
       const bw = 440;
       const bh = 14;
       const ratio = Phaser.Math.Clamp(bossHp.hp / Math.max(1, bossHp.maxHp), 0, 1);
-      this.bossBarTitle.setText(bossHp.name);
+      const shielded = Boolean(bossHp.shielded);
+      const fillCol = shielded ? 0x4fd8ff : 0xff2e3d;
+      const shineCol = shielded ? 0xbef5ff : 0xff9aa2;
+      const borderCol = shielded ? 0x7ae8ff : 0xff5a4a;
+      this.bossBarTitle.setText(bossHp.name).setColor(shielded ? '#8ff0ff' : '#ff6a5a');
       this.bossBarFill.clear();
       this.bossBarFill.fillStyle(0x0a0408, 0.88);
       this.bossBarFill.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 4);
-      this.bossBarFill.fillStyle(0xff2e3d, 1);
+      this.bossBarFill.fillStyle(fillCol, 1);
       this.bossBarFill.fillRoundedRect(-bw / 2 + 2, -bh / 2 + 2, (bw - 4) * ratio, bh - 4, 3);
-      this.bossBarFill.fillStyle(0xff9aa2, 0.45);
+      this.bossBarFill.fillStyle(shineCol, 0.45);
       this.bossBarFill.fillRect(-bw / 2 + 2, -bh / 2 + 2, (bw - 4) * ratio, 3);
-      this.bossBarFill.lineStyle(1.5, 0xff5a4a, 0.92);
+      this.bossBarFill.lineStyle(1.5, borderCol, 0.92);
       this.bossBarFill.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 4);
       this.bossBarHpText.setText(`${bossHp.hp} / ${bossHp.maxHp}  (${Math.ceil(ratio * 100)}%)`);
     } else {
@@ -948,6 +953,8 @@ export class HudScene extends Phaser.Scene {
       const color =
         kind === 'custodianHostile'
           ? 0xff2e3d
+          : kind === 'tartarus'
+          ? (e.getData('invulnerable') ? 0x4fd8ff : 0xff7a52)
           : kind === 'regret'
           ? 0xffcc4d
           : kind === 'yanmee'
@@ -982,7 +989,9 @@ export class HudScene extends Phaser.Scene {
                               ? 0x4fd8ff
                               : 0xffa63b;
       const r =
-        kind === 'custodianHostile' || kind === 'regret'
+        kind === 'tartarus'
+          ? 6.0
+          : kind === 'custodianHostile' || kind === 'regret'
           ? 5.8
           : kind === 'hunter2' || kind === 'bruteHonorGuard' || kind === 'gravemindTendril'
             ? 5.5
@@ -1005,6 +1014,17 @@ export class HudScene extends Phaser.Scene {
       const dx = (ally.x - px) * k;
       const dy = (ally.y - py) * k;
       if (dx * dx + dy * dy <= (R - 3) * (R - 3)) this.addRadarDot(cx + dx, cy + dy, 3.4, 0xffffff, 0.95);
+    }
+    const johnsonZone = gs.tartarus?.getTargetZone();
+    if (johnsonZone) {
+      const zdx = (johnsonZone.x - px) * k;
+      const zdy = (johnsonZone.y - py) * k;
+      const zd = Math.hypot(zdx, zdy);
+      const clampD = Math.min(zd, R - 5);
+      const nx = zd > 0.01 ? (zdx / zd) * clampD : 0;
+      const ny = zd > 0.01 ? (zdy / zd) * clampD : 0;
+      const pulse = 0.65 + 0.35 * Math.sin(this.time.now / 140);
+      this.addRadarDot(cx + nx, cy + ny, 4.8 * (0.9 + 0.16 * pulse), 0x6dff8e, pulse);
     }
     for (const b of gs.worldDrops.getRadarBlips()) {
       const dx = (b.x - px) * k;
@@ -1681,14 +1701,14 @@ export class HudScene extends Phaser.Scene {
     const c = this.openStartPage('test', isIt ? 'AMBIENTI DI TEST (DEV)' : 'TEST PRESETS (DEV)');
     TEST_PRESETS.filter((p) => p.id !== 'normal').forEach((p, i) => {
       this.makeButton(c, {
-        x: GAME_W / 2 + ((i % 4) - 1.5) * 306,
-        y: 200 + Math.floor(i / 4) * 146,
-        w: 292,
-        h: 128,
+        x: GAME_W / 2 + ((i % 5) - 2) * 248,
+        y: 206 + Math.floor(i / 5) * 140,
+        w: 236,
+        h: 122,
         label: isIt ? p.labelIt : p.labelEn,
         sub: p.tag,
         color: p.color,
-        size: this.fs(17, 21),
+        size: this.fs(15, 19),
         onClick: () => this.dismissStart(p.id),
       });
     });
@@ -1719,15 +1739,16 @@ export class HudScene extends Phaser.Scene {
     );
     const feedbackText = this.addText(c, GAME_W / 2, 586, '', this.fs(16, 22), '#ffb627', { fontStyle: 'bold' });
 
-    const cardW = 560;
-    const cardH = 436;
-    const cardY = 346;
+    const cardW = 392;
+    const cardGap = 20;
+    const cardH = 446;
+    const cardY = 348;
     let initialFocusIdx = 0;
 
     CHARACTERS.forEach((ch, idx) => {
       const unlocked = isCharacterUnlocked(ch.id);
       const selected = unlocked && this.selectedCharacterId === ch.id;
-      const cx = GAME_W / 2 + (idx - (CHARACTERS.length - 1) / 2) * (cardW + 30);
+      const cx = GAME_W / 2 + (idx - (CHARACTERS.length - 1) / 2) * (cardW + cardGap);
       const card = this.add.container(cx, cardY);
       const bg = this.add.graphics();
       const drawCard = (hover: boolean) => {
@@ -1738,56 +1759,49 @@ export class HudScene extends Phaser.Scene {
         bg.lineStyle(selected ? 4 : 2, accent, selected || hover ? 1 : 0.55);
         bg.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 12);
         bg.fillStyle(accent, 0.12);
-        bg.fillCircle(-cardW / 2 + 104, -116, 78);
+        bg.fillCircle(0, -138, 58);
         bg.lineStyle(2, accent, 0.7);
-        bg.strokeCircle(-cardW / 2 + 104, -116, 78);
+        bg.strokeCircle(0, -138, 58);
       };
       drawCard(false);
       card.add(bg);
 
       const sKey = this.textures.exists(ch.spriteKey) ? ch.spriteKey : 'player';
       const srcImg = this.textures.get(sKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-      const portrait = this.add.image(-cardW / 2 + 104, -116, sKey).setScale(124 / srcImg.height);
+      const portrait = this.add.image(0, -138, sKey).setScale(102 / srcImg.height);
       if (!unlocked) portrait.setTint(0x111720).setAlpha(0.58);
       card.add(portrait);
 
       const info = t().characters[ch.id];
-      const tx = -cardW / 2 + 206;
-      const left = { align: 'left' };
       const badge = unlocked ? (selected ? t().roster.selectedBadge : t().roster.availableBadge) : t().roster.lockedBadge;
-      this.addText(card, tx, -166, badge, this.fs(15, 22), unlocked ? (selected ? GOLD_HEX : '#8fd6f0') : '#ff7b6b', {
-        align: 'left',
+      this.addText(card, 0, -64, badge, this.fs(14, 19), unlocked ? (selected ? GOLD_HEX : '#8fd6f0') : '#ff7b6b', {
         fontStyle: 'bold',
-      }).setOrigin(0, 0.5);
-      this.addText(card, tx, -120, info.name, this.fs(32, 38), unlocked ? ch.visorHex : '#8d98a5', {
-        align: 'left',
+      });
+      this.addText(card, 0, -34, info.name, this.fs(24, 30), unlocked ? ch.visorHex : '#8d98a5', {
         fontStyle: 'bold',
-      }).setOrigin(0, 0.5);
-      this.addText(card, tx, -78, info.title, this.fs(16, 22), unlocked ? '#9fd8ee' : '#8d98a5', left).setOrigin(0, 0.5);
+      });
+      this.addText(card, 0, -6, info.title, this.fs(14, 18), unlocked ? '#9fd8ee' : '#8d98a5');
 
-      const bx = -cardW / 2 + 24;
       this.addText(
         card,
-        bx,
-        -14,
+        0,
+        26,
         `${t().roster.startingWeapon}: ${getItemName(ch.startingWeapon)}`,
-        this.fs(16, 22),
+        this.fs(14, 18),
         unlocked ? GOLD_HEX : '#8d98a5',
-        left,
-      ).setOrigin(0, 0.5);
+      );
       this.addText(
         card,
-        bx,
-        18,
-        `HP ${ch.baseStats.maxHp}   ·   SHD ${ch.baseStats.maxShield}   ·   VEL ${Math.round(ch.baseStats.speedMul * 100)}%`,
-        this.fs(16, 22),
+        0,
+        54,
+        `HP ${ch.baseStats.maxHp} · SHD ${ch.baseStats.maxShield} · VEL ${Math.round(ch.baseStats.speedMul * 100)}% · CRIT ${Math.round((BALANCE.player.critChance + ch.baseStats.critChanceBonus) * 100)}%`,
+        this.fs(12, 16),
         unlocked ? '#cfefff' : '#8d98a5',
-        left,
-      ).setOrigin(0, 0.5);
-      this.addText(card, bx, 40, `${t().roster.perkLabel}: ${info.perk}`, this.fs(16, 22), unlocked ? '#b8dceb' : '#8d98a5', {
-        align: 'left',
-        wordWrap: { width: cardW - 48 },
-      }).setOrigin(0, 0);
+      );
+      this.addText(card, 0, 78, `${t().roster.perkLabel}: ${info.perk}`, this.fs(14, 18), unlocked ? '#b8dceb' : '#8d98a5', {
+        align: 'center',
+        wordWrap: { width: cardW - 34 },
+      }).setOrigin(0.5, 0);
 
       let activate: () => void;
       if (unlocked) {
@@ -1797,17 +1811,20 @@ export class HudScene extends Phaser.Scene {
           this.showCharacterSelectOverlay();
         };
       } else {
+        const reqCamp = ch.unlockRequirement?.campaignId;
+        const reqLabel = reqCamp === 'halo2' ? t().roster.unlockReqHalo2 : t().roster.unlockReqHalo1;
+        const toastLabel = reqCamp === 'halo2' ? t().roster.lockedToastHalo2 : t().roster.lockedToast;
         const reqText = this.addText(
           card,
           0,
-          180,
-          `${t().roster.requirementPrefix}: ${t().roster.unlockReqHalo1}`,
-          this.fs(16, 22),
+          186,
+          `${t().roster.requirementPrefix}: ${reqLabel}`,
+          this.fs(14, 18),
           '#ff9d94',
-          { fontStyle: 'bold', wordWrap: { width: cardW - 40 } },
+          { fontStyle: 'bold', wordWrap: { width: cardW - 30 } },
         );
         activate = () => {
-          feedbackText.setText(t().roster.lockedToast);
+          feedbackText.setText(toastLabel);
           this.tweens.killTweensOf(reqText);
           reqText.setScale(1.05);
           this.tweens.add({ targets: reqText, scale: 1, duration: 220, ease: 'Back.easeOut' });
@@ -2090,13 +2107,13 @@ export class HudScene extends Phaser.Scene {
       const i = slot++;
       return this.makeButton(c, {
         x: GAME_W / 2 + ((i % 5) - 2) * 248,
-        y: 142 + Math.floor(i / 5) * 106,
+        y: 132 + Math.floor(i / 5) * 102,
         w: 238,
-        h: 94,
+        h: 90,
         label,
         color,
         sub,
-        size: this.fs(14, 18),
+        size: this.fs(13, 17),
         onClick,
       });
     };
@@ -2139,6 +2156,13 @@ export class HudScene extends Phaser.Scene {
       setCharacterUnlockedForDev('arbiter', !isCharacterUnlocked('arbiter'));
       arbBtn.txt.setText(arbLabel());
       arbBtn.setColor(arbColor());
+    });
+    const jhnLabel = () => (isCharacterUnlocked('johnson') ? 'JOHNSON: ON' : 'JOHNSON: OFF');
+    const jhnColor = () => (isCharacterUnlocked('johnson') ? 0x6dff8e : 0x8090a0);
+    const jhnBtn = cell(jhnLabel(), jhnColor(), () => {
+      setCharacterUnlockedForDev('johnson', !isCharacterUnlocked('johnson'));
+      jhnBtn.txt.setText(jhnLabel());
+      jhnBtn.setColor(jhnColor());
     });
     cell(isIt ? 'VITTORIA TEST' : 'TEST VICTORY', 0x5dff7a, () => {
       this.closeTestMenu();

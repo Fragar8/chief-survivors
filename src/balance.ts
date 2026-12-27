@@ -3,12 +3,12 @@
  * Modifica i valori qui sotto per tarare difficoltà, nemici, fasi, atmosfera, drop,
  * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
-export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'newMombasa' | 'deltaHalo' | 'regret' | 'gravemind' | 'highCharity' | 'highCharityFlood';
+export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'newMombasa' | 'deltaHalo' | 'regret' | 'gravemind' | 'highCharity' | 'highCharityFlood' | 'tartarus';
 export type FloorKey = 'deck' | 'city' | 'ruins' | 'chamber' | 'citadel';
 /** Fazioni che si combattono tra loro (vedi `FactionSystem`). */
 export type FactionKey = 'loyalist' | 'flood';
 export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
-export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'regret' | 'rebel' | 'gravemind';
+export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'regret' | 'rebel' | 'gravemind' | 'johnson';
 export type RadioMessageKey =
   | 'landingPatrols'
   | 'resistanceElites'
@@ -19,6 +19,7 @@ export type RadioMessageKey =
   | 'reactorCritical'
   | 'newMombasaIntro'
   | 'newMombasaSwarm'
+  | 'scarabIncoming'
   | 'deltaHaloIntro'
   | 'regretArrive'
   | 'regretDefeated'
@@ -29,7 +30,10 @@ export type RadioMessageKey =
   | 'rebelsArrive'
   | 'highCharityFloodArrive'
   | 'rebelsLost'
-  | 'highCharityCleared';
+  | 'highCharityCleared'
+  | 'tartarusArrive'
+  | 'tartarusShieldDown'
+  | 'tartarusDefeated';
 
 export interface AtmosphereConfig {
   tintColor: number; // colore overlay a schermo intero
@@ -75,7 +79,7 @@ export interface PhaseEnemyEntry {
 export interface PhaseEventConfig {
   id: string;
   atSec: number;
-  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'regretArrive' | 'gravemindArrive' | 'rebelsArrive' | 'rebelsStop' | 'missionEnd';
+  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'regretArrive' | 'gravemindArrive' | 'rebelsArrive' | 'rebelsStop' | 'tartarusArrive' | 'scarabPass';
   kind?: EnemyTypeKey;
   speaker?: RadioSpeaker;
   radioKey?: RadioMessageKey;
@@ -121,7 +125,8 @@ export type EnemyTypeKey =
   | 'bruteHonorGuard'
   | 'hcFloodInfection'
   | 'floodBrute'
-  | 'gravemindTendril';
+  | 'gravemindTendril'
+  | 'tartarus';
 
 const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   grunt: {
@@ -288,7 +293,7 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   },
   regret: {
     tex: 'regret',
-    hp: 14000,
+    hp: 10500,
     speed: 135,
     damage: 16,
     xp: 40,
@@ -371,6 +376,21 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     color: 0xa4d94e,
     gemDropChance: 1,
     pickupDropChance: 1,
+    isCustomBoss: true,
+  },
+  tartarus: {
+    tex: 'tartarus',
+    hp: 56000,
+    speed: 128,
+    damage: 20,
+    xp: 80,
+    radius: 36,
+    displayH: 112,
+    color: 0xff7a52,
+    gemDropChance: 1,
+    pickupDropChance: 1,
+    chestDropChance: 1,
+    isMiniBoss: true,
     isCustomBoss: true,
   },
 };
@@ -527,6 +547,51 @@ export const BALANCE = {
     sporeDamage: 32,
   },
 
+  // ------------------------------------------------ Scarab (Halo 2)
+  scarab: {
+    passes: 2,
+    warnSec: 2.0,
+    pauseBetweenPassesMs: 2400,
+    laneHalfWidth: 86,
+    travelHalfSpan: 1180,
+    speed: 760,
+    displayH: 190,
+    bodyHalfLen: 130,
+    trampleHalfLen: 145,
+    trampleHalfWidth: 94,
+    playerDamage: 32,
+    stepShakeIntervalMs: 280,
+  },
+
+  // ------------------------------------------------ Tartarus (Halo 2)
+  tartarus: {
+    spawnDist: 280,
+    zoneRadius: 130,
+    zoneHoldMs: 1500,
+    zoneMinDist: 260,
+    zoneMaxDist: 340,
+    zoneRelocatePlayerDist: 660,
+    zoneIdleRelocateMs: 18000,
+    vulnerableMs: 7000,
+    staggerMs: 900,
+    enrageHpRatio: 0.5,
+    enrageSpeedMul: 1.15,
+    attackCooldownMs: 2200,
+    chargeWarnSec: 0.9,
+    secondChargeWarnSec: 0.68,
+    chargeDurationSec: 0.62,
+    chargeSpeed: 540,
+    chargeLength: 420,
+    chargeHalfWidth: 40,
+    chargeDamage: 24,
+    chargeRecoveryMs: 750,
+    slamRange: 210,
+    slamWarnSec: 0.95,
+    slamRadius: 175,
+    slamDamage: 28,
+    slamRecoveryMs: 650,
+  },
+
   // ------------------------------------------ Guerra tra fazioni (Halo 2)
   factions: {
     maxAllies: 6,
@@ -541,7 +606,6 @@ export const BALANCE = {
     allySightRadius: 340,
     tickMs: 250,
     activeRadius: 800,
-    foeSightRadius: 260,
     contactMargin: 26,
     allyDamageTakenMul: 0.5,
     factionDamageMul: 2.2,

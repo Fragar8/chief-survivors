@@ -348,7 +348,7 @@ export class ExtraWeapons {
       if (d2 > r2) continue;
       const kind = e.texture.key;
       const prio =
-        kind === 'custodianHostile' || kind === 'regret'
+        kind === 'custodianHostile' || kind === 'regret' || kind === 'tartarus'
           ? 6
           : kind === 'hunter2' || kind === 'bruteHonorGuard' || kind === 'gravemindTendril'
             ? 5

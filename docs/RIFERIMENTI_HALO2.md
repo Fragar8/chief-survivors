@@ -11,14 +11,14 @@ dialoghi, atmosfere e sprite pixel-art dedicati in `public/assets/`.
 | Tempo | Momento di Halo 2 | Chiave / Sistema | Stato |
 |---|---|---|---|
 | 0:00 | Nuova Mombasa (Yanme'e) | `newMombasa` / `yanmee.png` | Fatta |
-| circa 1:15 | Scarab in *Metropolis* | Scarab (tappa 5) | Da fare |
+| circa 1:15 | Scarab in *Metropolis* | `scarabPass` / `ScarabSystem.ts` | Fatta |
 | 2:00 | Delta Halo (Installazione 05) | `deltaHalo` | Fatta |
 | 4:15 | Profeta del Rimpianto | `regret` / `RegretSystem.ts` / `regret.png` | Fatta |
 | 5:15 | Gravemind | `gravemind` / `GravemindSystem.ts` / `gravemind.png` | Fatta |
 | 6:00 | Grande Scisma su Alta Opera | `highCharity` / `FactionSystem.ts` / `brute2.png`, `brute_honor_guard.png`, `elite_rebel.png` | Fatta |
 | 7:15 | I Flood invadono Alta Opera | `highCharityFlood` / `flood_brute.png`, `flood2.png` | Fatta |
-| 8:30 | Tartarus | `TartarusSystem.ts` (tappa 4) | Da fare |
-| Premio | Sergente Johnson | `characters.ts` (tappa 4) | Da fare |
+| 8:30 | Tartarus | `tartarus` / `TartarusSystem.ts` / `tartarus.png` | Fatta |
+| Premio | Sergente Johnson | `characters.ts` (`johnson`) | Fatta (sblocco attivo alla tappa 6) |
 
 ## Fasi implementate
 
@@ -49,13 +49,14 @@ attacca sia il giocatore sia i Brute lealisti e gli Elite Separatisti.
 
 ## Fasi pianificate
 
-### 7. Tartarus (tappa 4)
-Boss finale con il Pugno di Rukt e scudo impenetrabile che il **Sergente Johnson** abbatte dalla distanza
-quando il giocatore attira il boss nella zona bersaglio.
+### 7. Tartarus (`tartarus`)
+Boss finale con il Pugno di Rukt e scudo impenetrabile (`invulnerable: true`) che il **Sergente Johnson**
+abbatte dalla distanza con un colpo di Beam Rifle quando il giocatore attira il boss nella zona verde.
 
-### 8. Scarab (tappa 5)
-Uno Scarab Covenant attraversa le strade di Nuova Mombasa due volte su una corsia segnalata in anticipo,
-travolgendo sia i nemici sia il giocatore.
+### 8. Scarab (`scarabPass`)
+Uno Scarab Covenant attraversa le strade di Nuova Mombasa due volte su una corsia segnalata `2s` prima,
+travolgendo sia i nemici normali sia il giocatore (indistruttibile).
 
-### 9. Sergente Johnson (tappa 4)
-Personaggio giocabile sbloccato completando la campagna Halo 2, equipaggiato con fucile di precisione.
+### 9. Sergente Johnson (`johnson`)
+Personaggio giocabile sbloccabile completando la campagna Halo 2 (attivo al passaggio a `playable`),
+equipaggiato con il fucile di precisione SRS99.

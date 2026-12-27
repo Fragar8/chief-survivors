@@ -16,10 +16,11 @@ interface Ally {
 }
 
 /**
- * Guerra tra fazioni su Alta Opera (High Charity): gli Elite Separatisti combattono con il giocatore,
- * mentre Brute Lealisti (`loyalist`) e Flood (`flood`) si attaccano a vicenda. Bersagli e danni si
- * ricalcolano ogni `tickMs`, non a ogni frame, e solo per i nemici vicini. I colpi tra fazioni non
- * contano come uccisioni.
+ * Guerra tra fazioni su Alta Opera (High Charity): gli Elite Separatisti intercettano e combattono
+ * i nemici accanto al giocatore, mentre Brute Lealisti (`loyalist`) e Flood (`flood`) continuano
+ * sempre ad avanzare verso il giocatore scontrandosi tra loro e con gli alleati lungo il tragitto.
+ * Bersagli e danni si ricalcolano ogni `tickMs`, non a ogni frame, e solo per i nemici vicini.
+ * I colpi tra fazioni non contano come uccisioni.
  */
 export class FactionSystem {
   private scene: GameScene;
@@ -49,6 +50,13 @@ export class FactionSystem {
 
   stopReinforcements(): void {
     this.reinforcing = false;
+  }
+
+  clearAllies(): void {
+    this.reinforcing = false;
+    for (const a of this.allies) a.sprite.destroy();
+    this.allies = [];
+    this.hpGfx.clear();
   }
 
   hideOnEnd(): void {
@@ -92,10 +100,7 @@ export class FactionSystem {
       const e = obj as Sprite;
       if (!e.active) continue;
       const faction = this.defOf(e).faction;
-      if ((e.x - px) ** 2 + (e.y - py) ** 2 > cfg.activeRadius ** 2) {
-        if (faction) e.setData('foe', null);
-        continue;
-      }
+      if ((e.x - px) ** 2 + (e.y - py) ** 2 > cfg.activeRadius ** 2) continue;
       near.push(e);
       if (faction) byFaction[faction].push(e);
     }
@@ -109,25 +114,26 @@ export class FactionSystem {
       const rivals = byFaction[faction === 'loyalist' ? 'flood' : 'loyalist'];
       for (const e of byFaction[faction]) {
         const def = this.defOf(e);
-        // Il giocatore resta il bersaglio principale: un rivale conta solo se è nettamente più vicino
-        const sight = Math.min(cfg.foeSightRadius, Math.hypot(e.x - px, e.y - py) * 0.8);
-        const rival = this.nearest(rivals, e.x, e.y, sight);
-        let foe: { x: number; y: number } | null = rival;
-        let bestD = rival ? Math.hypot(rival.x - e.x, rival.y - e.y) : sight;
-        let allyFoe: Ally | null = null;
+        // I nemici avanzano sempre verso il giocatore, ma scambiano danni in mischia con gli alleati e i rivali che incrociano
+        let closestAlly: Ally | null = null;
+        let closestAllyD = def.radius + cfg.contactMargin;
         for (const ally of this.allies) {
           const d = Math.hypot(ally.sprite.x - e.x, ally.sprite.y - e.y);
-          if (d < bestD) {
-            bestD = d;
-            allyFoe = ally;
-            foe = ally.sprite;
+          if (d <= closestAllyD) {
+            closestAllyD = d;
+            closestAlly = ally;
           }
         }
-        e.setData('foe', foe);
-        if (allyFoe) {
-          if (bestD <= def.radius + cfg.contactMargin) allyFoe.hp -= def.damage * cfg.allyDamageTakenMul;
-        } else if (rival && bestD <= def.radius + this.defOf(rival).radius + cfg.contactMargin) {
-          hits.push([rival, def.damage * cfg.factionDamageMul]);
+        if (closestAlly) {
+          closestAlly.hp -= def.damage * cfg.allyDamageTakenMul;
+          continue;
+        }
+        const rival = this.nearest(rivals, e.x, e.y, def.radius + cfg.contactMargin + 36);
+        if (rival) {
+          const d = Math.hypot(rival.x - e.x, rival.y - e.y);
+          if (d <= def.radius + this.defOf(rival).radius + cfg.contactMargin) {
+            hits.push([rival, def.damage * cfg.factionDamageMul]);
+          }
         }
       }
     }

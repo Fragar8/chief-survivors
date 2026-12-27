@@ -43,6 +43,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('bruteHonorGuard', 'assets/brute_honor_guard.png');
     this.load.image('rebelElite', 'assets/elite_rebel.png');
     this.load.image('floodBrute', 'assets/flood_brute.png');
+    this.load.image('tartarus', 'assets/tartarus.png');
+    this.load.image('johnson', 'assets/johnson.png');
+    this.load.image('scarab', 'assets/scarab.png');
   }
 
   create(): void {
@@ -342,6 +345,106 @@ export class BootScene extends Phaser.Scene {
     fallbackSprite('rebelElite', 56, 60, 0x5ce1ff);
     fallbackSprite('yanmee', 48, 40, 0x5fa85c);
     fallbackSprite('regret', 96, 112, 0xffcc4d);
+    fallbackSprite('tartarus', 108, 120, 0xff7a52);
+    // Sergente Johnson procedurale (sostituibile caricando public/assets/johnson.png)
+    placeholder('johnson', 84, 96, (g) => {
+      // Stivali e gambe verde oliva
+      g.fillStyle(0x283622, 1);
+      g.fillRect(22, 68, 14, 24);
+      g.fillRect(42, 68, 14, 24);
+      g.fillStyle(0x161a14, 1);
+      g.fillRect(20, 86, 18, 8);
+      g.fillRect(40, 86, 18, 8);
+      // Corazza UNSC Marine
+      g.fillStyle(0x475e34, 1);
+      g.fillRoundedRect(18, 36, 42, 34, 6);
+      g.fillStyle(0x5e7a44, 1);
+      g.fillRect(22, 40, 34, 16);
+      g.lineStyle(2, 0x161a14, 1);
+      g.strokeRoundedRect(18, 36, 42, 34, 6);
+      // Spallacci
+      g.fillStyle(0x5e7a44, 1);
+      g.fillRoundedRect(12, 36, 14, 16, 4);
+      g.fillRoundedRect(52, 36, 14, 16, 4);
+      // Testa e cappello Marine + sigaro
+      g.fillStyle(0x8c5a3c, 1);
+      g.fillCircle(39, 25, 13);
+      g.fillStyle(0x3a4d2b, 1);
+      g.fillRoundedRect(24, 9, 30, 12, 4);
+      g.fillRect(24, 18, 38, 4);
+      g.fillStyle(0x161a14, 1);
+      g.fillRect(36, 22, 3, 3);
+      g.fillRect(44, 22, 3, 3);
+      g.fillStyle(0x5c361e, 1);
+      g.fillRect(46, 30, 10, 3);
+      g.fillStyle(0xff8430, 1);
+      g.fillRect(55, 30, 3, 3);
+      // Fucile di precisione SRS99
+      g.fillStyle(0x2d353b, 1);
+      g.fillRect(20, 48, 60, 7);
+      g.fillStyle(0x7d8f99, 1);
+      g.fillRect(34, 46, 26, 4);
+      g.fillStyle(0x50616b, 1);
+      g.fillRect(38, 41, 14, 5);
+      g.fillStyle(0x6dff8e, 0.9);
+      g.fillRect(51, 42, 2, 3);
+      g.fillStyle(0x161a14, 1);
+      g.fillRect(76, 49, 6, 4);
+    });
+    // Scarab Covenant Type-47 procedurale (sostituibile caricando public/assets/scarab.png)
+    placeholder('scarab', 280, 176, (g) => {
+      // Zampe meccaniche articolate (4 zampe corazzate blu/viola Covenant con giunti azzurri)
+      const drawLeg = (pts: number[], jx: number, jy: number) => {
+        g.fillStyle(0x283260, 1);
+        this.poly(g, pts);
+        g.lineStyle(3, 0x101324, 1);
+        this.poly(g, pts, true);
+        g.fillStyle(0x4fd8ff, 0.9);
+        g.fillCircle(jx, jy, 6);
+      };
+      drawLeg([84, 52, 58, 12, 32, 16, 42, 38, 66, 62], 58, 18);
+      drawLeg([84, 124, 58, 164, 32, 160, 42, 138, 66, 114], 58, 158);
+      drawLeg([178, 48, 212, 10, 240, 22, 224, 42, 194, 62], 210, 18);
+      drawLeg([178, 128, 212, 166, 240, 154, 224, 134, 194, 114], 210, 158);
+
+      // Carapace principale corazzato (a strati, rivolto a destra)
+      g.fillStyle(0x232d5e, 1);
+      this.poly(g, [34, 62, 80, 38, 188, 36, 246, 56, 246, 120, 188, 140, 80, 138, 34, 114]);
+      g.lineStyle(3, 0x101324, 1);
+      this.poly(g, [34, 62, 80, 38, 188, 36, 246, 56, 246, 120, 188, 140, 80, 138, 34, 114], true);
+
+      // Placche superiori e riflessi metallici
+      g.fillStyle(0x3b4a8c, 1);
+      this.poly(g, [60, 66, 98, 48, 182, 48, 226, 64, 226, 112, 182, 128, 98, 128, 60, 110]);
+      g.fillStyle(0x5b6db8, 1);
+      this.poly(g, [90, 68, 124, 56, 178, 56, 200, 72, 200, 104, 178, 120, 124, 120, 90, 108]);
+      g.lineStyle(2, 0x9cb4ff, 0.7);
+      this.poly(g, [90, 68, 124, 56, 178, 56, 200, 72, 200, 104, 178, 120, 124, 120, 90, 108], true);
+
+      // Prese del nucleo energetico posteriore (verde al plasma)
+      g.fillStyle(0x142419, 1);
+      g.fillRoundedRect(46, 70, 36, 36, 6);
+      g.fillStyle(0x58ff7a, 0.9);
+      g.fillRect(52, 76, 10, 24);
+      g.fillRect(66, 76, 10, 24);
+      g.fillStyle(0xe0ffe8, 0.9);
+      g.fillRect(54, 80, 4, 16);
+      g.fillRect(68, 80, 4, 16);
+
+      // Mandibole anteriori + cannone Focus al plasma verde
+      g.fillStyle(0x323f7a, 1);
+      this.poly(g, [222, 48, 274, 58, 266, 78, 220, 72]);
+      this.poly(g, [222, 128, 274, 118, 266, 98, 220, 104]);
+      g.lineStyle(3, 0x101324, 1);
+      this.poly(g, [222, 48, 274, 58, 266, 78, 220, 72], true);
+      this.poly(g, [222, 128, 274, 118, 266, 98, 220, 104], true);
+      g.fillStyle(0x183d22, 1);
+      g.fillCircle(238, 88, 18);
+      g.fillStyle(0x58ff7a, 1);
+      g.fillCircle(240, 88, 13);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(243, 88, 6);
+    });
   }
   private makeProjectiles(): void {
     this.tex('bullet', 26, 6, (g) => {
