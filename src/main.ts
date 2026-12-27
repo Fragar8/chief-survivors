@@ -35,6 +35,8 @@ const game = new Phaser.Game({
     width: GAME_W,
     height: GAME_H,
   },
+  // Senza, i tocchi sulle finestre e sui pulsanti HTML premono anche i pulsanti del gioco che stanno sotto
+  input: { windowEvents: false },
   scene: [BootScene, GameScene, HudScene],
 });
 

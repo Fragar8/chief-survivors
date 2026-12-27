@@ -49,7 +49,7 @@ export function openInstallModal(): void {
     if (el) el.textContent = text;
   };
   setText('install-title', txt.title);
-  setText('install-desc', txt.desc);
+  setText('install-desc', shouldUseMobileLayout() ? txt.desc : txt.descDesktop);
   setText('install-note', isAppleMobile() ? txt.iosSaveNote : '');
   const list = installPrompt ? [] : isAppleMobile() ? txt.iosSteps : txt.otherSteps;
   steps.replaceChildren(
