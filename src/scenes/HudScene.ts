@@ -93,6 +93,8 @@ const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; ta
   rebel: { color: 0x5ce1ff, hex: '#5ce1ff', tagBg: 0x0b2d3b },
   regret: { color: 0xffcc4d, hex: '#ffcc4d', tagBg: 0x3a2a08 },
   johnson: { color: 0x6dff8e, hex: '#6dff8e', tagBg: 0x0d361a },
+  hood: { color: 0xffd35a, hex: '#ffd35a', tagBg: 0x3b2d0a },
+  chief: { color: 0x5dff7a, hex: '#5dff7a', tagBg: 0x0b3316 },
 };
 
 /** Spazio in alto a destra occupato dal pulsante schermo intero #fs-btn (px CSS). */
@@ -1025,6 +1027,17 @@ export class HudScene extends Phaser.Scene {
       const ny = zd > 0.01 ? (zdy / zd) * clampD : 0;
       const pulse = 0.65 + 0.35 * Math.sin(this.time.now / 140);
       this.addRadarDot(cx + nx, cy + ny, 4.8 * (0.9 + 0.16 * pulse), 0x6dff8e, pulse);
+    }
+    const cairoTarget = gs.cairoBomb?.getRadarTarget();
+    if (cairoTarget) {
+      const cdx = (cairoTarget.x - px) * k;
+      const cdy = (cairoTarget.y - py) * k;
+      const cd = Math.hypot(cdx, cdy);
+      const clampD = Math.min(cd, R - 5);
+      const nx = cd > 0.01 ? (cdx / cd) * clampD : 0;
+      const ny = cd > 0.01 ? (cdy / cd) * clampD : 0;
+      const pulse = 0.65 + 0.35 * Math.sin(this.time.now / 130);
+      this.addRadarDot(cx + nx, cy + ny, 4.8 * (0.9 + 0.16 * pulse), cairoTarget.color, pulse);
     }
     for (const b of gs.worldDrops.getRadarBlips()) {
       const dx = (b.x - px) * k;
@@ -2106,14 +2119,14 @@ export class HudScene extends Phaser.Scene {
     const cell = (label: string, color: number, onClick: () => void, sub?: string) => {
       const i = slot++;
       return this.makeButton(c, {
-        x: GAME_W / 2 + ((i % 5) - 2) * 248,
-        y: 132 + Math.floor(i / 5) * 102,
-        w: 238,
+        x: GAME_W / 2 + ((i % 6) - 2.5) * 208,
+        y: 132 + Math.floor(i / 6) * 102,
+        w: 200,
         h: 90,
         label,
         color,
         sub,
-        size: this.fs(13, 17),
+        size: this.fs(12, 16),
         onClick,
       });
     };

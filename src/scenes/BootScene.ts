@@ -46,6 +46,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('tartarus', 'assets/tartarus.png');
     this.load.image('johnson', 'assets/johnson.png');
     this.load.image('scarab', 'assets/scarab.png');
+    this.load.image('cairoBomb', 'assets/cairo_bomb.png');
   }
 
   create(): void {
@@ -620,6 +621,78 @@ export class BootScene extends Phaser.Scene {
       g.fillCircle(240, 88, 13);
       g.fillStyle(0xffffff, 0.95);
       g.fillCircle(243, 88, 6);
+    });
+
+    // Stazione Cairo: ponte orbitale UNSC pulito con oblò sullo spazio e la Terra
+    placeholder('floorCairo', 128, 128, (g) => {
+      g.fillStyle(0x101a24);
+      g.fillRect(0, 0, 128, 128);
+      const plates = [
+        [3, 3, 59, 59],
+        [66, 3, 59, 59],
+        [3, 66, 59, 59],
+        [66, 66, 59, 59],
+      ];
+      for (const [x, y, w, h] of plates) {
+        g.fillStyle(0x182534);
+        g.fillRect(x, y, w, h);
+        g.fillStyle(0x1f3042);
+        g.fillRect(x + 4, y + 4, w - 8, h - 8);
+        g.lineStyle(1, 0x2f455e, 1);
+        g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      }
+      g.fillStyle(0x7ce6ff, 0.36);
+      g.fillRect(62, 22, 4, 16);
+      g.fillRect(22, 62, 16, 4);
+    });
+    placeholder('floorCairoBig', 512, 512, (g) => {
+      // Striscia oblò orbitale con stelle e curvatura azzurra della Terra
+      g.fillStyle(0x03060d, 0.96);
+      g.fillRect(0, 0, 512, 84);
+      g.fillStyle(0x2c8cff, 0.16);
+      g.fillEllipse(256, 118, 560, 120);
+      g.fillStyle(0x6ec8ff, 0.22);
+      g.fillEllipse(256, 108, 520, 74);
+      g.fillStyle(0xffffff, 0.85);
+      for (let i = 0; i < 18; i++) {
+        g.fillCircle((i * 67 + 19) % 500, (i * 23 + 9) % 62, i % 4 === 0 ? 1.8 : 1.0);
+      }
+      g.lineStyle(4, 0x3b5978, 0.95);
+      g.lineBetween(0, 84, 512, 84);
+      // Marcature hangar UNSC
+      g.fillStyle(0x7ce6ff, 0.1);
+      g.fillRect(0, 290, 512, 12);
+      g.fillStyle(0xffc83b, 0.14);
+      for (let x = 24; x < 512; x += 96) g.fillRect(x, 316, 48, 5);
+      g.lineStyle(2, 0x3a5d80, 0.45);
+      g.strokeRect(180, 160, 152, 92);
+    });
+
+    // Bomba antimateria Covenant (sostituibile caricando public/assets/cairo_bomb.png)
+    placeholder('cairoBomb', 72, 96, (g) => {
+      g.fillStyle(0xd96bff, 0.16);
+      g.fillEllipse(36, 48, 66, 86);
+      // Alette stabilizzatrici
+      g.fillStyle(0x2b1e42, 1);
+      this.poly(g, [10, 60, 24, 48, 22, 82, 8, 86]);
+      this.poly(g, [62, 60, 48, 48, 50, 82, 64, 86]);
+      // Involucro viola/argento Covenant
+      g.fillStyle(0x4b2f7a, 1);
+      this.poly(g, [36, 6, 56, 26, 56, 70, 36, 90, 16, 70, 16, 26]);
+      g.fillStyle(0x8fa2bd, 1);
+      this.poly(g, [36, 12, 49, 28, 49, 68, 36, 84, 23, 68, 23, 28]);
+      g.lineStyle(2.5, 0x160c26, 1);
+      this.poly(g, [36, 6, 56, 26, 56, 70, 36, 90, 16, 70, 16, 26], true);
+      // Nucleo antimateria luminoso
+      g.fillStyle(0x0c081a, 1);
+      g.fillCircle(36, 48, 13);
+      g.fillStyle(0x4fd8ff, 0.95);
+      g.fillCircle(36, 48, 9);
+      g.fillStyle(0xd96bff, 0.9);
+      g.fillRect(20, 32, 32, 4);
+      g.fillRect(20, 60, 32, 4);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(36, 48, 4);
     });
   }
   private makeProjectiles(): void {

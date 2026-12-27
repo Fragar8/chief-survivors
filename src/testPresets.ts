@@ -15,6 +15,7 @@ export type TestPresetId =
   | 'phase3_flood'
   | 'phase4_betrayal'
   | 'arena_all'
+  | 'h2_cairo'
   | 'h2_newMombasa'
   | 'h2_scarab'
   | 'h2_deltaHalo'
@@ -204,13 +205,25 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     ],
   },
   {
+    id: 'h2_cairo',
+    campaignId: 'halo2',
+    labelIt: 'HALO 2 · CAIRO',
+    labelEn: 'HALO 2 · CAIRO',
+    tag: '07:54',
+    color: 0x7ce6ff,
+    startSec: 26,
+    playerLevel: 2,
+    weapons: [{ id: 'ma5', level: 2 }],
+    passives: [],
+  },
+  {
     id: 'h2_newMombasa',
     campaignId: 'halo2',
     labelIt: 'HALO 2 · NUOVA MOMBASA',
     labelEn: 'HALO 2 · NEW MOMBASA',
-    tag: '07:47',
+    tag: '07:18',
     color: 0xffb46b,
-    startSec: 28,
+    startSec: 62,
     playerLevel: 3,
     weapons: [
       { id: 'ma5', level: 2 },
@@ -223,9 +236,9 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · SCARAB',
     labelEn: 'HALO 2 · SCARAB',
-    tag: '07:03',
+    tag: '06:28',
     color: 0x58ff7a,
-    startSec: 72,
+    startSec: 112,
     playerLevel: 7,
     weapons: [
       { id: 'ma5', level: 3 },
@@ -242,9 +255,9 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · DELTA HALO',
     labelEn: 'HALO 2 · DELTA HALO',
-    tag: '06:17',
+    tag: '05:52',
     color: 0x8ff0c8,
-    startSec: 118,
+    startSec: 148,
     playerLevel: 11,
     weapons: [
       { id: 'ma5', level: 5 },
@@ -262,9 +275,9 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · RIMPIANTO',
     labelEn: 'HALO 2 · REGRET',
-    tag: '04:03 → BOSS',
+    tag: '03:58 → BOSS',
     color: 0xffcc4d,
-    startSec: 252,
+    startSec: 262,
     playerLevel: 21,
     weapons: [
       { id: 'ma5', level: 5, evolved: true },
@@ -284,9 +297,9 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · GRAVEMIND',
     labelEn: 'HALO 2 · GRAVEMIND',
-    tag: '03:00',
+    tag: '02:55',
     color: 0xa4d94e,
-    startSec: 315,
+    startSec: 325,
     playerLevel: 22,
     weapons: [
       { id: 'ma5', level: 5, evolved: true },
@@ -306,9 +319,9 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · ALTA OPERA',
     labelEn: 'HALO 2 · HIGH CHARITY',
-    tag: '02:15',
+    tag: '02:10',
     color: 0xb99cff,
-    startSec: 360,
+    startSec: 370,
     playerLevel: 24,
     weapons: [
       { id: 'ma5', level: 5, evolved: true },
@@ -329,9 +342,9 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     campaignId: 'halo2',
     labelIt: 'HALO 2 · FLOOD HC',
     labelEn: 'HALO 2 · HC FLOOD',
-    tag: '01:05',
+    tag: '01:04',
     color: 0xb5e853,
-    startSec: 430,
+    startSec: 436,
     playerLevel: 29,
     weapons: [
       { id: 'ma5', level: 5, evolved: true },
@@ -354,7 +367,7 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     labelEn: 'HALO 2 · TARTARUS',
     tag: '00:02 → BOSS',
     color: 0xff7a52,
-    startSec: 493,
+    startSec: 498,
     playerLevel: 32,
     weapons: [
       { id: 'ma5', level: 5, evolved: true },

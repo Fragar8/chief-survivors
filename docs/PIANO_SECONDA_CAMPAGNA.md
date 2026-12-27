@@ -6,7 +6,7 @@ Questo file contiene solo ciò che resta da fare.
 
 | Tappa | Contenuto | Stato |
 |---|---|---|
-| 1 | Nuova Mombasa, Delta Halo, Profeta del Rimpianto | Su `dev` |
+| 1 | Stazione Cairo (Bomba), Nuova Mombasa, Delta Halo, Profeta del Rimpianto | Su `dev` |
 | 2 | Grande Scisma su Alta Opera: Elite Separatisti, Brute e Flood | Su `dev` |
 | 3 | Prova della Gravemind | Su `dev` |
 | 4 | Tartarus (boss finale), finale vero e Sergente Johnson | Su `dev` |

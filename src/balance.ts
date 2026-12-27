@@ -3,12 +3,12 @@
  * Modifica i valori qui sotto per tarare difficoltà, nemici, fasi, atmosfera, drop,
  * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
-export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'newMombasa' | 'deltaHalo' | 'regret' | 'gravemind' | 'highCharity' | 'highCharityFlood' | 'tartarus';
-export type FloorKey = 'haloRing' | 'deck' | 'deckFlood' | 'autumn' | 'city' | 'ruins' | 'chamber' | 'citadel';
+export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'cairo' | 'newMombasa' | 'deltaHalo' | 'regret' | 'gravemind' | 'highCharity' | 'highCharityFlood' | 'tartarus';
+export type FloorKey = 'haloRing' | 'deck' | 'deckFlood' | 'autumn' | 'cairo' | 'city' | 'ruins' | 'chamber' | 'citadel';
 /** Fazioni che si combattono tra loro (vedi `FactionSystem`). */
 export type FactionKey = 'loyalist' | 'flood';
 export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
-export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'regret' | 'rebel' | 'gravemind' | 'johnson';
+export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'regret' | 'rebel' | 'gravemind' | 'johnson' | 'hood' | 'chief';
 export type RadioMessageKey =
   | 'landingPatrols'
   | 'resistanceElites'
@@ -17,6 +17,10 @@ export type RadioMessageKey =
   | 'betrayalAi'
   | 'betrayalCustodian'
   | 'reactorCritical'
+  | 'cairoIntro'
+  | 'cairoBombAlert'
+  | 'cairoHoodAsk'
+  | 'cairoChiefBomb'
   | 'newMombasaIntro'
   | 'newMombasaSwarm'
   | 'scarabIncoming'
@@ -79,7 +83,7 @@ export interface PhaseEnemyEntry {
 export interface PhaseEventConfig {
   id: string;
   atSec: number;
-  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'regretArrive' | 'gravemindArrive' | 'rebelsArrive' | 'rebelsStop' | 'tartarusArrive' | 'scarabPass';
+  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'cairoBombArrive' | 'regretArrive' | 'gravemindArrive' | 'rebelsArrive' | 'rebelsStop' | 'tartarusArrive' | 'scarabPass';
   kind?: EnemyTypeKey;
   speaker?: RadioSpeaker;
   radioKey?: RadioMessageKey;
@@ -550,6 +554,18 @@ export const BALANCE = {
     sporeGapRad: 1.35,
     sporeGapMaxOffset: 1.3,
     sporeDamage: 32,
+  },
+
+  // ----------------------------------------- Stazione Cairo · Bomba (Halo 2)
+  cairoBomb: {
+    spawnDist: 240,
+    pickupRadius: 68,
+    airlockDist: 420,
+    airlockRadius: 110,
+    holdMs: 1500,
+    relocatePickupDist: 850,
+    relocateAirlockDist: 900,
+    launchDurationSec: 0.95,
   },
 
   // ------------------------------------------------ Scarab (Halo 2)

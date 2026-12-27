@@ -45,6 +45,7 @@ import { RegretSystem } from '../systems/RegretSystem';
 import { GravemindSystem } from '../systems/GravemindSystem';
 import { TartarusSystem } from '../systems/TartarusSystem';
 import { ScarabSystem } from '../systems/ScarabSystem';
+import { CairoBombSystem } from '../systems/CairoBombSystem';
 import { FactionSystem } from '../systems/FactionSystem';
 import { EscapeSystem } from '../systems/EscapeSystem';
 import type { HudScene } from './HudScene';
@@ -122,6 +123,7 @@ const FLOOR_TEXTURES: Record<FloorKey, { small: string; big: string }> = {
   deck: { small: 'tile', big: 'tileBig' },
   deckFlood: { small: 'floorDeckFlood', big: 'floorDeckFloodBig' },
   autumn: { small: 'floorAutumn', big: 'floorAutumnBig' },
+  cairo: { small: 'floorCairo', big: 'floorCairoBig' },
   city: { small: 'floorCity', big: 'floorCityBig' },
   ruins: { small: 'floorRuins', big: 'floorRuinsBig' },
   chamber: { small: 'floorChamber', big: 'floorChamberBig' },
@@ -166,6 +168,7 @@ export class GameScene extends Phaser.Scene {
   gravemind!: GravemindSystem;
   tartarus!: TartarusSystem;
   scarab!: ScarabSystem;
+  cairoBomb!: CairoBombSystem;
   factions!: FactionSystem;
   escape!: EscapeSystem;
   private miniBossHpGfx!: Phaser.GameObjects.Graphics;
@@ -464,6 +467,7 @@ export class GameScene extends Phaser.Scene {
     this.gravemind = new GravemindSystem(this);
     this.tartarus = new TartarusSystem(this);
     this.scarab = new ScarabSystem(this);
+    this.cairoBomb = new CairoBombSystem(this);
     this.factions = new FactionSystem(this);
     this.escape = new EscapeSystem(this);
     this.miniBossHpGfx = this.add.graphics().setDepth(15);
@@ -715,6 +719,8 @@ export class GameScene extends Phaser.Scene {
   getBossHealth(): { hp: number; maxHp: number; name: string; shielded?: boolean } | null {
     const custodian = this.custodian?.getBossHealth();
     if (custodian) return { ...custodian, name: t().hud.custodianBossName };
+    const cairoObj = this.cairoBomb?.getObjectiveBar();
+    if (cairoObj) return cairoObj;
     const regret = this.regret?.getBossHealth();
     if (regret) return { ...regret, name: this.regret.getName() };
     const gravemind = this.gravemind?.getBossHealth();
@@ -760,6 +766,7 @@ export class GameScene extends Phaser.Scene {
     this.gravemind.update(dt, dms);
     this.tartarus.update(dt, dms);
     this.scarab.update(dt, dms);
+    this.cairoBomb.update(dt, dms);
     this.factions.update(dt, dms);
     this.escape.update(dt, dms);
     this.updateBullets(dms);
@@ -1131,6 +1138,13 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** Chiamato da `CairoBombSystem` dopo l'espulsione e l'esplosione orbitale della bomba Covenant. */
+  onCairoBombDetonated(): void {
+    this.clearHordeWithShockwave();
+    this.worldDrops.spawnSupplyChest(this.player.x + 64, this.player.y, false);
+    this.openMissionGate();
+  }
+
   /** Chiamato da `RegretSystem`: libera l'arena e fa ripartire l'orologio dalla fase successiva. */
   onRegretDefeated(): void {
     this.clearHordeWithShockwave();
@@ -1196,6 +1210,7 @@ export class GameScene extends Phaser.Scene {
     this.gravemind.hideOnEnd();
     this.tartarus.hideOnEnd();
     this.scarab.hideOnEnd();
+    this.cairoBomb.hideOnEnd();
     this.factions.hideOnEnd();
     const saveRes = recordMatchEnd({
       kills: this.kills,
@@ -1272,6 +1287,8 @@ export class GameScene extends Phaser.Scene {
         this.factions.start();
       } else if (ev.type === 'rebelsStop') {
         this.factions.stopReinforcements();
+      } else if (ev.type === 'cairoBombArrive') {
+        this.cairoBomb.start();
       } else if (ev.type === 'scarabPass') {
         this.scarab.start();
       } else if (ev.type === 'tartarusArrive') {
@@ -1386,21 +1403,25 @@ export class GameScene extends Phaser.Scene {
             ? t().messages.waveJackal
             : phase.key === 'resistance'
               ? t().messages.waveElite
-              : phase.key === 'newMombasa'
-                ? t().messages.waveNewMombasa
-                : phase.key === 'deltaHalo'
-                  ? t().messages.waveDeltaHalo
-                  : phase.key === 'regret'
-                    ? t().messages.waveRegret
-                    : phase.key === 'highCharity'
-                      ? t().messages.waveBrute
-                      : phase.key === 'highCharityFlood'
-                        ? t().messages.waveHighCharityFlood
-                        : t().messages.waveIncoming;
+              : phase.key === 'cairo'
+                ? t().messages.waveCairo
+                : phase.key === 'newMombasa'
+                  ? t().messages.waveNewMombasa
+                  : phase.key === 'deltaHalo'
+                    ? t().messages.waveDeltaHalo
+                    : phase.key === 'regret'
+                      ? t().messages.waveRegret
+                      : phase.key === 'highCharity'
+                        ? t().messages.waveBrute
+                        : phase.key === 'highCharityFlood'
+                          ? t().messages.waveHighCharityFlood
+                          : t().messages.waveIncoming;
       const msgColor =
         phase.key === 'flood' || phase.key === 'highCharityFlood'
           ? 0xc8f05a
-          : phase.key === 'newMombasa'
+          : phase.key === 'cairo'
+            ? 0x7ce6ff
+            : phase.key === 'newMombasa'
             ? 0xffb46b
             : phase.key === 'deltaHalo'
               ? 0x8ff0c8
@@ -2644,6 +2665,7 @@ export class GameScene extends Phaser.Scene {
     this.gravemind.hideOnEnd();
     this.tartarus.hideOnEnd();
     this.scarab.hideOnEnd();
+    this.cairoBomb.hideOnEnd();
     this.factions.hideOnEnd();
     this.deathFx.setParticleTint(0x9dff6a);
     this.deathFx.explode(40, this.player.x, this.player.y);

@@ -163,6 +163,11 @@ export interface Strings {
     tartarusVulnerableName: (sec: number) => string;
     johnsonZoneWorld: string;
     scarabWarningWorld: string;
+    cairoBombWorld: string;
+    cairoAirlockWorld: string;
+    cairoObjPickup: string;
+    cairoObjEscort: string;
+    cairoObjLaunching: string;
     shieldDeflectFloat: string;
     extractionPhaseBadge: string;
     extractionArrowLabel: (meters: number) => string;
@@ -216,6 +221,7 @@ export interface Strings {
     waveJackal: string;
     waveFlood: string;
     waveIncoming: string;
+    waveCairo: string;
     waveNewMombasa: string;
     waveDeltaHalo: string;
     waveRegret: string;
@@ -432,6 +438,11 @@ const STRINGS: Record<Lang, Strings> = {
       tartarusVulnerableName: (sec) => `TARTARUS — VULNERABILE (${sec}s)`,
       johnsonZoneWorld: 'ZONA TIRO JOHNSON',
       scarabWarningWorld: '⚠ SCARAB IN ARRIVO — LIBERA LA CORSIA ⚠',
+      cairoBombWorld: 'BOMBA ANTIMATERIA',
+      cairoAirlockWorld: 'PORTELLONE APERTO — ESPULSIONE',
+      cairoObjPickup: 'STAZIONE CAIRO — RECUPERA LA BOMBA COVENANT',
+      cairoObjEscort: 'STAZIONE CAIRO — PORTA LA BOMBA AL PORTELLONE',
+      cairoObjLaunching: 'STAZIONE CAIRO — ESPULSIONE IN CORSO!',
       shieldDeflectFloat: 'SCUDO',
       extractionPhaseBadge: 'FASE 4 · FUGA ED ESTRAZIONE',
       extractionArrowLabel: (m) => `ESTRAZIONE · ${m}m`,
@@ -542,6 +553,7 @@ const STRINGS: Record<Lang, Strings> = {
       waveJackal: '⚠ ONDATA COVENANT — JACKAL CON SCUDO ⚠',
       waveFlood: '⚠ ORDA FLOOD IN ARRIVO ⚠',
       waveIncoming: '⚠ ONDATA COVENANT IN ARRIVO ⚠',
+      waveCairo: '⚠ STAZIONE CAIRO — ABBORDAGGIO COVENANT ⚠',
       waveNewMombasa: '⚠ NUOVA MOMBASA — ONDATA IN ARRIVO ⚠',
       waveDeltaHalo: '⚠ DELTA HALO — ONDATA IN ARRIVO ⚠',
       waveRegret: '⚠ GUARDIE DEL RIMPIANTO IN ARRIVO ⚠',
@@ -593,13 +605,14 @@ const STRINGS: Record<Lang, Strings> = {
       resistance: { badge: 'FASE 2 · RESISTENZA', banner: 'FASE 2 — STRUTTURA FORERUNNER' },
       flood: { badge: 'FASE 3 · LA BIBLIOTECA · FLOOD', banner: '⚠ LA BIBLIOTECA — ARRIVANO I FLOOD ⚠' },
       betrayal: { badge: 'FASE 4 · PILLAR OF AUTUMN', banner: '⚠ TRADIMENTO — FUGA DALLA AUTUMN ⚠' },
-      newMombasa: { badge: 'FASE 1 · NUOVA MOMBASA', banner: 'FASE 1 — NUOVA MOMBASA' },
-      deltaHalo: { badge: 'FASE 2 · DELTA HALO', banner: 'FASE 2 — DELTA HALO' },
-      regret: { badge: 'FASE 3 · RIMPIANTO', banner: '⚠ IL PROFETA DEL RIMPIANTO ⚠' },
-      gravemind: { badge: 'FASE 4 · GRAVEMIND', banner: '⚠ FASE 4 — LA GRAVEMIND ⚠' },
-      highCharity: { badge: 'FASE 5 · ALTA OPERA', banner: 'FASE 5 — ALTA OPERA · GRANDE SCISMA' },
-      highCharityFlood: { badge: 'FASE 6 · FLOOD SU ALTA OPERA', banner: '⚠ FASE 6 — I FLOOD INVADONO ALTA OPERA ⚠' },
-      tartarus: { badge: 'FASE 7 · TARTARUS', banner: '⚠ SCONTRO FINALE — TARTARUS ⚠' },
+      cairo: { badge: 'FASE 1 · STAZIONE CAIRO', banner: 'FASE 1 — STAZIONE CAIRO' },
+      newMombasa: { badge: 'FASE 2 · NUOVA MOMBASA', banner: 'FASE 2 — NUOVA MOMBASA' },
+      deltaHalo: { badge: 'FASE 3 · DELTA HALO', banner: 'FASE 3 — DELTA HALO' },
+      regret: { badge: 'FASE 4 · RIMPIANTO', banner: '⚠ IL PROFETA DEL RIMPIANTO ⚠' },
+      gravemind: { badge: 'FASE 5 · GRAVEMIND', banner: '⚠ FASE 5 — LA GRAVEMIND ⚠' },
+      highCharity: { badge: 'FASE 6 · ALTA OPERA', banner: 'FASE 6 — ALTA OPERA · GRANDE SCISMA' },
+      highCharityFlood: { badge: 'FASE 7 · FLOOD SU ALTA OPERA', banner: '⚠ FASE 7 — I FLOOD INVADONO ALTA OPERA ⚠' },
+      tartarus: { badge: 'FASE 8 · TARTARUS', banner: '⚠ SCONTRO FINALE — TARTARUS ⚠' },
     },
     radio: {
       speakers: {
@@ -610,6 +623,8 @@ const STRINGS: Record<Lang, Strings> = {
         rebel: 'SEPARATISTI',
         gravemind: 'GRAVEMIND',
         johnson: 'JOHNSON',
+        hood: 'LORD HOOD',
+        chief: 'MASTER CHIEF',
       },
       lines: {
         landingPatrols: "Rilevate pattuglie ostili. Resisti fino al punto d'incontro.",
@@ -619,6 +634,10 @@ const STRINGS: Record<Lang, Strings> = {
         betrayalAi: 'Aspetta! Non vuole fermare i parassiti, vuole distruggere tutto!',
         betrayalCustodian: 'Protocollo violato. Eliminazione minaccia in corso.',
         reactorCritical: "Reattore critico! Raggiungi il punto d'estrazione!",
+        cairoIntro: 'Abbordaggio Covenant sulla Stazione Cairo! Difendi il ponte.',
+        cairoBombAlert: 'Bomba antimateria Covenant sul ponte! Recuperala e portala al portellone!',
+        cairoHoodAsk: 'Master Chief, mi spieghi cosa ci fa su quella nave?',
+        cairoChiefBomb: 'Signore, rimando ai Covenant la loro bomba.',
         newMombasaIntro: 'Nuova Mombasa è sotto attacco. Libera le strade!',
         newMombasaSwarm: "Sciami di Yanme'e in volo! Non farti circondare.",
         scarabIncoming: 'Allarme! Uno Scarab sta attraversando la strada: libera la corsia!',
@@ -1019,6 +1038,11 @@ const STRINGS: Record<Lang, Strings> = {
       tartarusVulnerableName: (sec) => `TARTARUS — VULNERABLE (${sec}s)`,
       johnsonZoneWorld: 'JOHNSON TARGET ZONE',
       scarabWarningWorld: '⚠ SCARAB INCOMING — CLEAR THE LANE ⚠',
+      cairoBombWorld: 'ANTIMATTER BOMB',
+      cairoAirlockWorld: 'OPEN AIRLOCK — EJECT BOMB',
+      cairoObjPickup: 'CAIRO STATION — RETRIEVE THE COVENANT BOMB',
+      cairoObjEscort: 'CAIRO STATION — BRING THE BOMB TO THE AIRLOCK',
+      cairoObjLaunching: 'CAIRO STATION — EJECTING BOMB!',
       shieldDeflectFloat: 'SHIELD',
       extractionPhaseBadge: 'PHASE 4 · ESCAPE & EXTRACTION',
       extractionArrowLabel: (m) => `EXTRACTION · ${m}m`,
@@ -1129,6 +1153,7 @@ const STRINGS: Record<Lang, Strings> = {
       waveJackal: '⚠ COVENANT WAVE — SHIELDED JACKALS ⚠',
       waveFlood: '⚠ FLOOD HORDE INCOMING ⚠',
       waveIncoming: '⚠ COVENANT WAVE INCOMING ⚠',
+      waveCairo: '⚠ CAIRO STATION — COVENANT BOARDERS ⚠',
       waveNewMombasa: '⚠ NEW MOMBASA — WAVE INCOMING ⚠',
       waveDeltaHalo: '⚠ DELTA HALO — WAVE INCOMING ⚠',
       waveRegret: '⚠ REGRET HONOR GUARD INCOMING ⚠',
@@ -1180,13 +1205,14 @@ const STRINGS: Record<Lang, Strings> = {
       resistance: { badge: 'PHASE 2 · RESISTANCE', banner: 'PHASE 2 — FORERUNNER STRUCTURE' },
       flood: { badge: 'PHASE 3 · THE LIBRARY · FLOOD', banner: '⚠ THE LIBRARY — THE FLOOD ⚠' },
       betrayal: { badge: 'PHASE 4 · PILLAR OF AUTUMN', banner: '⚠ BETRAYAL — ESCAPE THE AUTUMN ⚠' },
-      newMombasa: { badge: 'PHASE 1 · NEW MOMBASA', banner: 'PHASE 1 — NEW MOMBASA' },
-      deltaHalo: { badge: 'PHASE 2 · DELTA HALO', banner: 'PHASE 2 — DELTA HALO' },
-      regret: { badge: 'PHASE 3 · REGRET', banner: '⚠ PROPHET OF REGRET ⚠' },
-      gravemind: { badge: 'PHASE 4 · GRAVEMIND', banner: '⚠ PHASE 4 — THE GRAVEMIND ⚠' },
-      highCharity: { badge: 'PHASE 5 · HIGH CHARITY', banner: 'PHASE 5 — HIGH CHARITY · GREAT SCHISM' },
-      highCharityFlood: { badge: 'PHASE 6 · HIGH CHARITY FLOOD', banner: '⚠ PHASE 6 — FLOOD INVADE HIGH CHARITY ⚠' },
-      tartarus: { badge: 'PHASE 7 · TARTARUS', banner: '⚠ FINAL BOSS — TARTARUS ⚠' },
+      cairo: { badge: 'PHASE 1 · CAIRO STATION', banner: 'PHASE 1 — CAIRO STATION' },
+      newMombasa: { badge: 'PHASE 2 · NEW MOMBASA', banner: 'PHASE 2 — NEW MOMBASA' },
+      deltaHalo: { badge: 'PHASE 3 · DELTA HALO', banner: 'PHASE 3 — DELTA HALO' },
+      regret: { badge: 'PHASE 4 · REGRET', banner: '⚠ PROPHET OF REGRET ⚠' },
+      gravemind: { badge: 'PHASE 5 · GRAVEMIND', banner: '⚠ PHASE 5 — THE GRAVEMIND ⚠' },
+      highCharity: { badge: 'PHASE 6 · HIGH CHARITY', banner: 'PHASE 6 — HIGH CHARITY · GREAT SCHISM' },
+      highCharityFlood: { badge: 'PHASE 7 · HIGH CHARITY FLOOD', banner: '⚠ PHASE 7 — FLOOD INVADE HIGH CHARITY ⚠' },
+      tartarus: { badge: 'PHASE 8 · TARTARUS', banner: '⚠ FINAL BOSS — TARTARUS ⚠' },
     },
     radio: {
       speakers: {
@@ -1197,6 +1223,8 @@ const STRINGS: Record<Lang, Strings> = {
         rebel: 'SEPARATISTS',
         gravemind: 'GRAVEMIND',
         johnson: 'JOHNSON',
+        hood: 'LORD HOOD',
+        chief: 'MASTER CHIEF',
       },
       lines: {
         landingPatrols: 'Hostile patrols detected. Hold out until the rally point.',
@@ -1206,6 +1234,10 @@ const STRINGS: Record<Lang, Strings> = {
         betrayalAi: "Wait! It doesn't want to stop the parasites, it wants to destroy everything!",
         betrayalCustodian: 'Protocol breached. Threat elimination in progress.',
         reactorCritical: 'Reactor critical! Reach the extraction point!',
+        cairoIntro: 'Covenant boarding parties on Cairo Station! Defend the deck.',
+        cairoBombAlert: 'Covenant antimatter bomb on deck! Grab it and get it to the airlock!',
+        cairoHoodAsk: "Master Chief, you mind telling me what you're doing on that ship?",
+        cairoChiefBomb: 'Sir, giving the Covenant back their bomb.',
         newMombasaIntro: 'New Mombasa is under attack. Clear the streets!',
         newMombasaSwarm: "Yanme'e swarms inbound! Don't get surrounded.",
         scarabIncoming: 'Alert! A Scarab is crossing the street — clear the lane!',

@@ -10,17 +10,23 @@ dialoghi, atmosfere e sprite pixel-art dedicati in `public/assets/`.
 
 | Tempo | Momento di Halo 2 | Chiave / Sistema | Stato |
 |---|---|---|---|
-| 0:00 | Nuova Mombasa (Yanme'e) | `newMombasa` / `yanmee.png` | Fatta |
-| circa 1:15 | Scarab in *Metropolis* | `scarabPass` / `ScarabSystem.ts` | Fatta |
-| 2:00 | Delta Halo (Installazione 05) | `deltaHalo` | Fatta |
-| 4:15 | Profeta del Rimpianto | `regret` / `RegretSystem.ts` / `regret.png` | Fatta |
-| 5:15 | Gravemind | `gravemind` / `GravemindSystem.ts` / `gravemind.png` | Fatta |
-| 6:00 | Grande Scisma su Alta Opera | `highCharity` / `FactionSystem.ts` / `brute2.png`, `brute_honor_guard.png`, `elite_rebel.png` | Fatta |
-| 7:15 | I Flood invadono Alta Opera | `highCharityFlood` / `flood_brute.png`, `flood2.png` | Fatta |
-| 8:15 | Tartarus | `tartarus` / `TartarusSystem.ts` / `tartarus.png` | Fatta |
+| 0:00 | Stazione Cairo (Bomba Antimateria) | `cairo` / `CairoBombSystem.ts` | Fatta |
+| 1:00 | Nuova Mombasa (Yanme'e) | `newMombasa` / `yanmee.png` | Fatta |
+| circa 1:55 | Scarab in *Metropolis* | `scarabPass` / `ScarabSystem.ts` | Fatta |
+| 2:30 | Delta Halo (Installazione 05) | `deltaHalo` | Fatta |
+| 4:25 | Profeta del Rimpianto | `regret` / `RegretSystem.ts` / `regret.png` | Fatta |
+| 5:25 | Gravemind | `gravemind` / `GravemindSystem.ts` / `gravemind.png` | Fatta |
+| 6:10 | Grande Scisma su Alta Opera | `highCharity` / `FactionSystem.ts` / `brute2.png`, `brute_honor_guard.png`, `elite_rebel.png` | Fatta |
+| 7:20 | I Flood invadono Alta Opera | `highCharityFlood` / `flood_brute.png`, `flood2.png` | Fatta |
+| 8:20 | Tartarus | `tartarus` / `TartarusSystem.ts` / `tartarus.png` | Fatta |
 | Premio | Sergente Johnson | `characters.ts` (`johnson`) | Fatta (sblocco attivo alla tappa 6) |
 
 ## Fasi implementate
+
+### 0. Stazione Cairo (`cairo`)
+Prologo sulla stazione orbitale UNSC: il giocatore respinge l'abbordaggio Covenant, aggancia la
+**Bomba Antimateria** e la scorta fino al portellone aperto (`1.5s`), attivando lo scambio radio
+**Lord Hood → Master Chief** (*"Signore, rimando ai Covenant la loro bomba."*).
 
 ### 1. Nuova Mombasa (`newMombasa`)
 Battaglia notturna tra asfalto e neon con Grunt, Jackal e sciami di **Yanme'e** (`yanmee.png`) che volano
