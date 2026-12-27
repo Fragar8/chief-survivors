@@ -82,6 +82,7 @@ chief_survivors/
 │   └── deploy-pages.yml       # Build & deploy automatico su GitHub Pages (main in /, dev in /dev/)
 ├── public/
 │   ├── manifest.webmanifest   # Metadati PWA / fullscreen mobile
+│   ├── icons/                 # Icone PWA (192, 512, maskable) e apple-touch-icon per iOS
 │   └── assets/                # UNICA sorgente degli sprite runtime (copiati in dist/ da Vite)
 │       ├── chief2.png         # Protagonista (attivo)
 │       ├── arbiter.png        # Arbiter (sbloccabile completando Halo 1)
@@ -101,7 +102,8 @@ chief_survivors/
 │       │   └── theme.mp3      # Colonna sonora 8-bit in loop (opzionale; supporta anche .ogg/.wav e bgm.*)
 │       └── *.png              # Sprite legacy v1 conservati (player, grunt, elite, brute, super_brute)
 ├── index.html                 # Viewport mobile, CSS #app flexbox, #touch-joystick, #rotate-hint, #fs-btn, #save-json-modal
-├── vite.config.ts             # Configurazione Vite (base: './')
+├── pwa/sw.js                  # Modello del service worker (offline): versione ed elenco file compilati dalla build
+├── vite.config.ts             # Configurazione Vite (base: './') + generazione di dist/sw.js
 ├── tsconfig.json              # Configurazione TypeScript
 ├── package.json
 ├── ARCHITECTURE.md            # Questo documento
@@ -110,6 +112,8 @@ chief_survivors/
 └── src/
     ├── main.ts                # Bootstrap Phaser, fitViewport() mobile, fullscreen #fs-btn (nascosto in app native), F11 desktop, GoatCounter condizionale (solo http/https)
     ├── platform.ts            # Rilevamento piattaforma (web/electron/android), fix touchscreen Steam Deck (shouldUseMobileLayout), bridge nativo quit/fullscreen/Back Android
+    ├── viewport.ts            # GAME_W/GAME_H (riquadro UI 1280x720) e area di gioco estesa su mobile (computeViewSize, VIEW_*)
+    ├── pwa.ts                 # Registrazione service worker, richiesta/istruzioni di installazione (#install-modal)
     ├── uiNav.ts               # Navigazione spaziale 2D pura (findNextFocusIndex) per menu/griglie con gamepad
     ├── balance.ts             # UNICO file di configurazione per tutti i numeri di bilanciamento, nemici, fasi, drop, armi, archetipi
     ├── characters.ts          # Personaggi giocabili (Master Chief, Arbiter + Active Camo + requisiti sblocco)

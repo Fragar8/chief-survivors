@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { AmbientParticleMode, AtmosphereConfig } from '../balance';
-import { GAME_W, GAME_H } from '../scenes/GameScene';
+import { GAME_W, GAME_H, VIEW_MAX_H, VIEW_MAX_W, VIEW_X, VIEW_Y } from '../viewport';
 
 /**
  * Gestisce atmosfera a schermo fisso (`setScrollFactor(0)`) e particelle ambientali.
@@ -34,7 +34,7 @@ export class AtmosphereManager {
     this.scene = scene;
 
     this.tintOverlay = scene.add
-      .rectangle(GAME_W / 2, GAME_H / 2, GAME_W * 1.4, GAME_H * 1.4, 0x000000, 1)
+      .rectangle(GAME_W / 2, GAME_H / 2, VIEW_MAX_W, VIEW_MAX_H, 0x000000, 1)
       .setScrollFactor(0)
       .setDepth(40)
       .setAlpha(0);
@@ -59,8 +59,8 @@ export class AtmosphereManager {
       type: 'random',
       source: {
         getRandomPoint(point) {
-          point.x = Phaser.Math.FloatBetween(-40, GAME_W + 40);
-          point.y = Phaser.Math.FloatBetween(-40, GAME_H + 40);
+          point.x = Phaser.Math.FloatBetween(VIEW_X, VIEW_X + VIEW_MAX_W);
+          point.y = Phaser.Math.FloatBetween(VIEW_Y, VIEW_Y + VIEW_MAX_H);
           return point;
         },
       },
@@ -110,6 +110,21 @@ export class AtmosphereManager {
       emitting: false,
     });
     this.emberEmitter.setScrollFactor(0).setDepth(42);
+
+    this.layout(scene.scale.gameSize);
+    scene.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this));
+  }
+
+  /** Ricentra gli effetti a schermo quando l'area di gioco cambia forma (rotazione del telefono). */
+  private layout({ width, height }: { width: number; height: number }): void {
+    this.tintOverlay.setPosition(width / 2, height / 2);
+    for (const o of [this.fogOverlay, this.emergencyOverlay]) {
+      o.setPosition(width / 2, height / 2).setDisplaySize(width * 1.15, height * 1.15);
+    }
+    for (const e of [this.dustEmitter, this.sporeEmitter, this.emberEmitter]) {
+      e.setPosition((width - GAME_W) / 2, (height - GAME_H) / 2);
+    }
   }
 
   /** Transizione morbida (tween) verso l'atmosfera target della nuova fase. */

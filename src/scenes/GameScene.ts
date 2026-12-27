@@ -19,6 +19,7 @@ import {
 } from '../upgrades';
 import { BALANCE, type EnemyTypeConfig, type EnemyTypeKey, type PhaseConfig } from '../balance';
 import { getMoveVector, isTouchDevice } from '../input';
+import { VIEW_MAX_H, VIEW_MAX_W } from '../viewport';
 import { getLang, t } from '../i18n';
 import { sfx } from '../sfx';
 import { music } from '../music';
@@ -50,8 +51,6 @@ export interface InventorySlotData {
   color: number;
 }
 
-export const GAME_W = 1280;
-export const GAME_H = 720;
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
 type Body = Phaser.Physics.Arcade.Body;
@@ -363,8 +362,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.resume();
 
     // Infinite scrolling floor: screen-fixed tile sprites whose texture offset follows the camera
-    this.bg = this.add.tileSprite(0, 0, GAME_W, GAME_H, 'tile').setOrigin(0).setScrollFactor(0).setDepth(-10);
-    this.bgBig = this.add.tileSprite(0, 0, GAME_W, GAME_H, 'tileBig').setOrigin(0).setScrollFactor(0).setDepth(-9);
+    this.bg = this.add.tileSprite(0, 0, VIEW_MAX_W, VIEW_MAX_H, 'tile').setOrigin(0).setScrollFactor(0).setDepth(-10);
+    this.bgBig = this.add.tileSprite(0, 0, VIEW_MAX_W, VIEW_MAX_H, 'tileBig').setOrigin(0).setScrollFactor(0).setDepth(-9);
 
     this.player = this.physics.add.sprite(0, 0, 'playerHitbox').setDepth(10);
     this.player.setCircle(BALANCE.player.hitboxRadius, 16 - BALANCE.player.hitboxRadius, 16 - BALANCE.player.hitboxRadius);
