@@ -1,6 +1,16 @@
 import Phaser from 'phaser';
 import type { GameScene, InventorySlotData } from './GameScene';
-import { GAME_W, GAME_H, VIEW_MAX_H, VIEW_MAX_W, VIEW_X, VIEW_Y } from '../viewport';
+import {
+  GAME_W,
+  GAME_H,
+  VIEW_MAX_H,
+  VIEW_MAX_W,
+  VIEW_X,
+  VIEW_Y,
+  computeHudEdges,
+  readSafeInsets,
+  type HudEdges,
+} from '../viewport';
 import { canOfferInstall, closeInstallModal, openInstallModal } from '../pwa';
 import {
   ARCHETYPE_COLORS,
@@ -81,6 +91,9 @@ const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; ta
   alarm: { color: 0xff5a4a, hex: '#ff5a4a', tagBg: 0x3f1212 },
 };
 
+/** Spazio in alto a destra occupato dal pulsante schermo intero #fs-btn (px CSS). */
+const FS_BTN_CLEARANCE_PX = 57;
+
 const INV_X = 30;
 const INV_Y = 104;
 const SLOT_COUNT = 6;
@@ -129,6 +142,9 @@ const fmtTime = (ms: number): string => {
  */
 export class HudScene extends Phaser.Scene {
   private gfx!: Phaser.GameObjects.Graphics;
+  private visorGfx!: Phaser.GameObjects.Graphics;
+  private edges: HudEdges = { left: 0, right: 0, top: 0, bottom: 0 };
+  private pinned: { obj: { setPosition(x: number, y: number): unknown }; x: number; y: number; h: 'left' | 'right' | null; v: 'top' | 'bottom' | null }[] = [];
   private timerText!: Phaser.GameObjects.Text;
   private infoText!: Phaser.GameObjects.Text;
   private phaseText!: Phaser.GameObjects.Text;
@@ -238,12 +254,10 @@ export class HudScene extends Phaser.Scene {
     this.selectedCampaignId = this.gs.activeCampaignId;
     this.selectedCharacterId = isCharacterUnlocked(this.gs.activeCharacterId) ? this.gs.activeCharacterId : 'chief';
 
-    this.centerView(this.scale.gameSize);
-    this.scale.on(Phaser.Scale.Events.RESIZE, this.centerView, this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.centerView, this));
+    this.pinned = [];
 
     this.add.tileSprite(VIEW_X, VIEW_Y, VIEW_MAX_W, VIEW_MAX_H, 'scan').setOrigin(0).setAlpha(0.18);
-    this.drawVisorFrame();
+    this.visorGfx = this.add.graphics();
     this.gfx = this.add.graphics();
     this.radarDots = [];
     this.radarDotCount = 0;
@@ -253,10 +267,10 @@ export class HudScene extends Phaser.Scene {
     const mobile = isTouchDevice();
     const label = (x: number, y: number, text: string) =>
       this.add.text(x, y, text, { fontFamily: FONT, fontSize: this.fs(12, 20), color: '#8fd6f0' }).setAlpha(0.85);
-    label(30, mobile ? 14 : 26, t().hud.shield);
-    label(30, mobile ? 57 : 58, t().hud.health);
-    label(28, mobile ? GAME_H - 51 : GAME_H - 46, t().hud.xp);
-    label(48, mobile ? GAME_H - 246 : GAME_H - 234, t().hud.radar);
+    this.pin(label(30, mobile ? 14 : 26, t().hud.shield), 'left', 'top');
+    this.pin(label(30, mobile ? 57 : 58, t().hud.health), 'left', 'top');
+    this.pin(label(28, mobile ? GAME_H - 51 : GAME_H - 46, t().hud.xp), 'left', 'bottom');
+    this.pin(label(48, mobile ? GAME_H - 246 : GAME_H - 234, t().hud.radar), 'left', 'bottom');
 
     this.timerText = this.glow(
       this.add
@@ -402,6 +416,25 @@ export class HudScene extends Phaser.Scene {
     this.buildPauseButton(mobile);
     this.lastInvVersion = -1;
 
+    this.pin(this.timerText, null, 'top');
+    this.pin(this.infoText, null, 'top');
+    this.pin(this.phaseText, null, 'top');
+    this.pin(this.warnText, null, 'top');
+    this.pin(this.preBossText, null, 'top');
+    this.pin(this.bossBarContainer, null, 'top');
+    this.pin(this.escapeBarContainer, null, 'top');
+    this.pin(this.weaponText, 'right', 'top');
+    this.pin(this.rechargeText, 'left', 'top');
+    this.pin(this.camoText, 'left', 'top');
+    this.pin(this.pauseBtn, 'left', 'top');
+    this.pin(this.audioText, 'right', 'bottom');
+    this.pin(this.musicText, 'right', 'bottom');
+    this.pin(this.autoMedkitText, 'right', 'bottom');
+    if (this.testBtn) this.pin(this.testBtn, 'right', 'bottom');
+    this.layoutHud(this.scale.gameSize);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.layoutHud, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.layoutHud, this));
+
     if (this.startPending) {
       setTouchJoystickEnabled(false);
       this.showStartOverlay();
@@ -439,9 +472,27 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  /** Tiene il riquadro 1280x720 dell'interfaccia al centro dell'area di gioco. */
-  private centerView({ width, height }: { width: number; height: number }): void {
+  /** Aggancia un elemento dell'HUD (posizionato nel riquadro 1280x720) ai bordi reali dello schermo. */
+  private pin(
+    obj: { x: number; y: number; setPosition(x: number, y: number): unknown },
+    h: 'left' | 'right' | null,
+    v: 'top' | 'bottom' | null,
+  ): void {
+    this.pinned.push({ obj, x: obj.x, y: obj.y, h, v });
+  }
+
+  /** Centra i menu e porta l'HUD ai bordi dello schermo, fuori da notch e angoli arrotondati. */
+  private layoutHud({ width, height }: { width: number; height: number }): void {
     this.cameras.main?.setScroll((GAME_W - width) / 2, (GAME_H - height) / 2);
+    const unitsPerPx = this.scale.displaySize.width > 0 ? width / this.scale.displaySize.width : 1;
+    const e = computeHudEdges(width, height, readSafeInsets(), unitsPerPx);
+    this.edges = e;
+    for (const p of this.pinned) p.obj.setPosition(p.x + (p.h ? e[p.h] : 0), p.y + (p.v ? e[p.v] : 0));
+    if (isTouchDevice() && window.innerWidth > window.innerHeight) {
+      const minY = (GAME_H - height) / 2 + FS_BTN_CLEARANCE_PX * unitsPerPx;
+      this.weaponText.setY(Math.max(this.weaponText.y, minY));
+    }
+    this.drawVisorFrame();
   }
 
   private glow(t: Phaser.GameObjects.Text, color = CYAN_HEX): Phaser.GameObjects.Text {
@@ -450,15 +501,17 @@ export class HudScene extends Phaser.Scene {
 
   private drawVisorFrame(): void {
     const visorColor = this.gs?.character?.visorColor ?? CYAN;
-    const g = this.add.graphics();
+    const g = this.visorGfx;
+    const { left, right, top, bottom } = this.edges;
+    g.clear();
     g.lineStyle(2, visorColor, 0.45);
     const m = 12;
     const L = 46;
     const corners: [number, number, number, number][] = [
-      [m, m, 1, 1],
-      [GAME_W - m, m, -1, 1],
-      [m, GAME_H - m, 1, -1],
-      [GAME_W - m, GAME_H - m, -1, -1],
+      [left + m, top + m, 1, 1],
+      [right + GAME_W - m, top + m, -1, 1],
+      [left + m, bottom + GAME_H - m, 1, -1],
+      [right + GAME_W - m, bottom + GAME_H - m, -1, -1],
     ];
     for (const [x, y, sx, sy] of corners) {
       g.lineBetween(x, y, x + L * sx, y);
@@ -466,8 +519,8 @@ export class HudScene extends Phaser.Scene {
     }
     // subtle top arc under the timer
     g.lineStyle(1, visorColor, 0.35);
-    g.lineBetween(GAME_W / 2 - 140, 90, GAME_W / 2 - 40, 90);
-    g.lineBetween(GAME_W / 2 + 40, 90, GAME_W / 2 + 140, 90);
+    g.lineBetween(GAME_W / 2 - 140, top + 90, GAME_W / 2 - 40, top + 90);
+    g.lineBetween(GAME_W / 2 + 40, top + 90, GAME_W / 2 + 140, top + 90);
     // center reticle hint
     g.lineStyle(1, visorColor, 0.12);
     g.strokeCircle(GAME_W / 2, GAME_H / 2, 46);
@@ -486,26 +539,28 @@ export class HudScene extends Phaser.Scene {
 
     const visorCol = gs.character?.visorColor ?? CYAN;
     // --- Shield bar (above) ---
-    const x = 30;
+    const edge = this.edges;
+    const x = 30 + edge.left;
+    const sy = 40 + edge.top;
     const w = 300;
     const sr = Phaser.Math.Clamp(gs.shield / gs.maxShield, 0, 1);
     const depleted = gs.shield <= 0;
     const blink = Math.floor(this.time.now / 250) % 2 === 0;
     g.fillStyle(0x06121a, 0.8);
-    g.fillRect(x, 40, w, 14);
+    g.fillRect(x, sy, w, 14);
     g.fillStyle(visorCol, 1);
-    g.fillRect(x + 2, 42, (w - 4) * sr, 10);
+    g.fillRect(x + 2, sy + 2, (w - 4) * sr, 10);
     g.fillStyle(0xffffff, 0.35);
-    g.fillRect(x + 2, 42, (w - 4) * sr, 2);
+    g.fillRect(x + 2, sy + 2, (w - 4) * sr, 2);
     g.lineStyle(1, 0x06121a, 0.9);
-    for (let i = 1; i < 10; i++) g.lineBetween(x + (w * i) / 10, 41, x + (w * i) / 10, 53);
+    for (let i = 1; i < 10; i++) g.lineBetween(x + (w * i) / 10, sy + 1, x + (w * i) / 10, sy + 13);
     g.lineStyle(1, depleted && blink ? 0xff5a4a : visorCol, depleted ? 0.9 : 0.6);
-    g.strokeRect(x, 40, w, 14);
+    g.strokeRect(x, sy, w, 14);
 
     // --- Health bar (below) ---
     const hr = Phaser.Math.Clamp(gs.hp / gs.maxHp, 0, 1);
     const hpColor = hr < 0.3 ? 0xff5a4a : 0x5dff7a;
-    const hy = isTouchDevice() ? 81 : 72;
+    const hy = (isTouchDevice() ? 81 : 72) + edge.top;
     g.fillStyle(0x06121a, 0.8);
     g.fillRect(x, hy, w * 0.75, 8);
     g.fillStyle(hpColor, 1);
@@ -567,12 +622,12 @@ export class HudScene extends Phaser.Scene {
       this.preBossText.setVisible(false);
     }
 
-    this.warnText.setY(bossHp || extracting || preBossActive ? 206 : isTouchDevice() ? 142 : 120).setVisible(depleted && !gs.isGameOver).setAlpha(blink ? 1 : 0.35);
+    this.warnText.setY(edge.top + (bossHp || extracting || preBossActive ? 206 : isTouchDevice() ? 142 : 120)).setVisible(depleted && !gs.isGameOver).setAlpha(blink ? 1 : 0.35);
     const recharging = gs.isShieldRecharging();
     this.rechargeText.setVisible(recharging);
     this.setTextColor(this.rechargeText, gs.character.visorHex);
     if (gs.character.activeCamo && !gs.isGameOver) {
-      this.camoText.setVisible(true).setX(recharging && !isTouchDevice() ? 180 : 30);
+      this.camoText.setVisible(true).setX(edge.left + (recharging && !isTouchDevice() ? 180 : 30));
       if (gs.camoRemainingMs > 0) {
         this.camoText.setText(t().hud.camoActive((gs.camoRemainingMs / 1000).toFixed(1)));
         this.setTextColor(this.camoText, '#e2b8ff');
@@ -593,13 +648,15 @@ export class HudScene extends Phaser.Scene {
 
     // --- XP bar (bottom) ---
     const xr = Phaser.Math.Clamp(gs.xp / gs.xpToNext, 0, 1);
-    const xbW = GAME_W - 56 - 28;
+    const xbX = 56 + edge.left;
+    const xbY = GAME_H - 44 + edge.bottom;
+    const xbW = GAME_W - 28 + edge.right - xbX;
     g.fillStyle(0x06121a, 0.8);
-    g.fillRect(56, GAME_H - 44, xbW, 10);
+    g.fillRect(xbX, xbY, xbW, 10);
     g.fillStyle(0x38e8ff, 1);
-    g.fillRect(57, GAME_H - 43, (xbW - 2) * xr, 8);
+    g.fillRect(xbX + 1, xbY + 1, (xbW - 2) * xr, 8);
     g.lineStyle(1, CYAN, 0.5);
-    g.strokeRect(56, GAME_H - 44, xbW, 10);
+    g.strokeRect(xbX, xbY, xbW, 10);
 
     // --- Timer, phase & info (countdown 08:30 -> 00:00, pinned at 00:00 during bossfight, 45s escape countdown) ---
     const phase = gs.getCurrentPhase();
@@ -656,6 +713,7 @@ export class HudScene extends Phaser.Scene {
     // Su mobile il pannello scende sotto le scritte di ricarica scudo e mimetizzazione
     const invY = mobile ? (this.gs.character.activeCamo ? 150 : 126) : INV_Y;
     const c = this.add.container(INV_X, invY).setDepth(20);
+    this.pin(c, 'left', 'top');
     if (mobile) c.setScale(1.5);
 
     const bg = this.add.graphics();
@@ -855,8 +913,8 @@ export class HudScene extends Phaser.Scene {
   private drawRadar(g: Phaser.GameObjects.Graphics, gs: GameScene): void {
     const prevDots = this.radarDotCount;
     this.radarDotCount = 0;
-    const cx = 110;
-    const cy = GAME_H - 140;
+    const cx = 110 + this.edges.left;
+    const cy = GAME_H - 140 + this.edges.bottom;
     const R = 78;
     const range = 750;
     g.fillStyle(0x06121a, 0.65);
@@ -1057,8 +1115,8 @@ export class HudScene extends Phaser.Scene {
     const padX = 66;
     const padYTop = 104;
     const padYBot = this.radioActive ? 142 : 96;
-    const tx = cos > 0 ? (GAME_W - padX - cx) / cos : cos < 0 ? (padX - cx) / cos : Infinity;
-    const ty = sin > 0 ? (GAME_H - padYBot - cy) / sin : sin < 0 ? (padYTop - cy) / sin : Infinity;
+    const tx = cos > 0 ? (GAME_W + this.edges.right - padX - cx) / cos : cos < 0 ? (this.edges.left + padX - cx) / cos : Infinity;
+    const ty = sin > 0 ? (GAME_H + this.edges.bottom - padYBot - cy) / sin : sin < 0 ? (this.edges.top + padYTop - cy) / sin : Infinity;
     const distEdge = Math.min(tx, ty);
     const ax = cx + cos * distEdge;
     const ay = cy + sin * distEdge;
@@ -1089,7 +1147,9 @@ export class HudScene extends Phaser.Scene {
 
   private buildRadioHud(mobile: boolean): void {
     this.radioBaseY = mobile ? GAME_H - 104 : GAME_H - 86;
-    this.radioContainer = this.add.container(GAME_W / 2, this.radioBaseY).setDepth(35).setAlpha(0).setVisible(false);
+    this.radioContainer = this.add.container(GAME_W / 2, this.radioBaseY).setAlpha(0).setVisible(false);
+    // Agganciato il contenitore esterno: quello interno è mosso dalle animazioni
+    this.pin(this.add.container(0, 0, [this.radioContainer]).setDepth(35), null, 'bottom');
     this.radioBg = this.add.graphics();
     this.radioTag = this.add
       .text(0, 0, '', {

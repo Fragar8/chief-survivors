@@ -22,7 +22,7 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
 - Audio procedurale sintetizzato via Web Audio API + musica in loop, una per il menu (`public/assets/music/home_theme.mp3`) e una per la missione (`theme.mp3`, toggle separato `[N]`, attenuazione/filtro automatico in Pausa e Level Up)
 - Localizzazione automatica **IT / EN** in base alla lingua del browser
 - Supporto **desktop, mobile e gamepad / Steam Deck** (joystick touch flottante, zoom adattivo con targeting limitato allo schermo visibile, navigazione spaziale 2D dei menu con anello di focus visivo e fix touchscreen SteamOS, pulsante schermo intero, menu pausa e ottimizzazioni particellari sui Flood)
-- **Installabile come app (PWA)** su iPhone, iPad, Android e desktop: pulsante **`INSTALLA APP`** nel menu iniziale, avvio a schermo intero e gioco offline. Su telefono e tablet il mondo riempie tutto lo schermo, senza bande nere
+- **Installabile come app (PWA)** su iPhone, iPad, Android e desktop: pulsante **`INSTALLA APP`** nel menu iniziale, avvio a schermo intero e gioco offline. Su telefono e tablet il mondo riempie tutto lo schermo, senza bande nere, e l'HUD si aggancia ai bordi evitando notch e fotocamera
 
 ## Campagne
 
