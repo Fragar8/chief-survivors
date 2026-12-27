@@ -34,11 +34,20 @@ export class BootScene extends Phaser.Scene {
     this.load.image('drone2', 'assets/drone2.png');
     this.load.image('drone2shield', 'assets/drone2shield.png');
     this.load.image('arbiter', 'assets/arbiter.png');
+    // Sprite Halo 2
+    this.load.image('yanmee', 'assets/yanmee.png');
+    this.load.image('regret', 'assets/regret.png');
+    this.load.image('gravemind', 'assets/gravemind.png');
+    this.load.image('gravemindTendril', 'assets/gravemind_tendril.png');
+    this.load.image('brute2', 'assets/brute2.png');
+    this.load.image('bruteHonorGuard', 'assets/brute_honor_guard.png');
+    this.load.image('rebelElite', 'assets/elite_rebel.png');
+    this.load.image('floodBrute', 'assets/flood_brute.png');
   }
 
   create(): void {
     this.makeFloorTiles();
-    this.makeHalo2Placeholders();
+    this.makeHalo2Floors();
     this.makeProjectiles();
     this.makeMisc();
     this.makeIcons();
@@ -173,15 +182,15 @@ export class BootScene extends Phaser.Scene {
   }
 
   /**
-   * Segnaposto di Halo 2 disegnati via codice. Per usare un'immagine vera basta caricarla in `preload()`
-   * con la stessa chiave: `placeholder` non sovrascrive le texture già presenti.
+   * Pavimenti procedurali di Halo 2 (Nuova Mombasa, Delta Halo, tana della Gravemind e Alta Opera),
+   * più eventuali fallback di sicurezza minimi per gli sprite PNG caricati in `preload()`.
    */
-  private makeHalo2Placeholders(): void {
+  private makeHalo2Floors(): void {
     const placeholder = (key: string, w: number, h: number, draw: (g: G) => void) => {
       if (!this.textures.exists(key)) this.tex(key, w, h, draw);
     };
 
-    // Città al neon: asfalto bagnato
+    // Nuova Mombasa: asfalto notturno bagnato
     placeholder('floorCity', 128, 128, (g) => {
       g.fillStyle(0x0b0c12);
       g.fillRect(0, 0, 128, 128);
@@ -217,7 +226,7 @@ export class BootScene extends Phaser.Scene {
       g.lineBetween(384, 178, 416, 178);
     });
 
-    // Rovine sommerse: lastre di pietra e muschio
+    // Delta Halo: lastre di pietra Forerunner e muschio
     placeholder('floorRuins', 128, 128, (g) => {
       g.fillStyle(0x0f1a18);
       g.fillRect(0, 0, 128, 128);
@@ -238,7 +247,7 @@ export class BootScene extends Phaser.Scene {
       g.fillEllipse(44, 110, 12, 22);
     });
     placeholder('floorRuinsBig', 512, 512, (g) => {
-      // incisioni circolari
+      // incisioni circolari Forerunner
       g.lineStyle(3, 0x6fe8cf, 0.16);
       g.strokeCircle(256, 256, 118);
       g.strokeCircle(256, 256, 84);
@@ -256,231 +265,84 @@ export class BootScene extends Phaser.Scene {
       g.fillEllipse(420, 440, 130, 60);
     });
 
-    // Cittadella spezzata: marmo blu con crepe di rame
+    // Alta Opera (High Charity): marmo violaceo Covenant con venature energetiche magenta/viola
     placeholder('floorCitadel', 128, 128, (g) => {
-      g.fillStyle(0x0b1024);
+      g.fillStyle(0x130b26);
       g.fillRect(0, 0, 128, 128);
-      g.fillStyle(0x131a38);
+      g.fillStyle(0x211440);
       this.poly(g, [64, 2, 126, 64, 64, 126, 2, 64]);
-      g.lineStyle(1, 0x24305e, 1);
+      g.lineStyle(1, 0x4b2a7d, 1);
       this.poly(g, [64, 2, 126, 64, 64, 126, 2, 64], true);
-      g.lineStyle(1, 0x1b2448, 1);
+      g.lineStyle(1, 0x361e5e, 1);
       this.poly(g, [64, 30, 98, 64, 64, 98, 30, 64], true);
     });
     placeholder('floorCitadelBig', 512, 512, (g) => {
-      const crack = (pts: number[]) => {
-        for (const [w, alpha] of [[7, 0.08], [2, 0.34]]) {
-          g.lineStyle(w, 0xd98a4a, alpha);
+      const seam = (pts: number[]) => {
+        for (const [w, alpha] of [[7, 0.1], [2, 0.36]]) {
+          g.lineStyle(w, 0xd96bff, alpha);
           for (let i = 0; i + 3 < pts.length; i += 2) g.lineBetween(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]);
         }
       };
-      crack([40, 90, 120, 130, 150, 210, 240, 236, 300, 320]);
-      crack([150, 210, 110, 280, 130, 350]);
-      crack([380, 60, 420, 140, 400, 200, 470, 260]);
-      g.lineStyle(3, 0x9db8ff, 0.12);
+      seam([40, 90, 120, 130, 150, 210, 240, 236, 300, 320]);
+      seam([150, 210, 110, 280, 130, 350]);
+      seam([380, 60, 420, 140, 400, 200, 470, 260]);
+      g.lineStyle(3, 0xb99cff, 0.18);
       this.poly(g, [390, 330, 460, 400, 390, 470, 320, 400], true);
-      g.fillStyle(0x9db8ff, 0.05);
+      g.fillStyle(0xc874ff, 0.06);
       this.poly(g, [390, 350, 440, 400, 390, 450, 340, 400]);
     });
 
-    // Camera della Campana: pietra bagnata e cerchi d'ottone
+    // Camera della Gravemind: pietra organica scura con venature bioluminescenti oliva
     placeholder('floorChamber', 128, 128, (g) => {
-      g.fillStyle(0x061214);
+      g.fillStyle(0x0b1208);
       g.fillRect(0, 0, 128, 128);
       for (let row = 0; row < 4; row++) {
         for (let col = -1; col < 3; col++) {
-          g.fillStyle((row + col) % 2 ? 0x0a1c1f : 0x0c2124);
+          g.fillStyle((row + col) % 2 ? 0x131d0e : 0x182411);
           g.fillRect(col * 48 + (row % 2) * 24 + 1, row * 32 + 1, 46, 30);
         }
       }
-      g.fillStyle(0x7ff0c8, 0.05);
-      g.fillEllipse(84, 48, 44, 14);
+      g.lineStyle(1.5, 0x6c8f2b, 0.25);
+      g.lineBetween(0, 44, 52, 58);
+      g.lineBetween(52, 58, 96, 40);
+      g.fillStyle(0xa4d94e, 0.07);
+      g.fillEllipse(84, 48, 44, 16);
     });
     placeholder('floorChamberBig', 512, 512, (g) => {
-      g.lineStyle(3, 0xe0a94a, 0.13);
+      g.lineStyle(3, 0x8fb83d, 0.16);
       g.strokeCircle(256, 256, 200);
-      g.lineStyle(2, 0xe0a94a, 0.1);
+      g.lineStyle(2, 0xa4d94e, 0.12);
       g.strokeCircle(256, 256, 150);
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         g.lineBetween(256 + Math.cos(a) * 150, 256 + Math.sin(a) * 150, 256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200);
       }
-      g.fillStyle(0x7ff0c8, 0.05);
+      g.fillStyle(0x9ec948, 0.06);
       g.fillEllipse(60, 70, 130, 60);
       g.fillEllipse(440, 430, 160, 70);
+      g.fillStyle(0xb8e64c, 0.09);
+      g.fillCircle(120, 400, 18);
+      g.fillCircle(380, 110, 14);
     });
 
-    // Campana Sommersa: bronzo incrinato, giogo e batacchio luminoso
-    placeholder('drownedBell', 260, 280, (g) => {
-      g.fillStyle(0x7ff0c8, 0.07);
-      g.fillCircle(130, 150, 128);
-      g.fillStyle(0x2b2418, 1);
-      g.fillRoundedRect(28, 14, 204, 26, 8);
-      g.fillStyle(0x3d3322, 1);
-      g.fillRect(112, 34, 36, 26);
-      g.fillStyle(0x5e4a22, 1);
-      this.poly(g, [94, 58, 166, 58, 196, 110, 206, 184, 236, 226, 24, 226, 54, 184, 64, 110]);
-      g.fillStyle(0x7d6430, 1);
-      this.poly(g, [94, 58, 126, 58, 104, 110, 96, 184, 78, 226, 24, 226, 54, 184, 64, 110]);
-      g.lineStyle(4, 0xe0a94a, 0.95);
-      g.lineBetween(64, 110, 196, 110);
-      g.lineBetween(54, 184, 206, 184);
-      g.lineStyle(3, 0xe0a94a, 1);
-      this.poly(g, [94, 58, 166, 58, 196, 110, 206, 184, 236, 226, 24, 226, 54, 184, 64, 110], true);
-      for (let i = 0; i < 6; i++) {
-        g.fillStyle(0xe0a94a, 0.75);
-        this.poly(g, [74 + i * 22, 136, 82 + i * 22, 148, 74 + i * 22, 160, 66 + i * 22, 148]);
-      }
-      g.lineStyle(5, 0x7ff0c8, 0.9);
-      g.lineBetween(150, 62, 142, 100);
-      g.lineBetween(142, 100, 160, 132);
-      g.lineBetween(160, 132, 148, 178);
-      g.fillStyle(0x3d3322, 1);
-      g.fillRect(124, 226, 12, 16);
-      g.fillStyle(0x7ff0c8, 1);
-      g.fillCircle(130, 252, 16);
-      g.fillStyle(0xffffff, 0.9);
-      g.fillCircle(126, 248, 6);
-    });
-
-    // Risonatore: diapason piantato nella pietra
-    placeholder('resonator', 60, 84, (g) => {
-      g.fillStyle(0x0c2124, 1);
-      g.fillEllipse(30, 74, 54, 18);
-      g.fillStyle(0x7d6430, 1);
-      g.fillRect(25, 44, 10, 30);
-      g.fillRoundedRect(10, 38, 40, 12, 5);
-      g.fillRect(10, 6, 9, 38);
-      g.fillRect(41, 6, 9, 38);
-      g.fillStyle(0xe0a94a, 1);
-      g.fillRect(10, 6, 3, 38);
-      g.fillRect(41, 6, 3, 38);
-      g.fillStyle(0x7ff0c8, 0.9);
-      g.fillCircle(30, 24, 7);
-      g.fillStyle(0xffffff, 0.9);
-      g.fillCircle(30, 24, 3);
-    });
-
-    // Guardia di vetro: scudo a losanga e lancia
-    placeholder('glassGuard', 60, 64, (g) => {
-      g.lineStyle(3, 0xcfe0ff, 1);
-      g.lineBetween(12, 6, 12, 60);
-      g.fillStyle(0xffffff, 1);
-      this.poly(g, [12, 0, 17, 12, 7, 12]);
-      g.fillStyle(0x24366e, 1);
-      this.poly(g, [32, 18, 46, 30, 42, 58, 22, 58, 18, 30]);
-      g.fillStyle(0x3f5cae, 1);
-      this.poly(g, [32, 18, 46, 30, 32, 40]);
-      g.fillStyle(0x7fa8ff, 1);
-      this.poly(g, [32, 2, 40, 11, 32, 20, 24, 11]);
-      g.fillStyle(0xffffff, 1);
-      g.fillRect(29, 9, 9, 2.5);
-      g.fillStyle(0x7fa8ff, 0.7);
-      this.poly(g, [48, 24, 59, 40, 48, 56, 39, 40]);
-      g.lineStyle(1.5, 0xdfeaff, 1);
-      this.poly(g, [48, 24, 59, 40, 48, 56, 39, 40], true);
-    });
-
-    // Golem di vetro: blocchi sfaccettati attorno a un nucleo
-    placeholder('glassGolem', 104, 100, (g) => {
-      const block = (pts: number[], fill: number) => {
-        g.fillStyle(fill, 1);
-        this.poly(g, pts);
-        g.lineStyle(2, 0xa9c2ff, 0.9);
-        this.poly(g, pts, true);
-      };
-      block([6, 38, 22, 28, 30, 50, 24, 78, 8, 74], 0x24366e);
-      block([98, 38, 82, 28, 74, 50, 80, 78, 96, 74], 0x24366e);
-      block([34, 72, 50, 72, 48, 98, 32, 98], 0x1b2a58);
-      block([54, 72, 70, 72, 72, 98, 56, 98], 0x1b2a58);
-      block([52, 18, 82, 34, 74, 74, 30, 74, 22, 34], 0x32498f);
-      block([52, 2, 63, 11, 58, 24, 46, 24, 41, 11], 0x4a68bd);
-      g.fillStyle(0xffffff, 1);
-      this.poly(g, [52, 36, 62, 48, 52, 60, 42, 48]);
-      g.fillStyle(0x7fa8ff, 0.8);
-      this.poly(g, [52, 40, 58, 48, 52, 56, 46, 48]);
-    });
-
-    // Ruggine: grumo di ingranaggi, piccolo e grande
-    const rust = (g: G, cx: number, cy: number, r: number, teeth: number) => {
-      g.fillStyle(0x5c2510, 1);
-      for (let i = 0; i < teeth; i++) {
-        const a = (i / teeth) * Math.PI * 2;
-        const at = (rad: number, d: number) => [cx + Math.cos(a + d) * rad, cy + Math.sin(a + d) * rad];
-        this.poly(g, [...at(r, -0.2), ...at(r * 1.35, 0), ...at(r, 0.2), cx, cy]);
-      }
-      g.fillStyle(0x8a3a18, 1);
-      g.fillCircle(cx, cy, r);
-      g.fillStyle(0xd9682c, 0.8);
-      g.fillCircle(cx - r * 0.3, cy - r * 0.35, r * 0.4);
-      g.fillCircle(cx + r * 0.45, cy + r * 0.4, r * 0.22);
-      g.fillStyle(0x1c0a04, 1);
-      g.fillCircle(cx + r * 0.15, cy, r * 0.42);
-      g.fillStyle(0xffd08a, 1);
-      g.fillCircle(cx + r * 0.2, cy, r * 0.2);
+    // Fallback minimi di sicurezza (usati solo se un PNG mancasse dal build)
+    const fallbackSprite = (key: string, w: number, h: number, color: number) => {
+      placeholder(key, w, h, (g) => {
+        g.fillStyle(color, 1);
+        g.fillRoundedRect(4, 4, w - 8, h - 8, 8);
+        g.lineStyle(2, 0xffffff, 0.8);
+        g.strokeRoundedRect(4, 4, w - 8, h - 8, 8);
+      });
     };
-    placeholder('rustling', 40, 40, (g) => rust(g, 20, 20, 13, 7));
-    placeholder('rustHulk', 96, 88, (g) => {
-      rust(g, 22, 58, 15, 6);
-      rust(g, 74, 58, 15, 6);
-      rust(g, 48, 38, 27, 9);
-    });
-
-    // Scheggia ribelle: alleato color ambra
-    placeholder('rebelShard', 52, 60, (g) => {
-      g.fillStyle(0xffc46b, 0.18);
-      g.fillEllipse(26, 30, 50, 58);
-      g.fillStyle(0x7a4a14, 1);
-      this.poly(g, [26, 20, 40, 32, 34, 58, 18, 58, 12, 32]);
-      g.fillStyle(0xffc46b, 1);
-      this.poly(g, [26, 20, 40, 32, 26, 42, 12, 32]);
-      this.poly(g, [26, 2, 34, 11, 26, 20, 18, 11]);
-      g.fillStyle(0xffffff, 1);
-      this.poly(g, [40, 30, 51, 8, 46, 36]);
-      g.fillRect(24, 9, 8, 2.5);
-    });
-
-    // Vespide: scheggia di vetro volante con quattro lame
-    placeholder('stinger', 48, 40, (g) => {
-      g.fillStyle(0x3fe0c5, 0.4);
-      this.poly(g, [24, 18, 4, 2, 14, 18]);
-      this.poly(g, [24, 22, 4, 38, 14, 22]);
-      this.poly(g, [30, 18, 20, 4, 24, 18]);
-      this.poly(g, [30, 22, 20, 36, 24, 22]);
-      g.fillStyle(0x12484a, 1);
-      this.poly(g, [46, 20, 28, 12, 8, 20, 28, 28]);
-      g.lineStyle(1.5, 0x8ffbe6, 1);
-      this.poly(g, [46, 20, 28, 12, 8, 20, 28, 28], true);
-      g.fillStyle(0xff5fa2, 1);
-      g.fillCircle(30, 20, 3.5);
-    });
-
-    // Araldo di Vetro: maschera sospesa tra anelli e schegge
-    placeholder('heraldCore', 112, 112, (g) => {
-      g.fillStyle(0x3fe0c5, 0.12);
-      g.fillCircle(56, 56, 54);
-      g.lineStyle(3, 0x3fe0c5, 0.8);
-      g.strokeCircle(56, 56, 46);
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
-        const px = (r: number, d: number) => 56 + Math.cos(a + d) * r;
-        const py = (r: number, d: number) => 56 + Math.sin(a + d) * r;
-        g.fillStyle(k % 2 ? 0xff5fa2 : 0x8ffbe6, 0.95);
-        this.poly(g, [px(54, 0), py(54, 0), px(42, 0.16), py(42, 0.16), px(34, 0), py(34, 0), px(42, -0.16), py(42, -0.16)]);
-      }
-      g.fillStyle(0x0e2f36, 1);
-      this.poly(g, [56, 22, 78, 44, 70, 78, 56, 92, 42, 78, 34, 44]);
-      g.fillStyle(0x1d5a62, 1);
-      this.poly(g, [56, 22, 78, 44, 56, 56]);
-      this.poly(g, [56, 92, 42, 78, 56, 56]);
-      g.lineStyle(2, 0x8ffbe6, 1);
-      this.poly(g, [56, 22, 78, 44, 70, 78, 56, 92, 42, 78, 34, 44], true);
-      g.fillStyle(0xff5fa2, 1);
-      this.poly(g, [40, 50, 52, 55, 42, 59]);
-      this.poly(g, [72, 50, 60, 55, 70, 59]);
-    });
+    fallbackSprite('gravemind', 260, 260, 0x6b7c32);
+    fallbackSprite('gravemindTendril', 60, 84, 0x9ec948);
+    fallbackSprite('brute2', 60, 64, 0x6d7aa8);
+    fallbackSprite('bruteHonorGuard', 80, 84, 0xc93b3b);
+    fallbackSprite('floodBrute', 84, 84, 0x8ea840);
+    fallbackSprite('rebelElite', 56, 60, 0x5ce1ff);
+    fallbackSprite('yanmee', 48, 40, 0x5fa85c);
+    fallbackSprite('regret', 96, 112, 0xffcc4d);
   }
-
   private makeProjectiles(): void {
     this.tex('bullet', 26, 6, (g) => {
       g.fillStyle(0xffb52e, 0.4);

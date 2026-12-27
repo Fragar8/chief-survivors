@@ -5,7 +5,7 @@ import { t } from '../i18n';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
-const ALLY_COLOR = 0xffc46b;
+const ALLY_COLOR = 0x5ce1ff;
 
 interface Ally {
   sprite: Phaser.GameObjects.Image;
@@ -16,9 +16,10 @@ interface Ally {
 }
 
 /**
- * Guerra tra fazioni della seconda campagna: le Schegge ribelli combattono con il giocatore,
- * mentre vetro e ruggine si attaccano a vicenda. Bersagli e danni si ricalcolano ogni `tickMs`,
- * non a ogni frame, e solo per i nemici vicini. I colpi tra fazioni non contano come uccisioni.
+ * Guerra tra fazioni su Alta Opera (High Charity): gli Elite Separatisti combattono con il giocatore,
+ * mentre Brute Lealisti (`loyalist`) e Flood (`flood`) si attaccano a vicenda. Bersagli e danni si
+ * ricalcolano ogni `tickMs`, non a ogni frame, e solo per i nemici vicini. I colpi tra fazioni non
+ * contano come uccisioni.
  */
 export class FactionSystem {
   private scene: GameScene;
@@ -59,7 +60,7 @@ export class FactionSystem {
     const slot = this.nextSlot++ * 2.4; // angolo aureo: i ribelli non si sovrappongono
     const x = this.scene.player.x + Math.cos(slot) * cfg.patrolRadius * 2;
     const y = this.scene.player.y + Math.sin(slot) * cfg.patrolRadius * 2;
-    const sprite = this.scene.add.image(x, y, 'rebelShard').setDepth(7);
+    const sprite = this.scene.add.image(x, y, 'rebelElite').setDepth(7);
     sprite.setScale(cfg.allyDisplayH / sprite.height);
     this.allies.push({ sprite, hp: cfg.allyHp, target: null, attackCd: 0, slot });
     this.scene.spawnRingBurst(x, y, ALLY_COLOR, 1);
@@ -86,7 +87,7 @@ export class FactionSystem {
     const cfg = BALANCE.factions;
     const { x: px, y: py } = this.scene.player;
     const near: Sprite[] = [];
-    const byFaction: Record<FactionKey, Sprite[]> = { glass: [], rust: [] };
+    const byFaction: Record<FactionKey, Sprite[]> = { loyalist: [], flood: [] };
     for (const obj of this.scene.enemies.getChildren()) {
       const e = obj as Sprite;
       if (!e.active) continue;
@@ -104,8 +105,8 @@ export class FactionSystem {
     }
 
     const hits: [Sprite, number][] = [];
-    for (const faction of ['glass', 'rust'] as const) {
-      const rivals = byFaction[faction === 'glass' ? 'rust' : 'glass'];
+    for (const faction of ['loyalist', 'flood'] as const) {
+      const rivals = byFaction[faction === 'loyalist' ? 'flood' : 'loyalist'];
       for (const e of byFaction[faction]) {
         const def = this.defOf(e);
         // Il giocatore resta il bersaglio principale: un rivale conta solo se è nettamente più vicino

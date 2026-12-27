@@ -41,8 +41,8 @@ import {
 } from '../systems/SynergySystem';
 import { AtmosphereManager } from '../systems/AtmosphereManager';
 import { CustodianSystem } from '../systems/CustodianSystem';
-import { HeraldSystem } from '../systems/HeraldSystem';
-import { BellSystem } from '../systems/BellSystem';
+import { RegretSystem } from '../systems/RegretSystem';
+import { GravemindSystem } from '../systems/GravemindSystem';
 import { FactionSystem } from '../systems/FactionSystem';
 import { EscapeSystem } from '../systems/EscapeSystem';
 import type { HudScene } from './HudScene';
@@ -157,8 +157,8 @@ export class GameScene extends Phaser.Scene {
   arsenal!: ArsenalWeapons;
   atmosphere!: AtmosphereManager;
   custodian!: CustodianSystem;
-  herald!: HeraldSystem;
-  bell!: BellSystem;
+  regret!: RegretSystem;
+  gravemind!: GravemindSystem;
   factions!: FactionSystem;
   escape!: EscapeSystem;
   private miniBossHpGfx!: Phaser.GameObjects.Graphics;
@@ -453,8 +453,8 @@ export class GameScene extends Phaser.Scene {
     this.arsenal = new ArsenalWeapons(this);
     this.atmosphere = new AtmosphereManager(this);
     this.custodian = new CustodianSystem(this);
-    this.herald = new HeraldSystem(this);
-    this.bell = new BellSystem(this);
+    this.regret = new RegretSystem(this);
+    this.gravemind = new GravemindSystem(this);
     this.factions = new FactionSystem(this);
     this.escape = new EscapeSystem(this);
     this.miniBossHpGfx = this.add.graphics().setDepth(15);
@@ -706,10 +706,10 @@ export class GameScene extends Phaser.Scene {
   getBossHealth(): { hp: number; maxHp: number; name: string } | null {
     const custodian = this.custodian?.getBossHealth();
     if (custodian) return { ...custodian, name: t().hud.custodianBossName };
-    const herald = this.herald?.getBossHealth();
-    if (herald) return { ...herald, name: this.herald.getName() };
-    const bell = this.bell?.getBossHealth();
-    return bell ? { ...bell, name: this.bell.getName() } : null;
+    const regret = this.regret?.getBossHealth();
+    if (regret) return { ...regret, name: this.regret.getName() };
+    const gravemind = this.gravemind?.getBossHealth();
+    return gravemind ? { ...gravemind, name: this.gravemind.getName() } : null;
   }
 
   private syncBackground(): void {
@@ -746,8 +746,8 @@ export class GameScene extends Phaser.Scene {
     this.arsenal.update(dt, dms);
     this.weaponFx.update(dt);
     this.custodian.update(dt, dms);
-    this.herald.update(dt, dms);
-    this.bell.update(dt, dms);
+    this.regret.update(dt, dms);
+    this.gravemind.update(dt, dms);
     this.factions.update(dt, dms);
     this.escape.update(dt, dms);
     this.updateBullets(dms);
@@ -1125,18 +1125,18 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** Chiamato da `HeraldSystem`: libera l'arena e fa ripartire l'orologio dalla fase successiva. */
-  onHeraldDefeated(): void {
+  /** Chiamato da `RegretSystem`: libera l'arena e fa ripartire l'orologio dalla fase successiva. */
+  onRegretDefeated(): void {
     this.clearHordeWithShockwave();
-    this.hud().showRadioMessage('ai', t().radio.lines.heraldDefeated, 3200, false);
+    this.hud().showRadioMessage('ai', t().radio.lines.regretDefeated, 3200, false);
     this.openMissionGate();
   }
 
-  /** Chiamato da `BellSystem` quando i risonatori sono spezzati o il tempo della prova è scaduto. */
-  onBellFinished(broken: boolean): void {
+  /** Chiamato da `GravemindSystem` quando i nodi di tentacoli sono distrutti o il tempo della prova è scaduto. */
+  onGravemindFinished(broken: boolean): void {
     this.clearHordeWithShockwave();
     if (broken) this.worldDrops.spawnSupplyChest(this.player.x + 70, this.player.y, true);
-    this.hud().showRadioMessage('ai', broken ? t().radio.lines.bellBroken : t().radio.lines.bellSurvived, 3200, false);
+    this.hud().showRadioMessage('ai', broken ? t().radio.lines.gravemindBroken : t().radio.lines.gravemindSurvived, 3200, false);
     this.openMissionGate();
   }
 
@@ -1156,7 +1156,7 @@ export class GameScene extends Phaser.Scene {
   private endPreviewMission(): void {
     this.bossPhaseTriggered = true; // ferma gli spawn
     this.clearHordeWithShockwave();
-    this.hud().showRadioMessage('ai', t().radio.lines.citadelCleared, 3200, false);
+    this.hud().showRadioMessage('ai', t().radio.lines.highCharityCleared, 3200, false);
     this.time.delayedCall(BALANCE.factions.victoryDelayMs, () => this.triggerVictory());
   }
 
@@ -1187,8 +1187,8 @@ export class GameScene extends Phaser.Scene {
     this.arsenal.hideOnGameOver();
     this.weaponFx.clear();
     this.custodian.hideOnGameOver();
-    this.herald.hideOnGameOver();
-    this.bell.hideOnEnd();
+    this.regret.hideOnGameOver();
+    this.gravemind.hideOnEnd();
     this.factions.hideOnEnd();
     const saveRes = recordMatchEnd({
       kills: this.kills,
@@ -1257,10 +1257,10 @@ export class GameScene extends Phaser.Scene {
         this.cameras.main.shake(180, 0.005);
       } else if (ev.type === 'custodianArrive') {
         this.custodian.spawnAsAlly();
-      } else if (ev.type === 'heraldArrive') {
-        this.herald.spawn();
-      } else if (ev.type === 'bellArrive') {
-        this.bell.start();
+      } else if (ev.type === 'regretArrive') {
+        this.regret.spawn();
+      } else if (ev.type === 'gravemindArrive') {
+        this.gravemind.start();
       } else if (ev.type === 'rebelsArrive') {
         this.factions.start();
       } else if (ev.type === 'rebelsStop') {
@@ -1372,10 +1372,10 @@ export class GameScene extends Phaser.Scene {
             ? t().messages.waveJackal
             : phase.key === 'resistance'
               ? t().messages.waveElite
-              : phase.key === 'citadel'
-                ? t().messages.waveGlass
-                : phase.key === 'rust'
-                  ? t().messages.waveRust
+              : phase.key === 'highCharity'
+                ? t().messages.waveBrute
+                : phase.key === 'highCharityFlood'
+                  ? t().messages.waveHighCharityFlood
                   : t().messages.waveIncoming;
       this.hud().showMessage(msg, phase.key === 'flood' ? 0xc8f05a : 0xff6a5a);
     }
@@ -1536,7 +1536,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Danno inflitto da un'altra fazione o da un ribelle: niente critici, numeri né uccisioni per il giocatore. */
+  /** Danno inflitto da un'altra fazione o da un alleato Separatista: niente critici, numeri né uccisioni per il giocatore. */
   damageEnemyByFaction(e: Sprite, dmg: number): void {
     if (!e.active) return;
     const hp = (e.getData('hp') as number) - dmg;
@@ -1548,8 +1548,8 @@ export class GameScene extends Phaser.Scene {
     const def = e.getData('def') as EnemyDef;
     const ex = e.x;
     const ey = e.y;
-    const isFlood = def.kind.startsWith('flood') || def.faction === 'rust';
-    // Sui Flood e sulla Ruggine evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga
+    const isFlood = def.kind.startsWith('flood') || def.faction === 'flood';
+    // Sui Flood evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga/Alta Opera
     if (!isFlood) {
       this.deathFx.setParticleTint(def.color);
       const hexCount = def.isMiniBoss ? 34 : def.radius >= 24 ? 22 : def.radius >= 17 ? 14 : 10;
@@ -1604,14 +1604,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (def.kind === 'herald') {
+    if (def.kind === 'regret') {
       this.kills++;
       e.destroy();
-      this.herald.onDefeated(ex, ey);
+      this.regret.onDefeated(ex, ey);
       return;
     }
 
-    if (def.kind === 'resonator') this.bell.onResonatorBroken(e, ex, ey);
+    if (def.kind === 'gravemindTendril') this.gravemind.onTendrilBroken(e, ex, ey);
 
     const gemChance = BALANCE.enemies.types[def.kind].gemDropChance;
     if (Math.random() < gemChance) this.spawnGem(ex, ey, def.xp);
@@ -2542,8 +2542,8 @@ export class GameScene extends Phaser.Scene {
     this.arsenal.hideOnGameOver();
     this.weaponFx.clear();
     this.custodian.hideOnGameOver();
-    this.herald.hideOnGameOver();
-    this.bell.hideOnEnd();
+    this.regret.hideOnGameOver();
+    this.gravemind.hideOnEnd();
     this.factions.hideOnEnd();
     this.deathFx.setParticleTint(0x9dff6a);
     this.deathFx.explode(40, this.player.x, this.player.y);

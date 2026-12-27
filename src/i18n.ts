@@ -155,8 +155,8 @@ export interface Strings {
     exitFullscreen: string;
     autoMedkitOn: string;
     custodianBossName: string;
-    heraldBossName: string;
-    bellName: string;
+    regretBossName: string;
+    gravemindName: string;
     extractionPhaseBadge: string;
     extractionArrowLabel: (meters: number) => string;
     extractionHoldHud: (pct: number) => string;
@@ -209,8 +209,8 @@ export interface Strings {
     waveJackal: string;
     waveFlood: string;
     waveIncoming: string;
-    waveGlass: string;
-    waveRust: string;
+    waveBrute: string;
+    waveHighCharityFlood: string;
     hunterIncoming: string;
     chestEvo: (name: string) => string;
     chestUpgrade: (name: string, lv: number) => string;
@@ -409,8 +409,8 @@ const STRINGS: Record<Lang, Strings> = {
       exitFullscreen: '⛶ ESCI',
       autoMedkitOn: 'AUTO KIT MEDICO: ON',
       custodianBossName: 'CUSTODE — PROTOCOLLO DI ELIMINAZIONE',
-      heraldBossName: 'ARALDO DI VETRO',
-      bellName: 'CAMPANA SOMMERSA — RISONATORI',
+      regretBossName: 'PROFETA DEL RIMPIANTO',
+      gravemindName: 'GRAVEMIND — NODI DI TENTACOLI',
       extractionPhaseBadge: 'FASE 4 · FUGA ED ESTRAZIONE',
       extractionArrowLabel: (m) => `ESTRAZIONE · ${m}m`,
       extractionHoldHud: (pct) => `ESTRAZIONE IN CORSO... ${pct}%`,
@@ -520,8 +520,8 @@ const STRINGS: Record<Lang, Strings> = {
       waveJackal: '⚠ ONDATA COVENANT — JACKAL CON SCUDO ⚠',
       waveFlood: '⚠ ORDA FLOOD IN ARRIVO ⚠',
       waveIncoming: '⚠ ONDATA COVENANT IN ARRIVO ⚠',
-      waveGlass: '⚠ SCHIERA DI VETRO IN ARRIVO ⚠',
-      waveRust: '⚠ MAREA DI RUGGINE IN ARRIVO ⚠',
+      waveBrute: '⚠ SCHIERA BRUTE IN ARRIVO ⚠',
+      waveHighCharityFlood: '⚠ FLOOD SU ALTA OPERA ⚠',
       hunterIncoming: '⚠ MINI-BOSS IN ARRIVO: HUNTER COVENANT ⚠',
       chestEvo: (name) => `★ CASSA RIFORNIMENTI: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CASSA: ${name} LV${lv} ★`,
@@ -568,21 +568,21 @@ const STRINGS: Record<Lang, Strings> = {
       resistance: { badge: 'FASE 2 · RESISTENZA', banner: 'FASE 2 — RESISTENZA' },
       flood: { badge: 'FASE 3 · FLOOD', banner: '⚠ SEGNALE BIOLOGICO — ARRIVANO I FLOOD ⚠' },
       betrayal: { badge: 'FASE 4 · TRADIMENTO E FUGA', banner: '⚠ FASE 4 — TRADIMENTO E FUGA ⚠' },
-      neonCity: { badge: 'FASE 1 · CITTÀ AL NEON', banner: 'FASE 1 — CITTÀ AL NEON' },
-      sunkenRuins: { badge: 'FASE 2 · ROVINE SOMMERSE', banner: 'FASE 2 — ROVINE SOMMERSE' },
-      herald: { badge: 'FASE 3 · ARALDO', banner: '⚠ L’ARALDO DI VETRO ⚠' },
-      bell: { badge: 'FASE 4 · CAMPANA SOMMERSA', banner: '⚠ FASE 4 — LA CAMPANA SOMMERSA ⚠' },
-      citadel: { badge: 'FASE 5 · CITTADELLA SPEZZATA', banner: 'FASE 5 — CITTADELLA SPEZZATA' },
-      rust: { badge: 'FASE 6 · RUGGINE', banner: '⚠ FASE 6 — LA RUGGINE DIVORA TUTTO ⚠' },
+      newMombasa: { badge: 'FASE 1 · NUOVA MOMBASA', banner: 'FASE 1 — NUOVA MOMBASA' },
+      deltaHalo: { badge: 'FASE 2 · DELTA HALO', banner: 'FASE 2 — DELTA HALO' },
+      regret: { badge: 'FASE 3 · RIMPIANTO', banner: '⚠ IL PROFETA DEL RIMPIANTO ⚠' },
+      gravemind: { badge: 'FASE 4 · GRAVEMIND', banner: '⚠ FASE 4 — LA GRAVEMIND ⚠' },
+      highCharity: { badge: 'FASE 5 · ALTA OPERA', banner: 'FASE 5 — ALTA OPERA · GRANDE SCISMA' },
+      highCharityFlood: { badge: 'FASE 6 · FLOOD SU ALTA OPERA', banner: '⚠ FASE 6 — I FLOOD INVADONO ALTA OPERA ⚠' },
     },
     radio: {
       speakers: {
         ai: 'IA',
         custodian: 'CUSTODE',
         alarm: 'ALLARME',
-        herald: 'ARALDO',
-        rebel: 'RIBELLI',
-        bell: 'CAMPANA',
+        regret: 'RIMPIANTO',
+        rebel: 'SEPARATISTI',
+        gravemind: 'GRAVEMIND',
       },
       lines: {
         landingPatrols: "Rilevate pattuglie ostili. Resisti fino al punto d'incontro.",
@@ -592,19 +592,19 @@ const STRINGS: Record<Lang, Strings> = {
         betrayalAi: 'Aspetta! Non vuole fermare i parassiti, vuole distruggere tutto!',
         betrayalCustodian: 'Protocollo violato. Eliminazione minaccia in corso.',
         reactorCritical: "Reattore critico! Raggiungi il punto d'estrazione!",
-        neonCityIntro: 'Quartiere sotto attacco. Libera le strade.',
-        neonCitySwarm: 'Sciami di Vespidi in volo. Non farti circondare.',
-        ruinsIntro: 'Queste rovine trasmettono ancora. Qualcuno le ha risvegliate.',
-        heraldArrive: 'Ogni riflesso mi appartiene. Presto anche il tuo.',
-        heraldDefeated: 'Araldo in frantumi. Il segnale viene da sotto... il pavimento cede!',
-        bellArrive: 'Ogni rintocco cancella un nome. Dimmi il tuo.',
-        bellHint: 'Non si può abbattere. Spezza i risonatori, oppure resisti.',
-        bellBroken: 'Risonatori spezzati, ora tace. Si apre un varco verso la cittadella.',
-        bellSurvived: 'Il rintocco si affievolisce. Fuori di qui, verso la cittadella!',
-        rebelsArrive: "Senza l'Araldo non siamo più il suo specchio. Combattiamo con te.",
-        rustArrive: 'Qualcosa corrode la cittadella. Attacca chiunque, anche loro.',
-        rebelsLost: 'Siamo... polvere. Continua tu.',
-        citadelCleared: 'Cittadella libera. Ma qualcuno, da lontano, risponde alla Campana.',
+        newMombasaIntro: 'Nuova Mombasa è sotto attacco. Libera le strade!',
+        newMombasaSwarm: "Sciami di Yanme'e in volo! Non farti circondare.",
+        deltaHaloIntro: "Siamo su Delta Halo, l'Installazione 05. Il Profeta del Rimpianto è qui.",
+        regretArrive: 'Il Grande Viaggio non attenderà nessuno, Demone!',
+        regretDefeated: 'Rimpianti eliminato! Qualcosa mi afferra da sotto... il pavimento cede!',
+        gravemindArrive: 'Io sono un monumento a tutti i vostri peccati.',
+        gravemindHint: 'Non puoi abbatterla! Recidi i nodi di tentacoli, oppure resisti.',
+        gravemindBroken: 'Tentacoli recisi! Teletrasporto attivo verso Alta Opera.',
+        gravemindSurvived: 'La presa si allenta! Verso Alta Opera!',
+        rebelsArrive: 'I Profeti ci hanno traditi! Gli Elite combatteranno al tuo fianco.',
+        highCharityFloodArrive: 'In Amber Clad è precipitata su Alta Opera... i Flood dilagano ovunque!',
+        rebelsLost: 'Lottate fino alla fine, fratelli...',
+        highCharityCleared: 'Alta Opera è nel caos. Tartarus è ancora in fuga con l’Indice!',
       },
     },
     levelUp: {
@@ -643,7 +643,7 @@ const STRINGS: Record<Lang, Strings> = {
     victory: {
       title: 'MISSIONE COMPLETATA',
       subtitle: 'ESTRAZIONE RIUSCITA — SPARTAN AL SICURO',
-      previewSubtitle: 'CITTADELLA LIBERA — IL RESTO DI HALO 2 È IN LAVORAZIONE',
+      previewSubtitle: 'ALTA OPERA SUPERATA — IL RESTO DI HALO 2 È IN LAVORAZIONE',
       stats: (time, level, kills) =>
         `TEMPO DI MISSIONE     ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       replay: 'RIGIOCA  [R]',
@@ -975,8 +975,8 @@ const STRINGS: Record<Lang, Strings> = {
       exitFullscreen: '⛶ EXIT',
       autoMedkitOn: 'AUTO MEDKIT: ON',
       custodianBossName: 'CUSTODIAN — ELIMINATION PROTOCOL',
-      heraldBossName: 'GLASS HERALD',
-      bellName: 'DROWNED BELL — RESONATORS',
+      regretBossName: 'PROPHET OF REGRET',
+      gravemindName: 'GRAVEMIND — TENDRIL NODES',
       extractionPhaseBadge: 'PHASE 4 · ESCAPE & EXTRACTION',
       extractionArrowLabel: (m) => `EXTRACTION · ${m}m`,
       extractionHoldHud: (pct) => `EXTRACTING... ${pct}%`,
@@ -1086,8 +1086,8 @@ const STRINGS: Record<Lang, Strings> = {
       waveJackal: '⚠ COVENANT WAVE — SHIELDED JACKALS ⚠',
       waveFlood: '⚠ FLOOD HORDE INCOMING ⚠',
       waveIncoming: '⚠ COVENANT WAVE INCOMING ⚠',
-      waveGlass: '⚠ GLASS RANKS INCOMING ⚠',
-      waveRust: '⚠ RUST TIDE INCOMING ⚠',
+      waveBrute: '⚠ BRUTE PACK INCOMING ⚠',
+      waveHighCharityFlood: '⚠ FLOOD IN HIGH CHARITY ⚠',
       hunterIncoming: '⚠ MINI-BOSS INCOMING: COVENANT HUNTER ⚠',
       chestEvo: (name) => `★ SUPPLY CHEST: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CHEST: ${name} LV${lv} ★`,
@@ -1134,21 +1134,21 @@ const STRINGS: Record<Lang, Strings> = {
       resistance: { badge: 'PHASE 2 · RESISTANCE', banner: 'PHASE 2 — RESISTANCE' },
       flood: { badge: 'PHASE 3 · THE FLOOD', banner: '⚠ BIOLOGICAL ANOMALY — THE FLOOD ⚠' },
       betrayal: { badge: 'PHASE 4 · BETRAYAL & ESCAPE', banner: '⚠ PHASE 4 — BETRAYAL & ESCAPE ⚠' },
-      neonCity: { badge: 'PHASE 1 · NEON CITY', banner: 'PHASE 1 — NEON CITY' },
-      sunkenRuins: { badge: 'PHASE 2 · SUNKEN RUINS', banner: 'PHASE 2 — SUNKEN RUINS' },
-      herald: { badge: 'PHASE 3 · HERALD', banner: '⚠ THE GLASS HERALD ⚠' },
-      bell: { badge: 'PHASE 4 · DROWNED BELL', banner: '⚠ PHASE 4 — THE DROWNED BELL ⚠' },
-      citadel: { badge: 'PHASE 5 · SHATTERED CITADEL', banner: 'PHASE 5 — SHATTERED CITADEL' },
-      rust: { badge: 'PHASE 6 · RUST', banner: '⚠ PHASE 6 — RUST DEVOURS ALL ⚠' },
+      newMombasa: { badge: 'PHASE 1 · NEW MOMBASA', banner: 'PHASE 1 — NEW MOMBASA' },
+      deltaHalo: { badge: 'PHASE 2 · DELTA HALO', banner: 'PHASE 2 — DELTA HALO' },
+      regret: { badge: 'PHASE 3 · REGRET', banner: '⚠ PROPHET OF REGRET ⚠' },
+      gravemind: { badge: 'PHASE 4 · GRAVEMIND', banner: '⚠ PHASE 4 — THE GRAVEMIND ⚠' },
+      highCharity: { badge: 'PHASE 5 · HIGH CHARITY', banner: 'PHASE 5 — HIGH CHARITY · GREAT SCHISM' },
+      highCharityFlood: { badge: 'PHASE 6 · HIGH CHARITY FLOOD', banner: '⚠ PHASE 6 — FLOOD INVADE HIGH CHARITY ⚠' },
     },
     radio: {
       speakers: {
         ai: 'AI',
         custodian: 'CUSTODIAN',
         alarm: 'ALERT',
-        herald: 'HERALD',
-        rebel: 'REBELS',
-        bell: 'BELL',
+        regret: 'REGRET',
+        rebel: 'SEPARATISTS',
+        gravemind: 'GRAVEMIND',
       },
       lines: {
         landingPatrols: 'Hostile patrols detected. Hold out until the rally point.',
@@ -1158,19 +1158,19 @@ const STRINGS: Record<Lang, Strings> = {
         betrayalAi: "Wait! It doesn't want to stop the parasites, it wants to destroy everything!",
         betrayalCustodian: 'Protocol breached. Threat elimination in progress.',
         reactorCritical: 'Reactor critical! Reach the extraction point!',
-        neonCityIntro: 'District under attack. Clear the streets.',
-        neonCitySwarm: "Stinger swarms inbound. Don't get surrounded.",
-        ruinsIntro: 'These ruins are still transmitting. Someone woke them up.',
-        heraldArrive: 'Every reflection belongs to me. Soon yours will too.',
-        heraldDefeated: 'Herald shattered. The signal comes from below... the floor is giving way!',
-        bellArrive: 'Every toll erases a name. Tell me yours.',
-        bellHint: 'It cannot be destroyed. Break the resonators, or hold out.',
-        bellBroken: 'Resonators broken, it has gone silent. A way to the citadel is open.',
-        bellSurvived: 'The toll is fading. Get out, to the citadel!',
-        rebelsArrive: 'Without the Herald we are no longer its mirror. We fight with you.',
-        rustArrive: 'Something is corroding the citadel. It attacks everyone, even them.',
-        rebelsLost: 'We are... dust. Carry on.',
-        citadelCleared: 'Citadel clear. But far away, someone is answering the Bell.',
+        newMombasaIntro: 'New Mombasa is under attack. Clear the streets!',
+        newMombasaSwarm: "Yanme'e swarms inbound! Don't get surrounded.",
+        deltaHaloIntro: 'We are on Delta Halo, Installation 05. The Prophet of Regret is here.',
+        regretArrive: 'The Great Journey waits for no one, Demon!',
+        regretDefeated: 'Regret is down! Something is dragging me under... the floor is giving way!',
+        gravemindArrive: 'I am a monument to all your sins.',
+        gravemindHint: 'You cannot kill it! Sever the tendril nodes, or hold out.',
+        gravemindBroken: 'Tendrils severed! Teleporting out to High Charity.',
+        gravemindSurvived: 'Its grip is slipping! Break out to High Charity!',
+        rebelsArrive: 'The Prophets betrayed us! The Elites stand with you.',
+        highCharityFloodArrive: 'In Amber Clad just crashed into High Charity... Flood are everywhere!',
+        rebelsLost: 'Fight to the end, brothers...',
+        highCharityCleared: 'High Charity is falling. Tartarus still has the Index!',
       },
     },
     levelUp: {
@@ -1209,7 +1209,7 @@ const STRINGS: Record<Lang, Strings> = {
     victory: {
       title: 'MISSION COMPLETE',
       subtitle: 'EXTRACTION SUCCESSFUL — SPARTAN SECURED',
-      previewSubtitle: 'CITADEL CLEAR — THE REST OF HALO 2 IS IN PROGRESS',
+      previewSubtitle: 'HIGH CHARITY CLEARED — THE REST OF HALO 2 IS IN PROGRESS',
       stats: (time, level, kills) =>
         `MISSION TIME    ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       replay: 'PLAY AGAIN  [R]',

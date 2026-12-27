@@ -89,9 +89,9 @@ const RADIO_SPEAKER_STYLE: Record<RadioSpeaker, { color: number; hex: string; ta
   ai: { color: 0x4fd8ff, hex: '#4fd8ff', tagBg: 0x0c344a },
   custodian: { color: 0xffd35a, hex: '#ffd35a', tagBg: 0x3b2d0a },
   alarm: { color: 0xff5a4a, hex: '#ff5a4a', tagBg: 0x3f1212 },
-  bell: { color: 0xe0a94a, hex: '#e0a94a', tagBg: 0x33240a },
-  rebel: { color: 0xffc46b, hex: '#ffc46b', tagBg: 0x3b2a0c },
-  herald: { color: 0x3fe0c5, hex: '#3fe0c5', tagBg: 0x0a3a36 },
+  gravemind: { color: 0xa4d94e, hex: '#a4d94e', tagBg: 0x1d2b0b },
+  rebel: { color: 0x5ce1ff, hex: '#5ce1ff', tagBg: 0x0b2d3b },
+  regret: { color: 0xffcc4d, hex: '#ffcc4d', tagBg: 0x3a2a08 },
 };
 
 /** Spazio in alto a destra occupato dal pulsante schermo intero #fs-btn (px CSS). */
@@ -948,16 +948,18 @@ export class HudScene extends Phaser.Scene {
       const color =
         kind === 'custodianHostile'
           ? 0xff2e3d
-          : kind === 'heraldCore'
-          ? 0x3fe0c5
-          : kind === 'stinger'
-          ? 0x8ffbe6
-          : kind === 'resonator'
-          ? 0xe0a94a
-          : kind === 'glassGuard' || kind === 'glassGolem'
-          ? 0x7fa8ff
-          : kind === 'rustling' || kind === 'rustHulk'
-          ? 0xd9682c
+          : kind === 'regret'
+          ? 0xffcc4d
+          : kind === 'yanmee'
+          ? 0x76e08c
+          : kind === 'gravemindTendril'
+          ? 0xa4d94e
+          : kind === 'brute2'
+          ? 0x8f98c7
+          : kind === 'bruteHonorGuard'
+          ? 0xff6b52
+          : kind === 'floodBrute'
+          ? 0x9ec948
           : kind === 'drone2shield'
             ? 0x4fd8ff
             : kind === 'drone2' || kind === 'hostileSentinel'
@@ -980,11 +982,11 @@ export class HudScene extends Phaser.Scene {
                               ? 0x4fd8ff
                               : 0xffa63b;
       const r =
-        kind === 'custodianHostile' || kind === 'heraldCore'
+        kind === 'custodianHostile' || kind === 'regret'
           ? 5.8
-          : kind === 'hunter2' || kind === 'glassGolem' || kind === 'resonator'
+          : kind === 'hunter2' || kind === 'bruteHonorGuard' || kind === 'gravemindTendril'
             ? 5.5
-            : kind === 'flood2grosso' || kind === 'rustHulk'
+            : kind === 'flood2grosso' || kind === 'floodBrute'
               ? 4.2
               : kind === 'elite2spada' || kind === 'elite2fucile' || kind === 'flood2covenant'
                 ? 3.1

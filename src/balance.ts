@@ -3,12 +3,12 @@
  * Modifica i valori qui sotto per tarare difficoltà, nemici, fasi, atmosfera, drop,
  * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
-export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'neonCity' | 'sunkenRuins' | 'herald' | 'bell' | 'citadel' | 'rust';
+export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'newMombasa' | 'deltaHalo' | 'regret' | 'gravemind' | 'highCharity' | 'highCharityFlood';
 export type FloorKey = 'deck' | 'city' | 'ruins' | 'chamber' | 'citadel';
 /** Fazioni che si combattono tra loro (vedi `FactionSystem`). */
-export type FactionKey = 'glass' | 'rust';
+export type FactionKey = 'loyalist' | 'flood';
 export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
-export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'herald' | 'rebel' | 'bell';
+export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'regret' | 'rebel' | 'gravemind';
 export type RadioMessageKey =
   | 'landingPatrols'
   | 'resistanceElites'
@@ -17,19 +17,19 @@ export type RadioMessageKey =
   | 'betrayalAi'
   | 'betrayalCustodian'
   | 'reactorCritical'
-  | 'neonCityIntro'
-  | 'neonCitySwarm'
-  | 'ruinsIntro'
-  | 'heraldArrive'
-  | 'heraldDefeated'
-  | 'bellArrive'
-  | 'bellHint'
-  | 'bellBroken'
-  | 'bellSurvived'
+  | 'newMombasaIntro'
+  | 'newMombasaSwarm'
+  | 'deltaHaloIntro'
+  | 'regretArrive'
+  | 'regretDefeated'
+  | 'gravemindArrive'
+  | 'gravemindHint'
+  | 'gravemindBroken'
+  | 'gravemindSurvived'
   | 'rebelsArrive'
-  | 'rustArrive'
+  | 'highCharityFloodArrive'
   | 'rebelsLost'
-  | 'citadelCleared';
+  | 'highCharityCleared';
 
 export interface AtmosphereConfig {
   tintColor: number; // colore overlay a schermo intero
@@ -60,7 +60,7 @@ export interface EnemyTypeConfig {
   splitCount?: number; // parassiti rilasciati all'esplosione (es. Flood Carrier)
   splitBlastRadius?: number; // raggio esplosione visiva alla morte del Carrier
   faction?: FactionKey;
-  swarmCount?: number; // nemici generati insieme nello stesso punto (es. sciame di Vespidi)
+  swarmCount?: number; // nemici generati insieme nello stesso punto (es. sciame di Yanme'e)
   weave?: number; // ampiezza del volo a zig-zag rispetto alla velocità
   facesLeft?: boolean; // true se lo sprite originale guarda a sinistra
 }
@@ -75,7 +75,7 @@ export interface PhaseEnemyEntry {
 export interface PhaseEventConfig {
   id: string;
   atSec: number;
-  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'heraldArrive' | 'bellArrive' | 'rebelsArrive' | 'rebelsStop' | 'missionEnd';
+  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'regretArrive' | 'gravemindArrive' | 'rebelsArrive' | 'rebelsStop' | 'missionEnd';
   kind?: EnemyTypeKey;
   speaker?: RadioSpeaker;
   radioKey?: RadioMessageKey;
@@ -115,13 +115,13 @@ export type EnemyTypeKey =
   | 'floodCarrier'
   | 'sentinel'
   | 'custodian'
-  | 'stinger'
-  | 'herald'
-  | 'glassGuard'
-  | 'glassGolem'
-  | 'rustling'
-  | 'rustHulk'
-  | 'resonator';
+  | 'yanmee'
+  | 'regret'
+  | 'brute'
+  | 'bruteHonorGuard'
+  | 'hcFloodInfection'
+  | 'floodBrute'
+  | 'gravemindTendril';
 
 const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   grunt: {
@@ -272,102 +272,103 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     isMiniBoss: true,
     isCustomBoss: true,
   },
-  stinger: {
-    tex: 'stinger',
+  yanmee: {
+    tex: 'yanmee',
     hp: 8,
     speed: 150,
     damage: 4,
     xp: 1,
     radius: 12,
-    displayH: 34,
-    color: 0x8ffbe6,
+    displayH: 38,
+    color: 0x76e08c,
     gemDropChance: 0.5,
     pickupDropChance: 0.02,
     swarmCount: 6,
     weave: 0.85,
   },
-  herald: {
-    tex: 'heraldCore',
+  regret: {
+    tex: 'regret',
     hp: 14000,
     speed: 135,
     damage: 16,
     xp: 40,
     radius: 34,
-    displayH: 96,
-    color: 0x3fe0c5,
+    displayH: 102,
+    color: 0xffcc4d,
     gemDropChance: 1,
     pickupDropChance: 0.5,
     chestDropChance: 1,
     isMiniBoss: true,
     isCustomBoss: true,
   },
-  glassGuard: {
-    tex: 'glassGuard',
+  brute: {
+    tex: 'brute2',
     hp: 70,
     speed: 98,
     damage: 12,
     xp: 7,
     radius: 18,
-    displayH: 58,
-    color: 0x7fa8ff,
+    displayH: 60,
+    color: 0x8f98c7,
     gemDropChance: 0.85,
     pickupDropChance: 0.13,
     chestDropChance: 0.02,
-    faction: 'glass',
+    faction: 'loyalist',
   },
-  glassGolem: {
-    tex: 'glassGolem',
+  bruteHonorGuard: {
+    tex: 'bruteHonorGuard',
     hp: 330,
     speed: 72,
     damage: 22,
     xp: 20,
     radius: 30,
-    displayH: 92,
-    color: 0x7fa8ff,
+    displayH: 94,
+    color: 0xff6b52,
     gemDropChance: 1,
     pickupDropChance: 0.35,
     chestDropChance: 0.12,
     maxActive: 6,
-    faction: 'glass',
+    faction: 'loyalist',
   },
-  rustling: {
-    tex: 'rustling',
+  hcFloodInfection: {
+    tex: 'flood2',
     hp: 18,
     speed: 150,
     damage: 6,
     xp: 2,
     radius: 13,
     displayH: 34,
-    color: 0xd9682c,
+    color: 0xb5d65c,
     gemDropChance: 0.7,
     pickupDropChance: 0.03,
     swarmCount: 4,
-    faction: 'rust',
+    faction: 'flood',
+    facesLeft: true,
   },
-  rustHulk: {
-    tex: 'rustHulk',
+  floodBrute: {
+    tex: 'floodBrute',
     hp: 150,
     speed: 90,
     damage: 18,
     xp: 12,
     radius: 25,
-    displayH: 74,
-    color: 0xd9682c,
+    displayH: 78,
+    color: 0x9ec948,
     gemDropChance: 1,
     pickupDropChance: 0.22,
     chestDropChance: 0.06,
     maxActive: 14,
-    faction: 'rust',
+    faction: 'flood',
   },
-  resonator: {
-    tex: 'resonator',
+  gravemindTendril: {
+    tex: 'gravemindTendril',
     hp: 5000,
     speed: 0,
     damage: 5,
     xp: 24,
     radius: 24,
-    displayH: 76,
-    color: 0xe0a94a,
+    displayH: 78,
+    color: 0xa4d94e,
     gemDropChance: 1,
     pickupDropChance: 1,
     isCustomBoss: true,
@@ -487,8 +488,8 @@ export const BALANCE = {
     maxSummonedSentinels: 26,
   },
 
-  // ------------------------------------------- Araldo di Vetro (Halo 2)
-  herald: {
+  // ---------------------------------------- Profeta del Rimpianto (Halo 2)
+  regret: {
     preferredDist: 270,
     maxDist: 620, // oltre questa distanza si teletrasporta subito vicino al giocatore
     fireCooldownMs: 2600,
@@ -502,28 +503,28 @@ export const BALANCE = {
     teleportCooldownMs: 7500,
   },
 
-  // ------------------------------------------ Prova della Campana (Halo 2)
-  bell: {
-    resonators: 5,
-    resonatorRadius: 330,
+  // ------------------------------------------ Prova della Gravemind (Halo 2)
+  gravemind: {
+    tendrils: 5,
+    tendrilRadius: 330,
     arenaRadius: 500,
-    bellRadius: 105, // il giocatore non può entrarci
-    bellDisplayH: 250,
-    startOffset: 210, // la Campana appare sopra il giocatore
+    gravemindRadius: 105, // il giocatore non può entrarci
+    gravemindDisplayH: 250,
+    startOffset: 210, // la Gravemind appare sopra il giocatore
     firstAttackMs: 1800,
-    chainEveryMs: 2300,
-    chainEveryMinMs: 1450, // con quasi tutti i risonatori spezzati
-    chainCount: 3,
-    chainWarnSec: 0.95,
-    chainLength: 1500,
-    chainHalfWidth: 15,
-    chainDamage: 22,
-    tollEveryMs: 8000,
-    tollWarnSec: 1.4,
-    tollSpeed: 260,
-    tollGapRad: 1.35,
-    tollGapMaxOffset: 1.3,
-    tollDamage: 32,
+    tendrilEveryMs: 2300,
+    tendrilEveryMinMs: 1450, // con quasi tutti i nodi di tentacoli distrutti
+    tendrilCount: 3,
+    tendrilWarnSec: 0.95,
+    tendrilLength: 1500,
+    tendrilHalfWidth: 15,
+    tendrilDamage: 22,
+    sporeEveryMs: 8000,
+    sporeWarnSec: 1.4,
+    sporeSpeed: 260,
+    sporeGapRad: 1.35,
+    sporeGapMaxOffset: 1.3,
+    sporeDamage: 32,
   },
 
   // ------------------------------------------ Guerra tra fazioni (Halo 2)

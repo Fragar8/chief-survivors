@@ -13,7 +13,7 @@ export interface BossBeam {
   life: number;
 }
 
-/** Raggi dei boss (Custode, Araldo di Vetro): disegno con dissolvenza e controllo del colpo sul giocatore. */
+/** Raggi dei boss (Custode, Profeta del Rimpianto, Gravemind): disegno con dissolvenza e controllo del colpo sul giocatore. */
 export class BossBeams {
   readonly gfx: Phaser.GameObjects.Graphics;
   private scene: GameScene;

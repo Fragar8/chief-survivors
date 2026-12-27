@@ -7,13 +7,13 @@ import { BossBeams } from './BossBeams';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
-const HERALD_COLOR = 0x3fe0c5;
+const REGRET_COLOR = 0xffcc4d;
 
 /**
- * Araldo di Vetro (fine della tappa 1): orbita attorno al giocatore, spara un ventaglio
- * di raggi segnalato in anticipo e si teletrasporta.
+ * Profeta del Rimpianto (Delta Halo): orbita sul trono gravitazionale attorno al giocatore,
+ * spara un ventaglio di raggi segnalato in anticipo e si teletrasporta.
  */
-export class HeraldSystem {
+export class RegretSystem {
   private scene: GameScene;
   private beams: BossBeams;
   private boss: Sprite | null = null;
@@ -39,14 +39,14 @@ export class HeraldSystem {
 
   spawn(): void {
     if (this.boss?.active) return;
-    const cfg = BALANCE.herald;
+    const cfg = BALANCE.regret;
     const { x, y } = this.scene.player;
-    this.boss = this.scene.spawnBossEnemy('herald', x + cfg.preferredDist, y - 60);
+    this.boss = this.scene.spawnBossEnemy('regret', x + cfg.preferredDist, y - 60);
     this.strafeFlipCd = 3500;
     this.fireCd = 1800;
     this.chargeTimer = 0;
     this.teleportCd = cfg.teleportCooldownMs;
-    this.scene.cameras.main.flash(240, 255, 190, 90);
+    this.scene.cameras.main.flash(240, 255, 210, 100);
     this.scene.cameras.main.shake(220, 0.006);
     this.arrivalFx();
   }
@@ -55,12 +55,12 @@ export class HeraldSystem {
     this.boss = null;
     this.beams.clear();
     sfx.playExplosion();
-    this.scene.cameras.main.flash(260, 255, 200, 110);
+    this.scene.cameras.main.flash(260, 255, 215, 115);
     this.scene.cameras.main.shake(360, 0.01);
-    this.scene.spawnRingBurst(x, y, HERALD_COLOR, 3);
-    this.scene.spawnDeathBurst(x, y, HERALD_COLOR, 30);
-    this.scene.spawnShardBurst(x, y, [HERALD_COLOR, 0xb99cff, 0xffffff], 28);
-    this.scene.onHeraldDefeated();
+    this.scene.spawnRingBurst(x, y, REGRET_COLOR, 3);
+    this.scene.spawnDeathBurst(x, y, REGRET_COLOR, 30);
+    this.scene.spawnShardBurst(x, y, [REGRET_COLOR, 0xb874ff, 0xffffff], 28);
+    this.scene.onRegretDefeated();
   }
 
   hideOnGameOver(): void {
@@ -71,7 +71,7 @@ export class HeraldSystem {
     this.beams.draw(dt);
     const boss = this.boss;
     if (!boss?.active) return;
-    const cfg = BALANCE.herald;
+    const cfg = BALANCE.regret;
     const { x: px, y: py } = this.scene.player;
     const dx = px - boss.x;
     const dy = py - boss.y;
@@ -105,7 +105,7 @@ export class HeraldSystem {
   }
 
   private updateCharge(boss: Sprite, dt: number): void {
-    const cfg = BALANCE.herald;
+    const cfg = BALANCE.regret;
     this.chargeTimer -= dt;
     const locked = this.chargeTimer <= cfg.lockSec;
     if (!locked) this.aimAngle = Math.atan2(this.scene.player.y - boss.y, this.scene.player.x - boss.x);
@@ -117,11 +117,11 @@ export class HeraldSystem {
       const x2 = boss.x + Math.cos(a) * cfg.beamLength;
       const y2 = boss.y + Math.sin(a) * cfg.beamLength;
       if (!fire) {
-        this.beams.gfx.lineStyle(locked ? 4 : 2.5, locked ? 0xffffff : HERALD_COLOR, pulse);
+        this.beams.gfx.lineStyle(locked ? 4 : 2.5, locked ? 0xffffff : REGRET_COLOR, pulse);
         this.beams.gfx.lineBetween(boss.x, boss.y, x2, y2);
         continue;
       }
-      this.beams.add({ x1: boss.x, y1: boss.y, x2, y2, halfWidth: cfg.beamHalfWidth, color: HERALD_COLOR, life: 0.28 });
+      this.beams.add({ x1: boss.x, y1: boss.y, x2, y2, halfWidth: cfg.beamHalfWidth, color: REGRET_COLOR, life: 0.28 });
       hit ||= this.beams.hitsPlayer(boss.x, boss.y, x2, y2, cfg.beamHalfWidth);
     }
     if (!fire) return;
@@ -132,13 +132,13 @@ export class HeraldSystem {
   }
 
   private teleport(boss: Sprite): void {
-    const cfg = BALANCE.herald;
+    const cfg = BALANCE.regret;
     this.teleportCd = cfg.teleportCooldownMs;
     this.fireCd = Math.max(this.fireCd, 700); // mai un colpo immediato appena riapparso
     this.arrivalFx();
     const a = Math.random() * Math.PI * 2;
-    // reset() sposta anche il corpo fisico, altrimenti la velocità residua falserebbe la posizione
-    (boss.body as Phaser.Physics.Arcade.Body).reset(
+    // resta attorno al giocatore, mai fuori vista né sopra di lui
+    boss.setPosition(
       this.scene.player.x + Math.cos(a) * cfg.preferredDist,
       this.scene.player.y + Math.sin(a) * cfg.preferredDist,
     );
@@ -147,11 +147,11 @@ export class HeraldSystem {
 
   private arrivalFx(): void {
     if (!this.boss) return;
-    this.scene.spawnRingBurst(this.boss.x, this.boss.y, HERALD_COLOR, 2);
-    this.scene.spawnShardBurst(this.boss.x, this.boss.y, [HERALD_COLOR, 0xffffff], 14);
+    this.scene.spawnRingBurst(this.boss.x, this.boss.y, REGRET_COLOR, 1);
+    this.scene.spawnShardBurst(this.boss.x, this.boss.y, [REGRET_COLOR, 0xb874ff, 0xffffff], 14);
   }
 
   getName(): string {
-    return t().hud.heraldBossName;
+    return t().hud.regretBossName;
   }
 }

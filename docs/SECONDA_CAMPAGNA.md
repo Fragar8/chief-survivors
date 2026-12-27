@@ -1,4 +1,4 @@
-# Seconda campagna: implementazione e origine dei contenuti
+# Seconda campagna (Halo 2): implementazione e asset
 
 Stato: **in prova** (`status: 'preview'`), giocabile solo in sviluppo o con `?test=1`.
 Per i vincoli generali del motore vedi [ARCHITECTURE.md](../ARCHITECTURE.md).
@@ -8,81 +8,59 @@ Le tappe ancora da fare sono in [PIANO_SECONDA_CAMPAGNA.md](PIANO_SECONDA_CAMPAG
 
 | Tempo | Chiave | Fase | Contenuto |
 |---|---|---|---|
-| 0:00 | `neonCity` | Città al neon | Grunt, Jackal e sciami di Vespidi |
-| 2:00 | `sunkenRuins` | Rovine sommerse | Si aggiungono gli Elite; Hunter garantito a 3:10 |
-| 4:15 | `herald` | Araldo di Vetro | Boss: teletrasporto e ventaglio di tre raggi |
-| 5:15 | `bell` | Campana Sommersa | Prova di sopravvivenza di 45 secondi in un'arena chiusa |
-| 6:00 | `citadel` | Cittadella spezzata | Schegge ribelli alleate contro Guardie e Golem di vetro |
-| 7:15 | `rust` | Ruggine | Una terza fazione attacca tutti; i ribelli restano senza rinforzi |
+| 0:00 | `newMombasa` | Nuova Mombasa | Grunt, Jackal e sciami di Yanme'e (Droni Covenant) |
+| 2:00 | `deltaHalo` | Delta Halo | Si aggiungono gli Elite; Hunter garantito a 3:10 |
+| 4:15 | `regret` | Profeta del Rimpianto | Boss sul trono gravitazionale: teletrasporto e ventaglio di tre raggi |
+| 5:15 | `gravemind` | Gravemind | Prova di sopravvivenza di 45 secondi nell'arena dei tentacoli e delle spore |
+| 6:00 | `highCharity` | Alta Opera · Grande Scisma | Elite Separatisti alleati contro Brute e Guardie d'Onore Brute |
+| 7:15 | `highCharityFlood` | Flood su Alta Opera | I Flood attaccano tutti; i Separatisti restano senza rinforzi |
 | 8:30 | – | Fine provvisoria | L'arena si svuota e la partita è vinta |
 
 ## Trama
 
-L'Araldo di Vetro controlla i suoi soldati come riflessi di uno specchio. Quando va in frantumi,
-una parte di loro si libera: sono le Schegge ribelli. Il pavimento cede e il giocatore finisce nella
-camera della Campana Sommersa, la macchina che trasmette il segnale. Uscito da lì, combatte con i
-ribelli nella cittadella, finché la Ruggine non attacca chiunque. Alla fine qualcuno, da lontano,
-risponde alla Campana: è l'aggancio per la tappa successiva.
+A Nuova Mombasa i Covenant colpiscono con Grunt, Jackal e sciami di Yanme'e. L'inseguimento porta su
+**Delta Halo (Installazione 05)**, dove il **Profeta del Rimpianto** combatte dal suo trono
+gravitazionale. Sconfitto il Gerarca, la **Gravemind** cattura il giocatore nella sua camera sotterranea:
+occorre recidere i 5 nodi di tentacoli o resistere alle frustate e alle onde di spore. Giunti su
+**Alta Opera (High Charity)** nel pieno del **Grande Scisma**, gli **Elite Separatisti** si schierano
+contro i **Brute**, finché la nave *In Amber Clad* non porta l'invasione **Flood** che travolge entrambe
+le fazioni. Resta aperta la caccia a **Tartarus**.
 
 ## Come funziona nel codice
 
 | File | Ruolo |
 |---|---|
-| `src/campaigns/halo2.ts` | Fasi, nemici, ondate ed eventi |
+| `src/campaigns/halo2.ts` | Fasi, nemici, ondate ed eventi di Halo 2 |
 | `src/campaigns/index.ts` | `isCampaignPlayable()`: apre le campagne in prova solo in modalità test |
-| `src/systems/HeraldSystem.ts` | Comportamento dell'Araldo |
-| `src/systems/BellSystem.ts` | Arena, catene, rintocchi e risonatori della Campana |
+| `src/systems/RegretSystem.ts` | Comportamento del Profeta del Rimpianto |
+| `src/systems/GravemindSystem.ts` | Arena, frustate di tentacoli, onde di spore e nodi della Gravemind |
 | `src/systems/BossBeams.ts` | Raggi dei boss, condivisi con il Custode |
-| `src/systems/FactionSystem.ts` | Ribelli alleati e scontri tra fazioni |
-| `src/balance.ts` | `herald`, `bell`, `factions` e statistiche dei nemici |
-| `src/scenes/BootScene.ts` | `makeHalo2Placeholders()`: grafica disegnata via codice |
-| `src/i18n.ts` | Testi in italiano e inglese |
+| `src/systems/FactionSystem.ts` | Elite Separatisti alleati e scontri tra Brute Lealisti e Flood |
+| `src/balance.ts` | `regret`, `gravemind`, `factions` e statistiche dei nemici Halo 2 |
+| `src/scenes/BootScene.ts` | Caricamento dei PNG Halo 2 e `makeHalo2Floors()` per i pavimenti |
+| `src/i18n.ts` | Testi IT/EN autentici di Halo 2 |
 | `src/testPresets.ts` | Ambienti di test `h2_*` |
 
 - **Orologio di missione.** Fasi ed eventi seguono `missionMs`, non `elapsed`. In una fase `untilBoss`
   l'orologio si ferma prima della fine finché il boss o la prova non sono conclusi; poi salta alla fase successiva.
-- **Campana Sommersa.** Non è colpibile. Le catene mostrano la traiettoria circa un secondo prima; il
-  rintocco è un anello con uno spicchio sicuro, mostrato in verde in anticipo. La prova finisce quando i
-  cinque risonatori sono spezzati (con una cassa in premio) o quando scade il tempo.
-- **Fazioni.** I nemici con `faction` (`glass` o `rust`) scelgono come bersaglio un rivale o un ribelle
-  se è nettamente più vicino del giocatore. Bersagli e danni si ricalcolano ogni 250 ms.
-- **Uccisioni.** Quelle di ribelli e fazioni non contano per il giocatore, ma lasciano gemme e oggetti.
+- **Gravemind.** Non è colpibile. Le frustate di tentacoli mostrano la traiettoria circa un secondo prima;
+  l'onda di spore è un anello con uno spicchio sicuro mostrato in anticipo. La prova finisce quando i
+  cinque nodi di tentacoli sono recisi (con una cassa in premio) o quando scade il tempo.
+- **Fazioni.** I nemici con `faction` (`loyalist` o `flood`) scelgono come bersaglio un rivale o un
+  Elite Separatista se è nettamente più vicino del giocatore. Bersagli e danni si ricalcolano ogni 250 ms.
+- **Uccisioni.** Quelle di Separatisti e fazioni rivali non contano per il giocatore, ma lasciano gemme e oggetti.
 - **Ricompense.** La vittoria in prova non completa la campagna, non sblocca personaggi e non dà i
   +100 crediti. Crediti per uccisioni e record restano validi, perché il salvataggio è condiviso.
-- **Sostituire un segnaposto.** Basta caricare in `BootScene.preload()` un'immagine con la stessa chiave:
-  `stinger`, `heraldCore`, `glassGuard`, `glassGolem`, `rustling`, `rustHulk`, `rebelShard`,
-  `drownedBell`, `resonator`, `floor*`.
 
-## Origine dei contenuti
+## Sprite dedicati in `public/assets/`
 
-L'idea di partenza era un secondo livello ispirato a Halo 2. Da lì viene solo l'andamento generale:
-una città di notte, poi antiche rovine, un boss a metà, un avversario immenso che non si può uccidere,
-una spaccatura tra i nemici con alleati
-inattesi e una terza forza ostile a tutti.
-
-Nomi, aspetto, trama e battute aggiunti con questa campagna sono invece **originali**. Non sono
-personaggi di Halo 2 con un altro nome. Il confronto fase per fase con i momenti che li hanno ispirati è
-in [RIFERIMENTI_HALO2.md](RIFERIMENTI_HALO2.md).
-
-| Elemento originale | Idea |
-|---|---|
-| Vespidi | Schegge di vetro volanti, in sciame e a zig-zag |
-| Araldo di Vetro | Maschera sospesa tra anelli e schegge, che parla di riflessi |
-| Campana Sommersa | Macchina di bronzo incrinata che colpisce con catene e rintocchi |
-| Risonatori | Diapason piantati nella pietra che tengono viva la Campana |
-| Guardie e Golem di vetro | Soldati sfaccettati, legati all'Araldo |
-| Schegge ribelli | Vetro color ambra che ha smesso di obbedire |
-| Ruggine | Grumi di ingranaggi che corrodono ogni cosa |
-
-## Riferimenti diretti a Halo ancora presenti
-
-Questi elementi facevano già parte del progetto e non sono stati nascosti né cambiati:
-
-- i nomi delle campagne nel menu, compreso "HALO 2 / NUOVA MOMBASA";
-- i nemici riusati nelle prime tre fasi (Grunt, Jackal, Elite, Hunter) e i loro sprite;
-- il messaggio "ONDATA COVENANT IN ARRIVO", che compare anche nelle prime tre fasi di questa campagna;
-- i personaggi giocabili, diverse armi e la prima campagna;
-- le chiavi interne `halo2` e `h2_*`, usate anche nei salvataggi.
-
-Rinominare gli elementi nuovi non rende originale il resto: per un gioco del tutto indipendente
-andrebbero sostituiti anche questi.
+| File | Chiave texture | Elemento |
+|---|---|---|
+| `public/assets/yanmee.png` | `yanmee` | Yanme'e (Drone Covenant) |
+| `public/assets/regret.png` | `regret` | Profeta del Rimpianto su trono gravitazionale |
+| `public/assets/gravemind.png` | `gravemind` | Gravemind (mente centrale dei Flood) |
+| `public/assets/gravemind_tendril.png` | `gravemindTendril` | Nodo di tentacoli / spora della Gravemind |
+| `public/assets/brute2.png` | `brute2` | Brute Jiralhanae |
+| `public/assets/brute_honor_guard.png` | `bruteHonorGuard` | Guardia d'Onore Brute |
+| `public/assets/elite_rebel.png` | `rebelElite` | Elite Separatista alleato (lama energetica azzurra) |
+| `public/assets/flood_brute.png` | `floodBrute` | Flood Combat Form (Brute) |

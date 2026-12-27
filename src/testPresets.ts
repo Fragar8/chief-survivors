@@ -15,12 +15,12 @@ export type TestPresetId =
   | 'phase3_flood'
   | 'phase4_betrayal'
   | 'arena_all'
-  | 'h2_neonCity'
-  | 'h2_delta'
-  | 'h2_herald'
-  | 'h2_bell'
-  | 'h2_citadel'
-  | 'h2_rust';
+  | 'h2_newMombasa'
+  | 'h2_deltaHalo'
+  | 'h2_regret'
+  | 'h2_gravemind'
+  | 'h2_highCharity'
+  | 'h2_flood';
 
 export interface TestPreset {
   id: TestPresetId;
@@ -202,10 +202,10 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     ],
   },
   {
-    id: 'h2_neonCity',
+    id: 'h2_newMombasa',
     campaignId: 'halo2',
-    labelIt: 'HALO 2 · CITTÀ',
-    labelEn: 'HALO 2 · CITY',
+    labelIt: 'HALO 2 · NUOVA MOMBASA',
+    labelEn: 'HALO 2 · NEW MOMBASA',
     tag: '08:02',
     color: 0xffb46b,
     startSec: 28,
@@ -217,10 +217,10 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     passives: [{ id: 'fireRate', level: 1 }],
   },
   {
-    id: 'h2_delta',
+    id: 'h2_deltaHalo',
     campaignId: 'halo2',
-    labelIt: 'HALO 2 · ROVINE',
-    labelEn: 'HALO 2 · RUINS',
+    labelIt: 'HALO 2 · DELTA HALO',
+    labelEn: 'HALO 2 · DELTA HALO',
     tag: '06:32',
     color: 0x8ff0c8,
     startSec: 118,
@@ -237,12 +237,12 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     ],
   },
   {
-    id: 'h2_herald',
+    id: 'h2_regret',
     campaignId: 'halo2',
-    labelIt: 'HALO 2 · ARALDO',
-    labelEn: 'HALO 2 · HERALD',
+    labelIt: 'HALO 2 · RIMPIANTO',
+    labelEn: 'HALO 2 · REGRET',
     tag: '04:18 → BOSS',
-    color: 0x3fe0c5,
+    color: 0xffcc4d,
     startSec: 252,
     playerLevel: 21,
     weapons: [
@@ -259,12 +259,12 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     ],
   },
   {
-    id: 'h2_bell',
+    id: 'h2_gravemind',
     campaignId: 'halo2',
-    labelIt: 'HALO 2 · CAMPANA',
-    labelEn: 'HALO 2 · BELL',
+    labelIt: 'HALO 2 · GRAVEMIND',
+    labelEn: 'HALO 2 · GRAVEMIND',
     tag: '03:15',
-    color: 0xe0a94a,
+    color: 0xa4d94e,
     startSec: 315,
     playerLevel: 22,
     weapons: [
@@ -281,12 +281,12 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     ],
   },
   {
-    id: 'h2_citadel',
+    id: 'h2_highCharity',
     campaignId: 'halo2',
-    labelIt: 'HALO 2 · CITTADELLA',
-    labelEn: 'HALO 2 · CITADEL',
+    labelIt: 'HALO 2 · ALTA OPERA',
+    labelEn: 'HALO 2 · HIGH CHARITY',
     tag: '02:30',
-    color: 0x9db8ff,
+    color: 0xb99cff,
     startSec: 360,
     playerLevel: 24,
     weapons: [
@@ -304,12 +304,12 @@ export const TEST_PRESETS: readonly TestPreset[] = [
     ],
   },
   {
-    id: 'h2_rust',
+    id: 'h2_flood',
     campaignId: 'halo2',
-    labelIt: 'HALO 2 · RUGGINE',
-    labelEn: 'HALO 2 · RUST',
+    labelIt: 'HALO 2 · FLOOD HC',
+    labelEn: 'HALO 2 · HC FLOOD',
     tag: '01:20',
-    color: 0xff9a5c,
+    color: 0xb5e853,
     startSec: 430,
     playerLevel: 29,
     weapons: [
