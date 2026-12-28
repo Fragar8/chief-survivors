@@ -26,7 +26,7 @@ Questo file contiene solo ciò che resta da fare.
 - **Anti-blocco**: la zona di Johnson si riposiziona automaticamente se il giocatore si allontana (`> 660px`) o dopo `18s` senza progressi.
 - **Sergente Johnson (`johnson`)**: aggiunto in `src/characters.ts` (arma iniziale `sniper`, `+20%` critico, `+5%` danno, `75` scudo), sbloccabile completando `halo2` (inattivo finché `status` resta `'preview'`).
 - **Roster a 3 schede e menu test**: aggiornati `HudScene.showCharacterSelectOverlay()`, `showTestPage()` (5×3) e `showTestMenu()` (5×5 con toggle `JOHNSON: ON/OFF` e preset `h2_tartarus`).
-- **Sprite**: `public/assets/tartarus.png` generato; `johnson` usa per ora uno sprite procedurale in `BootScene.ts` (sostituibile caricando `public/assets/johnson.png`).
+- **Sprite**: `public/assets/tartarus.png` e `public/assets/johnson.png` generati e integrati.
 
 ## Tappa 5: lo Scarab e la rifinitura *(completata su `dev`)*
 
@@ -35,7 +35,7 @@ Questo file contiene solo ciò che resta da fare.
   - Ridotti gli HP del **Profeta del Rimpianto** (`14000 → 10500`) per un ritmo di scontro più equilibrato.
   - Messaggi di ondata dedicati per `newMombasa`, `deltaHalo`, `regret` e colore Flood per `highCharityFlood`.
   - Nuovo preset di test **`h2_scarab`** (`07:18`).
-  - Sprite procedurale Covenant Type-47 per `scarab` in `BootScene.ts` (sostituibile caricando `public/assets/scarab.png`).
+  - Sprite pixel-art dedicato `public/assets/scarab.png` (Type-47).
   - Musica dedicata già presente: cover 8-bit del tema di Halo 2 (`halo2_theme.mp3`).
 
 ## Tappa 6: pubblicazione

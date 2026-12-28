@@ -72,6 +72,6 @@ entrambe le fazioni. Lo scontro finale oppone il giocatore a **Tartarus** con l'
 | `public/assets/elite_rebel.png` | `rebelElite` | Elite Separatista alleato (lama energetica azzurra) |
 | `public/assets/flood_brute.png` | `floodBrute` | Flood Combat Form (Brute) |
 | `public/assets/tartarus.png` | `tartarus` | Tartarus (Capo dei Brute con il Pugno di Rukt) |
-| *(procedurale in `BootScene.ts`)* | `johnson` | Sergente Johnson (sostituibile con `public/assets/johnson.png`) |
-| *(procedurale in `BootScene.ts`)* | `scarab` | Scarab Covenant Type-47 (sostituibile con `public/assets/scarab.png`) |
-| *(procedurale in `BootScene.ts`)* | `cairoBomb` | Bomba Antimateria Covenant (sostituibile con `public/assets/cairo_bomb.png`) |
+| `public/assets/johnson.png` | `johnson` | Sergente Johnson (UNSC Marine con fucile di precisione SRS99) |
+| `public/assets/scarab.png` | `scarab` | Scarab Covenant Type-47 |
+| `public/assets/cairo_bomb.png` | `cairoBomb` | Bomba Antimateria Covenant |
