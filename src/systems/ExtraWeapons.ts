@@ -348,13 +348,13 @@ export class ExtraWeapons {
       if (d2 > r2) continue;
       const kind = e.texture.key;
       const prio =
-        kind === 'custodianHostile'
+        kind === 'custodianHostile' || kind === 'regret' || kind === 'tartarus'
           ? 6
-          : kind === 'hunter2'
+          : kind === 'hunter2' || kind === 'bruteHonorGuard' || kind === 'gravemindTendril'
             ? 5
-            : kind === 'flood2grosso'
+            : kind === 'flood2grosso' || kind === 'floodBrute'
               ? 4
-              : kind === 'elite2spada' || kind === 'elite2fucile' || kind === 'flood2covenant'
+              : kind === 'elite2spada' || kind === 'elite2fucile' || kind === 'flood2covenant' || kind === 'brute2'
                 ? 3
                 : kind === 'drone2shield' ||
                     kind === 'drone2' ||

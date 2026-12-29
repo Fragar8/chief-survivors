@@ -3,10 +3,12 @@
  * Modifica i valori qui sotto per tarare difficoltà, nemici, fasi, atmosfera, drop,
  * curva XP, armi ed evoluzioni senza dover cercare nei singoli file sorgente.
  */
-export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal';
-export type FloorKey = 'haloRing' | 'deck' | 'deckFlood' | 'autumn';
+export type PhaseKey = 'landing' | 'resistance' | 'flood' | 'betrayal' | 'cairo' | 'newMombasa' | 'deltaHalo' | 'regret' | 'gravemind' | 'highCharity' | 'highCharityFlood' | 'tartarus';
+export type FloorKey = 'haloRing' | 'deck' | 'deckFlood' | 'autumn' | 'cairo' | 'city' | 'ruins' | 'chamber' | 'citadel';
+/** Fazioni che si combattono tra loro (vedi `FactionSystem`). */
+export type FactionKey = 'loyalist' | 'flood';
 export type AmbientParticleMode = 'none' | 'dust' | 'spores' | 'embers';
-export type RadioSpeaker = 'ai' | 'custodian' | 'alarm';
+export type RadioSpeaker = 'ai' | 'custodian' | 'alarm' | 'regret' | 'rebel' | 'gravemind' | 'johnson' | 'hood' | 'chief';
 export type RadioMessageKey =
   | 'landingPatrols'
   | 'resistanceElites'
@@ -14,7 +16,28 @@ export type RadioMessageKey =
   | 'custodianArrive'
   | 'betrayalAi'
   | 'betrayalCustodian'
-  | 'reactorCritical';
+  | 'reactorCritical'
+  | 'cairoIntro'
+  | 'cairoBombAlert'
+  | 'cairoHoodAsk'
+  | 'cairoChiefBomb'
+  | 'newMombasaIntro'
+  | 'newMombasaSwarm'
+  | 'scarabIncoming'
+  | 'deltaHaloIntro'
+  | 'regretArrive'
+  | 'regretDefeated'
+  | 'gravemindArrive'
+  | 'gravemindHint'
+  | 'gravemindBroken'
+  | 'gravemindSurvived'
+  | 'rebelsArrive'
+  | 'highCharityFloodArrive'
+  | 'rebelsLost'
+  | 'highCharityCleared'
+  | 'tartarusArrive'
+  | 'tartarusShieldDown'
+  | 'tartarusDefeated';
 
 export interface AtmosphereConfig {
   tintColor: number; // colore overlay a schermo intero
@@ -44,6 +67,9 @@ export interface EnemyTypeConfig {
   isCustomBoss?: boolean; // boss gestito da IA dedicata (es. Custode)
   splitCount?: number; // parassiti rilasciati all'esplosione (es. Flood Carrier)
   splitBlastRadius?: number; // raggio esplosione visiva alla morte del Carrier
+  faction?: FactionKey;
+  swarmCount?: number; // nemici generati insieme nello stesso punto (es. sciame di Yanme'e)
+  weave?: number; // ampiezza del volo a zig-zag rispetto alla velocità
   facesLeft?: boolean; // true se lo sprite originale guarda a sinistra
 }
 
@@ -57,7 +83,7 @@ export interface PhaseEnemyEntry {
 export interface PhaseEventConfig {
   id: string;
   atSec: number;
-  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive';
+  type: 'miniBoss' | 'betrayalTwist' | 'radio' | 'custodianArrive' | 'cairoBombArrive' | 'regretArrive' | 'gravemindArrive' | 'rebelsArrive' | 'rebelsStop' | 'tartarusArrive' | 'scarabPass';
   kind?: EnemyTypeKey;
   speaker?: RadioSpeaker;
   radioKey?: RadioMessageKey;
@@ -71,7 +97,9 @@ export interface PhaseConfig {
   spawnPauseMs: number; // pausa spawn all'inizio della fase (es. 5000ms prima dei Flood)
   transitionMs: number; // durata tween atmosfera (ms)
   hudColor: string; // colore badge fase nell'HUD
+  untilBoss?: boolean; // l'orologio di missione si ferma a fine fase finché il boss o la prova non sono conclusi
   floor?: FloorKey; // pavimento della fase (predefinito: 'deck')
+  hpMul?: number; // moltiplicatore HP applicato ai nemici generati in questa fase (predefinito: 1)
   atmosphere: AtmosphereConfig;
   spawning: {
     baseIntervalMs: number;
@@ -95,7 +123,15 @@ export type EnemyTypeKey =
   | 'floodCovenant'
   | 'floodCarrier'
   | 'sentinel'
-  | 'custodian';
+  | 'custodian'
+  | 'yanmee'
+  | 'regret'
+  | 'brute'
+  | 'bruteHonorGuard'
+  | 'hcFloodInfection'
+  | 'floodBrute'
+  | 'gravemindTendril'
+  | 'tartarus';
 
 const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
   grunt: {
@@ -246,6 +282,122 @@ const ENEMY_TYPES: Record<EnemyTypeKey, EnemyTypeConfig> = {
     isMiniBoss: true,
     isCustomBoss: true,
   },
+  yanmee: {
+    tex: 'yanmee',
+    hp: 8,
+    speed: 150,
+    damage: 4,
+    xp: 1,
+    radius: 12,
+    displayH: 38,
+    color: 0x76e08c,
+    gemDropChance: 0.5,
+    pickupDropChance: 0.02,
+    swarmCount: 6,
+    weave: 0.85,
+  },
+  regret: {
+    tex: 'regret',
+    hp: 10500,
+    speed: 135,
+    damage: 16,
+    xp: 40,
+    radius: 34,
+    displayH: 102,
+    color: 0xffcc4d,
+    gemDropChance: 1,
+    pickupDropChance: 0.5,
+    chestDropChance: 1,
+    isMiniBoss: true,
+    isCustomBoss: true,
+  },
+  brute: {
+    tex: 'brute2',
+    hp: 70,
+    speed: 98,
+    damage: 12,
+    xp: 7,
+    radius: 18,
+    displayH: 60,
+    color: 0x8f98c7,
+    gemDropChance: 0.85,
+    pickupDropChance: 0.13,
+    chestDropChance: 0.02,
+    faction: 'loyalist',
+  },
+  bruteHonorGuard: {
+    tex: 'bruteHonorGuard',
+    hp: 330,
+    speed: 72,
+    damage: 22,
+    xp: 20,
+    radius: 30,
+    displayH: 94,
+    color: 0xff6b52,
+    gemDropChance: 1,
+    pickupDropChance: 0.35,
+    chestDropChance: 0.12,
+    maxActive: 6,
+    faction: 'loyalist',
+  },
+  hcFloodInfection: {
+    tex: 'flood2',
+    hp: 32,
+    speed: 150,
+    damage: 6,
+    xp: 2,
+    radius: 13,
+    displayH: 34,
+    color: 0xb5d65c,
+    gemDropChance: 0.7,
+    pickupDropChance: 0.03,
+    swarmCount: 4,
+    faction: 'flood',
+    facesLeft: true,
+  },
+  floodBrute: {
+    tex: 'floodBrute',
+    hp: 260,
+    speed: 90,
+    damage: 18,
+    xp: 12,
+    radius: 25,
+    displayH: 78,
+    color: 0x9ec948,
+    gemDropChance: 1,
+    pickupDropChance: 0.22,
+    chestDropChance: 0.06,
+    maxActive: 14,
+    faction: 'flood',
+  },
+  gravemindTendril: {
+    tex: 'gravemindTendril',
+    hp: 5000,
+    speed: 0,
+    damage: 5,
+    xp: 24,
+    radius: 24,
+    displayH: 78,
+    color: 0xa4d94e,
+    gemDropChance: 1,
+    pickupDropChance: 1,
+    isCustomBoss: true,
+  },
+  tartarus: {
+    tex: 'tartarus',
+    hp: 56000,
+    speed: 128,
+    damage: 20,
+    xp: 80,
+    radius: 36,
+    displayH: 112,
+    color: 0xff7a52,
+    gemDropChance: 1,
+    pickupDropChance: 1,
+    chestDropChance: 1,
+    isMiniBoss: true,
+    isCustomBoss: true,
+  },
 };
 
 const PHASES: readonly PhaseConfig[] = [
@@ -365,6 +517,122 @@ export const BALANCE = {
     maxSummonedSentinels: 26,
   },
 
+  // ---------------------------------------- Profeta del Rimpianto (Halo 2)
+  regret: {
+    preferredDist: 270,
+    maxDist: 620, // oltre questa distanza si teletrasporta subito vicino al giocatore
+    fireCooldownMs: 2600,
+    chargeSec: 0.85,
+    lockSec: 0.28, // direzione bloccata: tempo per schivare
+    beamCount: 3,
+    beamSpreadRad: 0.34,
+    beamLength: 640,
+    beamHalfWidth: 13,
+    beamDamage: 20,
+    teleportCooldownMs: 7500,
+  },
+
+  // ------------------------------------------ Prova della Gravemind (Halo 2)
+  gravemind: {
+    tendrils: 5,
+    tendrilRadius: 330,
+    arenaRadius: 500,
+    gravemindRadius: 105, // il giocatore non può entrarci
+    gravemindDisplayH: 250,
+    startOffset: 210, // la Gravemind appare sopra il giocatore
+    firstAttackMs: 1800,
+    tendrilEveryMs: 2300,
+    tendrilEveryMinMs: 1450, // con quasi tutti i nodi di tentacoli distrutti
+    tendrilCount: 3,
+    tendrilWarnSec: 0.95,
+    tendrilLength: 1500,
+    tendrilHalfWidth: 15,
+    tendrilDamage: 22,
+    sporeEveryMs: 8000,
+    sporeWarnSec: 1.4,
+    sporeSpeed: 260,
+    sporeGapRad: 1.35,
+    sporeGapMaxOffset: 1.3,
+    sporeDamage: 32,
+  },
+
+  // ----------------------------------------- Stazione Cairo · Bomba (Halo 2)
+  cairoBomb: {
+    spawnDist: 240,
+    pickupRadius: 68,
+    airlockDist: 420,
+    airlockRadius: 110,
+    holdMs: 1500,
+    relocatePickupDist: 850,
+    relocateAirlockDist: 900,
+    launchDurationSec: 0.95,
+  },
+
+  // ------------------------------------------------ Scarab (Halo 2)
+  scarab: {
+    passes: 2,
+    warnSec: 2.0,
+    pauseBetweenPassesMs: 2400,
+    laneHalfWidth: 86,
+    travelHalfSpan: 1180,
+    speed: 760,
+    displayH: 190,
+    bodyHalfLen: 130,
+    trampleHalfLen: 145,
+    trampleHalfWidth: 94,
+    playerDamage: 32,
+    stepShakeIntervalMs: 280,
+  },
+
+  // ------------------------------------------------ Tartarus (Halo 2)
+  tartarus: {
+    spawnDist: 280,
+    zoneRadius: 130,
+    zoneHoldMs: 1500,
+    zoneMinDist: 260,
+    zoneMaxDist: 340,
+    zoneRelocatePlayerDist: 660,
+    zoneIdleRelocateMs: 18000,
+    vulnerableMs: 7000,
+    staggerMs: 900,
+    enrageHpRatio: 0.5,
+    enrageSpeedMul: 1.15,
+    attackCooldownMs: 2200,
+    chargeWarnSec: 0.9,
+    secondChargeWarnSec: 0.68,
+    chargeDurationSec: 0.62,
+    chargeSpeed: 540,
+    chargeLength: 420,
+    chargeHalfWidth: 40,
+    chargeDamage: 24,
+    chargeRecoveryMs: 750,
+    slamRange: 210,
+    slamWarnSec: 0.95,
+    slamRadius: 175,
+    slamDamage: 28,
+    slamRecoveryMs: 650,
+  },
+
+  // ------------------------------------------ Guerra tra fazioni (Halo 2)
+  factions: {
+    maxAllies: 6,
+    reinforceMs: 6000,
+    allyHp: 750,
+    allySpeed: 210,
+    allyDamage: 38,
+    allyAttackMs: 600,
+    allyDisplayH: 54,
+    patrolRadius: 130,
+    leashRadius: 460, // oltre questa distanza i ribelli tornano dal giocatore
+    allySightRadius: 340,
+    tickMs: 250,
+    activeRadius: 800,
+    contactMargin: 26,
+    allyDamageTakenMul: 0.5,
+    factionDamageMul: 2.2,
+    victoryDelayMs: 3500, // attesa tra la fine della missione e la schermata finale
+  },
+
   // ------------------------------------------------------- Fuga ed Estrazione
   escape: {
     durationMs: 45 * 1000, // 45s countdown
@@ -392,7 +660,7 @@ export const BALANCE = {
     musicDuckVolumeMul: 0.35,
     musicDuckFilterHz: 650,
     musicNormalFilterHz: 20000,
-    // Per ogni brano si usa il primo file trovato: 'home' nel menu, 'battle' in missione
+    // Per ogni brano si usa il primo file trovato: 'home' nel menu, gli altri in missione (`musicTrack` della campagna)
     musicTracks: {
       home: ['assets/music/home_theme.mp3'] as readonly string[],
       battle: [
@@ -403,7 +671,13 @@ export const BALANCE = {
         'assets/music/bgm.ogg',
         'assets/music/bgm.wav',
       ] as readonly string[],
+      halo2: ['assets/music/halo2_theme.mp3'] as readonly string[],
     },
+    // Secondi di sfumatura in coda ai brani che finiscono di netto, così il loop non stacca (0 = brano intero com'è).
+    // Con la sfumatura si salta anche l'eventuale silenzio finale del file
+    musicEndFadeSec: { home: 0, battle: 0, halo2: 5 },
+    // Volume del singolo brano, moltiplicato per `musicVolume`
+    musicTrackVolumeMul: { home: 1, battle: 1, halo2: 2.6 },
   },
 
   // ------------------------------------------------------------------ Giocatore

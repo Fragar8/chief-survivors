@@ -12,6 +12,7 @@ interface TrackState {
   url: string | null;
   buffer: AudioBuffer | null;
   promise: Promise<AudioBuffer | null> | null;
+  loopEndSec: number; // 0 = fine del file
 }
 
 export interface MusicStatus {
@@ -31,13 +32,14 @@ export interface MusicStatus {
  * Grafo audio:
  *   AudioBufferSourceNode (loop) -> fadeGain -> BiquadFilter (lowpass) -> duckGain -> musicGain -> sfx.outputGain
  *
- * Due brani: `home` (menu) e `battle` (missione), con i file in `BALANCE.audio.musicTracks`.
+ * Brani: `home` (menu) e uno per campagna (`battle`, `halo2`), con i file in `BALANCE.audio.musicTracks`.
  * Se il file di un brano non è presente, resta silenzioso in stato `'missing'` senza errori né blocchi.
  */
 export class MusicPlayer {
   private readonly tracks: Record<MusicTrackId, TrackState> = {
-    home: { loadState: 'idle', url: null, buffer: null, promise: null },
-    battle: { loadState: 'idle', url: null, buffer: null, promise: null },
+    home: { loadState: 'idle', url: null, buffer: null, promise: null, loopEndSec: 0 },
+    battle: { loadState: 'idle', url: null, buffer: null, promise: null, loopEndSec: 0 },
+    halo2: { loadState: 'idle', url: null, buffer: null, promise: null, loopEndSec: 0 },
   };
   private track: MusicTrackId = 'battle';
 
@@ -66,7 +68,7 @@ export class MusicPlayer {
             this.startSource(buf);
           }
           // Dal menu prepara già il brano della missione, così parte subito
-          void this.ensureLoaded('battle');
+          if (this.track === 'home') void this.ensureLoaded('battle');
         });
       });
     }
@@ -143,6 +145,7 @@ export class MusicPlayer {
           if (ct.includes('text/html')) continue;
           const arr = await res.arrayBuffer();
           const decoded = await bus.ctx.decodeAudioData(arr);
+          track.loopEndSec = this.fadeOutEnd(decoded, BALANCE.audio.musicEndFadeSec[id]);
           track.buffer = decoded;
           track.url = url;
           track.loadState = 'ready';
@@ -158,6 +161,34 @@ export class MusicPlayer {
     });
 
     return track.promise;
+  }
+
+  /**
+   * Sfuma a zero la coda del brano, direttamente nei campioni: vale a ogni giro del loop.
+   * Ignora il silenzio finale del file e restituisce il punto (in secondi) da cui ripartire.
+   */
+  private fadeOutEnd(buf: AudioBuffer, seconds: number): number {
+    if (seconds <= 0) return 0;
+    const channels = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
+    let end = buf.length;
+    while (end > 0 && channels.every((d) => Math.abs(d[end - 1]) < 0.001)) end--;
+    const n = Math.min(end, Math.floor(seconds * buf.sampleRate));
+    if (n <= 0) return 0;
+    for (const data of channels) {
+      const tail = data.subarray(end - n, end);
+      for (let i = 0; i < n; i++) tail[i] *= Math.cos((((i + 1) / n) * Math.PI) / 2);
+    }
+    return end / buf.sampleRate;
+  }
+
+  /** Un brano decodificato occupa decine di MB: in missione resta in memoria solo quello in uso (più il menu). */
+  private releaseOtherBattleTracks(keep: MusicTrackId): void {
+    for (const id of Object.keys(this.tracks) as MusicTrackId[]) {
+      const track = this.tracks[id];
+      if (id === 'home' || id === keep || !track.buffer) continue;
+      track.buffer = null;
+      track.loadState = 'idle';
+    }
   }
 
   private disposeSourceNow(src: AudioBufferSourceNode | null, fade: GainNode | null): void {
@@ -198,10 +229,11 @@ export class MusicPlayer {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
+    src.loopEnd = this.tracks[this.track].loopEndSec;
 
     const fade = ctx.createGain();
     fade.gain.setValueAtTime(0.0001, t);
-    fade.gain.linearRampToValueAtTime(1, t + Math.max(0.02, BALANCE.audio.musicFadeInSec));
+    fade.gain.linearRampToValueAtTime(BALANCE.audio.musicTrackVolumeMul[this.track], t + Math.max(0.02, BALANCE.audio.musicFadeInSec));
 
     src.connect(fade);
     fade.connect(filter);
@@ -220,6 +252,7 @@ export class MusicPlayer {
       this.stop();
       this.track = id;
     }
+    if (id !== 'home') this.releaseOtherBattleTracks(id);
     this.wantPlaying = true;
     this.setDucked(false);
     sfx.unlock();
@@ -229,7 +262,7 @@ export class MusicPlayer {
       if (nodes && this.fadeGain) {
         const t = nodes.ctx.currentTime;
         this.fadeGain.gain.cancelScheduledValues(t);
-        this.fadeGain.gain.setTargetAtTime(1, t, 0.06);
+        this.fadeGain.gain.setTargetAtTime(BALANCE.audio.musicTrackVolumeMul[id], t, 0.06);
       }
       return;
     }

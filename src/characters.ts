@@ -1,7 +1,7 @@
 import type { CampaignId } from './campaigns/types';
 import type { WeaponId } from './upgrades';
 
-export type CharacterId = 'chief' | 'arbiter';
+export type CharacterId = 'chief' | 'arbiter' | 'johnson';
 
 export interface CharacterUnlockRequirement {
   type: 'completeCampaign';
@@ -70,6 +70,23 @@ export const CHARACTERS: readonly CharacterConfig[] = [
       durationMs: 2500,
       cooldownMs: 14000,
       speedMul: 1.25,
+    },
+  },
+  {
+    id: 'johnson',
+    spriteKey: 'johnson',
+    startingWeapon: 'sniper',
+    visorColor: 0x6dff8e,
+    visorHex: '#6dff8e',
+    unlockRequirement: { type: 'completeCampaign', campaignId: 'halo2' },
+    baseStats: {
+      maxHp: 105,
+      maxShield: 75,
+      shieldRegenMul: 1.0,
+      shieldDelayMul: 1.0,
+      speedMul: 1.05,
+      damageMulBonus: 0.05,
+      critChanceBonus: 0.2,
     },
   },
 ];

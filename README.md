@@ -8,7 +8,7 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
 **Versione di prova (`?test=1`, branch `dev`):** https://fragar8.github.io/chief-survivors/?test=1 *(abilita i preset rapidi nell'Hub e il menu `[T] TEST`)*
 
 ## Caratteristiche della Collection (condivise)
-- Menu iniziale con **CAMPAGNE**, **POTENZIAMENTI**, **INDICE** e **SALVATAGGIO**. Per giocare: **Campagne** → Halo 1 / Halo 2 / Halo 3 → **personaggio** → **Inizia missione** (Halo 2 e Halo 3 sono visibili ma *in arrivo*)
+- Menu iniziale con **CAMPAGNE**, **POTENZIAMENTI**, **INDICE** e **SALVATAGGIO**. Per giocare: **Campagne** → Halo 1 / Halo 2 / Halo 3 → **personaggio** → **Inizia missione** (Halo 2 è giocabile *in prova* solo con `?test=1`; Halo 3 è *in arrivo*)
 - **Potenziamenti permanenti** acquistabili con i crediti guadagnati in partita: Salute, Scudo, Danno, Velocità, Raccolta, Esperienza e Risorteggi, 5 livelli ciascuno, validi per tutti i personaggi
 - **Lista Personaggi** dedicata:
   - **Master Chief** *(sbloccato di default)*: fucile `MA5`, ricarica scudo più rapida (`-15%` attesa, `+10%` velocità)
@@ -19,7 +19,7 @@ Gioco di sopravvivenza top-down per browser ispirato ad *Halo* e *Vampire Surviv
 - **Armi riconoscibili a colpo d'occhio**: ogni arma ha proiettili ed effetti con una sagoma propria, e la sua icona nell'inventario pulsa quando spara
 - **Risorteggio al Level Up** (`RISORTEGGIA [R]`): cambia le carte proposte, 3 volte gratis a partita e fino a 8 con il potenziamento **Risorteggi**. L'evoluzione pronta resta sempre tra le scelte
 - **INDICE (grimorio sinergie)** accessibile da **menu iniziale (Hub Collection)**, **Menu Pausa** e **schermata Level Up** (`◈ INDICE [I]`, accanto a **`SALTA SCELTA [X]`**): diviso in pagine per archetipo: 4 pagine da 3 **evoluzioni** con stato live in partita e 4 pagine per i **Set di Archetipo** (`Cinetico`, `Plasma`, `Pesante`, `Tech` con indicatori live `ATTIVO` / `SET 2/3` / `★ SET 3/3`)
-- Audio procedurale sintetizzato via Web Audio API + musica in loop, una per il menu (`public/assets/music/home_theme.mp3`) e una per la missione (`theme.mp3`, toggle separato `[N]`, attenuazione/filtro automatico in Pausa e Level Up)
+- Audio procedurale sintetizzato via Web Audio API + musica in loop, una per il menu (`public/assets/music/home_theme.mp3`) e una per ogni campagna (`theme.mp3` per la prima, `halo2_theme.mp3` per la seconda; toggle separato `[N]`, attenuazione/filtro automatico in Pausa e Level Up)
 - Localizzazione automatica **IT / EN** in base alla lingua del browser
 - Supporto **desktop, mobile e gamepad / Steam Deck** (joystick touch flottante, zoom adattivo con targeting limitato allo schermo visibile, navigazione spaziale 2D dei menu con anello di focus visivo e fix touchscreen SteamOS, pulsante schermo intero, menu pausa e ottimizzazioni particellari sui Flood)
 - **Installabile come app (PWA)** su iPhone, iPad, Android e desktop: pulsante **`INSTALLA APP`** nel menu iniziale, avvio a schermo intero e gioco offline. Su telefono e tablet il mondo riempie tutto lo schermo, senza bande nere, e l'HUD si aggancia ai bordi evitando notch e fotocamera

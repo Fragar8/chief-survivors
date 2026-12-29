@@ -34,10 +34,24 @@ export class BootScene extends Phaser.Scene {
     this.load.image('drone2', 'assets/drone2.png');
     this.load.image('drone2shield', 'assets/drone2shield.png');
     this.load.image('arbiter', 'assets/arbiter.png');
+    // Sprite Halo 2
+    this.load.image('yanmee', 'assets/yanmee.png');
+    this.load.image('regret', 'assets/regret.png');
+    this.load.image('gravemind', 'assets/gravemind.png');
+    this.load.image('gravemindTendril', 'assets/gravemind_tendril.png');
+    this.load.image('brute2', 'assets/brute2.png');
+    this.load.image('bruteHonorGuard', 'assets/brute_honor_guard.png');
+    this.load.image('rebelElite', 'assets/elite_rebel.png');
+    this.load.image('floodBrute', 'assets/flood_brute.png');
+    this.load.image('tartarus', 'assets/tartarus.png');
+    this.load.image('johnson', 'assets/johnson.png');
+    this.load.image('scarab', 'assets/scarab.png');
+    this.load.image('cairoBomb', 'assets/cairo_bomb.png');
   }
 
   create(): void {
     this.makeFloorTiles();
+    this.makeHalo2Floors();
     this.makeProjectiles();
     this.makeMisc();
     this.makeIcons();
@@ -347,6 +361,340 @@ export class BootScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Pavimenti procedurali di Halo 2 (Nuova Mombasa, Delta Halo, tana della Gravemind e Alta Opera),
+   * più eventuali fallback di sicurezza minimi per gli sprite PNG caricati in `preload()`.
+   */
+  private makeHalo2Floors(): void {
+    const placeholder = (key: string, w: number, h: number, draw: (g: G) => void) => {
+      if (!this.textures.exists(key)) this.tex(key, w, h, draw);
+    };
+
+    // Nuova Mombasa: asfalto notturno bagnato
+    placeholder('floorCity', 128, 128, (g) => {
+      g.fillStyle(0x0b0c12);
+      g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 70; i++) {
+        g.fillStyle(i % 3 ? 0x12141c : 0x191c27);
+        g.fillRect((i * 53) % 126, (i * 37 + ((i * i) % 11)) % 126, 2, 2);
+      }
+      g.lineStyle(1, 0x05060a, 1);
+      g.lineBetween(18, 0, 40, 34);
+      g.lineBetween(40, 34, 32, 70);
+      g.lineBetween(96, 128, 104, 92);
+    });
+    placeholder('floorCityBig', 512, 512, (g) => {
+      // marciapiede e strisce di corsia
+      g.fillStyle(0x1d2130, 0.9);
+      g.fillRect(0, 0, 512, 56);
+      g.fillStyle(0x2c3246, 0.9);
+      g.fillRect(0, 54, 512, 4);
+      g.lineStyle(1, 0x10131c, 1);
+      for (let x = 0; x <= 512; x += 64) g.lineBetween(x, 0, x, 54);
+      g.fillStyle(0xd9b25a, 0.3);
+      for (let x = 16; x < 512; x += 128) g.fillRect(x, 282, 72, 7);
+      // riflessi al neon
+      g.fillStyle(0xff4fa8, 0.07);
+      g.fillEllipse(120, 180, 170, 54);
+      g.fillStyle(0x4fd8ff, 0.07);
+      g.fillEllipse(380, 410, 190, 60);
+      // tombino
+      g.lineStyle(3, 0x2a3040, 0.9);
+      g.strokeCircle(400, 170, 24);
+      g.lineBetween(384, 162, 416, 162);
+      g.lineBetween(382, 170, 418, 170);
+      g.lineBetween(384, 178, 416, 178);
+    });
+
+    // Delta Halo: lastre di pietra Forerunner e muschio
+    placeholder('floorRuins', 128, 128, (g) => {
+      g.fillStyle(0x0f1a18);
+      g.fillRect(0, 0, 128, 128);
+      const slabs = [
+        [2, 2, 78, 60],
+        [84, 2, 42, 60],
+        [2, 66, 42, 60],
+        [48, 66, 78, 60],
+      ];
+      slabs.forEach(([x, y, w, h], i) => {
+        g.fillStyle(i % 2 ? 0x1c2c29 : 0x203230);
+        g.fillRect(x, y, w, h);
+        g.lineStyle(1, 0x2d443f, 1);
+        g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      });
+      g.fillStyle(0x3a6a3e, 0.35);
+      g.fillEllipse(82, 64, 26, 10);
+      g.fillEllipse(44, 110, 12, 22);
+    });
+    placeholder('floorRuinsBig', 512, 512, (g) => {
+      // incisioni circolari Forerunner
+      g.lineStyle(3, 0x6fe8cf, 0.16);
+      g.strokeCircle(256, 256, 118);
+      g.strokeCircle(256, 256, 84);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        g.lineBetween(256 + Math.cos(a) * 84, 256 + Math.sin(a) * 84, 256 + Math.cos(a) * 118, 256 + Math.sin(a) * 118);
+      }
+      g.lineBetween(0, 0, 512, 0);
+      g.lineBetween(0, 0, 0, 512);
+      // erba e pozza
+      g.fillStyle(0x3f7a48, 0.14);
+      g.fillEllipse(70, 420, 150, 90);
+      g.fillEllipse(450, 80, 120, 80);
+      g.fillStyle(0x6fc8d8, 0.1);
+      g.fillEllipse(420, 440, 130, 60);
+    });
+
+    // Alta Opera (High Charity): marmo violaceo Covenant con venature energetiche magenta/viola
+    placeholder('floorCitadel', 128, 128, (g) => {
+      g.fillStyle(0x130b26);
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle(0x211440);
+      this.poly(g, [64, 2, 126, 64, 64, 126, 2, 64]);
+      g.lineStyle(1, 0x4b2a7d, 1);
+      this.poly(g, [64, 2, 126, 64, 64, 126, 2, 64], true);
+      g.lineStyle(1, 0x361e5e, 1);
+      this.poly(g, [64, 30, 98, 64, 64, 98, 30, 64], true);
+    });
+    placeholder('floorCitadelBig', 512, 512, (g) => {
+      const seam = (pts: number[]) => {
+        for (const [w, alpha] of [[7, 0.1], [2, 0.36]]) {
+          g.lineStyle(w, 0xd96bff, alpha);
+          for (let i = 0; i + 3 < pts.length; i += 2) g.lineBetween(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]);
+        }
+      };
+      seam([40, 90, 120, 130, 150, 210, 240, 236, 300, 320]);
+      seam([150, 210, 110, 280, 130, 350]);
+      seam([380, 60, 420, 140, 400, 200, 470, 260]);
+      g.lineStyle(3, 0xb99cff, 0.18);
+      this.poly(g, [390, 330, 460, 400, 390, 470, 320, 400], true);
+      g.fillStyle(0xc874ff, 0.06);
+      this.poly(g, [390, 350, 440, 400, 390, 450, 340, 400]);
+    });
+
+    // Camera della Gravemind: pietra organica scura con venature bioluminescenti oliva
+    placeholder('floorChamber', 128, 128, (g) => {
+      g.fillStyle(0x0b1208);
+      g.fillRect(0, 0, 128, 128);
+      for (let row = 0; row < 4; row++) {
+        for (let col = -1; col < 3; col++) {
+          g.fillStyle((row + col) % 2 ? 0x131d0e : 0x182411);
+          g.fillRect(col * 48 + (row % 2) * 24 + 1, row * 32 + 1, 46, 30);
+        }
+      }
+      g.lineStyle(1.5, 0x6c8f2b, 0.25);
+      g.lineBetween(0, 44, 52, 58);
+      g.lineBetween(52, 58, 96, 40);
+      g.fillStyle(0xa4d94e, 0.07);
+      g.fillEllipse(84, 48, 44, 16);
+    });
+    placeholder('floorChamberBig', 512, 512, (g) => {
+      g.lineStyle(3, 0x8fb83d, 0.16);
+      g.strokeCircle(256, 256, 200);
+      g.lineStyle(2, 0xa4d94e, 0.12);
+      g.strokeCircle(256, 256, 150);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        g.lineBetween(256 + Math.cos(a) * 150, 256 + Math.sin(a) * 150, 256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200);
+      }
+      g.fillStyle(0x9ec948, 0.06);
+      g.fillEllipse(60, 70, 130, 60);
+      g.fillEllipse(440, 430, 160, 70);
+      g.fillStyle(0xb8e64c, 0.09);
+      g.fillCircle(120, 400, 18);
+      g.fillCircle(380, 110, 14);
+    });
+
+    // Fallback minimi di sicurezza (usati solo se un PNG mancasse dal build)
+    const fallbackSprite = (key: string, w: number, h: number, color: number) => {
+      placeholder(key, w, h, (g) => {
+        g.fillStyle(color, 1);
+        g.fillRoundedRect(4, 4, w - 8, h - 8, 8);
+        g.lineStyle(2, 0xffffff, 0.8);
+        g.strokeRoundedRect(4, 4, w - 8, h - 8, 8);
+      });
+    };
+    fallbackSprite('gravemind', 260, 260, 0x6b7c32);
+    fallbackSprite('gravemindTendril', 60, 84, 0x9ec948);
+    fallbackSprite('brute2', 60, 64, 0x6d7aa8);
+    fallbackSprite('bruteHonorGuard', 80, 84, 0xc93b3b);
+    fallbackSprite('floodBrute', 84, 84, 0x8ea840);
+    fallbackSprite('rebelElite', 56, 60, 0x5ce1ff);
+    fallbackSprite('yanmee', 48, 40, 0x5fa85c);
+    fallbackSprite('regret', 96, 112, 0xffcc4d);
+    fallbackSprite('tartarus', 108, 120, 0xff7a52);
+    // Sergente Johnson procedurale (sostituibile caricando public/assets/johnson.png)
+    placeholder('johnson', 84, 96, (g) => {
+      // Stivali e gambe verde oliva
+      g.fillStyle(0x283622, 1);
+      g.fillRect(22, 68, 14, 24);
+      g.fillRect(42, 68, 14, 24);
+      g.fillStyle(0x161a14, 1);
+      g.fillRect(20, 86, 18, 8);
+      g.fillRect(40, 86, 18, 8);
+      // Corazza UNSC Marine
+      g.fillStyle(0x475e34, 1);
+      g.fillRoundedRect(18, 36, 42, 34, 6);
+      g.fillStyle(0x5e7a44, 1);
+      g.fillRect(22, 40, 34, 16);
+      g.lineStyle(2, 0x161a14, 1);
+      g.strokeRoundedRect(18, 36, 42, 34, 6);
+      // Spallacci
+      g.fillStyle(0x5e7a44, 1);
+      g.fillRoundedRect(12, 36, 14, 16, 4);
+      g.fillRoundedRect(52, 36, 14, 16, 4);
+      // Testa e cappello Marine + sigaro
+      g.fillStyle(0x8c5a3c, 1);
+      g.fillCircle(39, 25, 13);
+      g.fillStyle(0x3a4d2b, 1);
+      g.fillRoundedRect(24, 9, 30, 12, 4);
+      g.fillRect(24, 18, 38, 4);
+      g.fillStyle(0x161a14, 1);
+      g.fillRect(36, 22, 3, 3);
+      g.fillRect(44, 22, 3, 3);
+      g.fillStyle(0x5c361e, 1);
+      g.fillRect(46, 30, 10, 3);
+      g.fillStyle(0xff8430, 1);
+      g.fillRect(55, 30, 3, 3);
+      // Fucile di precisione SRS99
+      g.fillStyle(0x2d353b, 1);
+      g.fillRect(20, 48, 60, 7);
+      g.fillStyle(0x7d8f99, 1);
+      g.fillRect(34, 46, 26, 4);
+      g.fillStyle(0x50616b, 1);
+      g.fillRect(38, 41, 14, 5);
+      g.fillStyle(0x6dff8e, 0.9);
+      g.fillRect(51, 42, 2, 3);
+      g.fillStyle(0x161a14, 1);
+      g.fillRect(76, 49, 6, 4);
+    });
+    // Scarab Covenant Type-47 procedurale (sostituibile caricando public/assets/scarab.png)
+    placeholder('scarab', 280, 176, (g) => {
+      // Zampe meccaniche articolate (4 zampe corazzate blu/viola Covenant con giunti azzurri)
+      const drawLeg = (pts: number[], jx: number, jy: number) => {
+        g.fillStyle(0x283260, 1);
+        this.poly(g, pts);
+        g.lineStyle(3, 0x101324, 1);
+        this.poly(g, pts, true);
+        g.fillStyle(0x4fd8ff, 0.9);
+        g.fillCircle(jx, jy, 6);
+      };
+      drawLeg([84, 52, 58, 12, 32, 16, 42, 38, 66, 62], 58, 18);
+      drawLeg([84, 124, 58, 164, 32, 160, 42, 138, 66, 114], 58, 158);
+      drawLeg([178, 48, 212, 10, 240, 22, 224, 42, 194, 62], 210, 18);
+      drawLeg([178, 128, 212, 166, 240, 154, 224, 134, 194, 114], 210, 158);
+
+      // Carapace principale corazzato (a strati, rivolto a destra)
+      g.fillStyle(0x232d5e, 1);
+      this.poly(g, [34, 62, 80, 38, 188, 36, 246, 56, 246, 120, 188, 140, 80, 138, 34, 114]);
+      g.lineStyle(3, 0x101324, 1);
+      this.poly(g, [34, 62, 80, 38, 188, 36, 246, 56, 246, 120, 188, 140, 80, 138, 34, 114], true);
+
+      // Placche superiori e riflessi metallici
+      g.fillStyle(0x3b4a8c, 1);
+      this.poly(g, [60, 66, 98, 48, 182, 48, 226, 64, 226, 112, 182, 128, 98, 128, 60, 110]);
+      g.fillStyle(0x5b6db8, 1);
+      this.poly(g, [90, 68, 124, 56, 178, 56, 200, 72, 200, 104, 178, 120, 124, 120, 90, 108]);
+      g.lineStyle(2, 0x9cb4ff, 0.7);
+      this.poly(g, [90, 68, 124, 56, 178, 56, 200, 72, 200, 104, 178, 120, 124, 120, 90, 108], true);
+
+      // Prese del nucleo energetico posteriore (verde al plasma)
+      g.fillStyle(0x142419, 1);
+      g.fillRoundedRect(46, 70, 36, 36, 6);
+      g.fillStyle(0x58ff7a, 0.9);
+      g.fillRect(52, 76, 10, 24);
+      g.fillRect(66, 76, 10, 24);
+      g.fillStyle(0xe0ffe8, 0.9);
+      g.fillRect(54, 80, 4, 16);
+      g.fillRect(68, 80, 4, 16);
+
+      // Mandibole anteriori + cannone Focus al plasma verde
+      g.fillStyle(0x323f7a, 1);
+      this.poly(g, [222, 48, 274, 58, 266, 78, 220, 72]);
+      this.poly(g, [222, 128, 274, 118, 266, 98, 220, 104]);
+      g.lineStyle(3, 0x101324, 1);
+      this.poly(g, [222, 48, 274, 58, 266, 78, 220, 72], true);
+      this.poly(g, [222, 128, 274, 118, 266, 98, 220, 104], true);
+      g.fillStyle(0x183d22, 1);
+      g.fillCircle(238, 88, 18);
+      g.fillStyle(0x58ff7a, 1);
+      g.fillCircle(240, 88, 13);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(243, 88, 6);
+    });
+
+    // Stazione Cairo: ponte orbitale UNSC pulito con oblò sullo spazio e la Terra
+    placeholder('floorCairo', 128, 128, (g) => {
+      g.fillStyle(0x101a24);
+      g.fillRect(0, 0, 128, 128);
+      const plates = [
+        [3, 3, 59, 59],
+        [66, 3, 59, 59],
+        [3, 66, 59, 59],
+        [66, 66, 59, 59],
+      ];
+      for (const [x, y, w, h] of plates) {
+        g.fillStyle(0x182534);
+        g.fillRect(x, y, w, h);
+        g.fillStyle(0x1f3042);
+        g.fillRect(x + 4, y + 4, w - 8, h - 8);
+        g.lineStyle(1, 0x2f455e, 1);
+        g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      }
+      g.fillStyle(0x7ce6ff, 0.36);
+      g.fillRect(62, 22, 4, 16);
+      g.fillRect(22, 62, 16, 4);
+    });
+    placeholder('floorCairoBig', 512, 512, (g) => {
+      // Striscia oblò orbitale con stelle e curvatura azzurra della Terra
+      g.fillStyle(0x03060d, 0.96);
+      g.fillRect(0, 0, 512, 84);
+      g.fillStyle(0x2c8cff, 0.16);
+      g.fillEllipse(256, 118, 560, 120);
+      g.fillStyle(0x6ec8ff, 0.22);
+      g.fillEllipse(256, 108, 520, 74);
+      g.fillStyle(0xffffff, 0.85);
+      for (let i = 0; i < 18; i++) {
+        g.fillCircle((i * 67 + 19) % 500, (i * 23 + 9) % 62, i % 4 === 0 ? 1.8 : 1.0);
+      }
+      g.lineStyle(4, 0x3b5978, 0.95);
+      g.lineBetween(0, 84, 512, 84);
+      // Marcature hangar UNSC
+      g.fillStyle(0x7ce6ff, 0.1);
+      g.fillRect(0, 290, 512, 12);
+      g.fillStyle(0xffc83b, 0.14);
+      for (let x = 24; x < 512; x += 96) g.fillRect(x, 316, 48, 5);
+      g.lineStyle(2, 0x3a5d80, 0.45);
+      g.strokeRect(180, 160, 152, 92);
+    });
+
+    // Bomba antimateria Covenant (sostituibile caricando public/assets/cairo_bomb.png)
+    placeholder('cairoBomb', 72, 96, (g) => {
+      g.fillStyle(0xd96bff, 0.16);
+      g.fillEllipse(36, 48, 66, 86);
+      // Alette stabilizzatrici
+      g.fillStyle(0x2b1e42, 1);
+      this.poly(g, [10, 60, 24, 48, 22, 82, 8, 86]);
+      this.poly(g, [62, 60, 48, 48, 50, 82, 64, 86]);
+      // Involucro viola/argento Covenant
+      g.fillStyle(0x4b2f7a, 1);
+      this.poly(g, [36, 6, 56, 26, 56, 70, 36, 90, 16, 70, 16, 26]);
+      g.fillStyle(0x8fa2bd, 1);
+      this.poly(g, [36, 12, 49, 28, 49, 68, 36, 84, 23, 68, 23, 28]);
+      g.lineStyle(2.5, 0x160c26, 1);
+      this.poly(g, [36, 6, 56, 26, 56, 70, 36, 90, 16, 70, 16, 26], true);
+      // Nucleo antimateria luminoso
+      g.fillStyle(0x0c081a, 1);
+      g.fillCircle(36, 48, 13);
+      g.fillStyle(0x4fd8ff, 0.95);
+      g.fillCircle(36, 48, 9);
+      g.fillStyle(0xd96bff, 0.9);
+      g.fillRect(20, 32, 32, 4);
+      g.fillRect(20, 60, 32, 4);
+      g.fillStyle(0xffffff, 0.95);
+      g.fillCircle(36, 48, 4);
+    });
+  }
   private makeProjectiles(): void {
     this.tex('bullet', 26, 6, (g) => {
       g.fillStyle(0xffb52e, 0.4);

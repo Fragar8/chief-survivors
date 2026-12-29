@@ -1,7 +1,9 @@
 import type { PhaseConfig } from '../balance';
+import type { MusicTrackId } from '../music';
 
 export type CampaignId = 'halo1' | 'halo2' | 'halo3';
-export type CampaignStatus = 'playable' | 'coming_soon';
+/** `preview`: in lavorazione, giocabile solo in dev o con `?test=1`. */
+export type CampaignStatus = 'playable' | 'preview' | 'coming_soon';
 
 export interface CampaignConfig {
   id: CampaignId;
@@ -12,4 +14,5 @@ export interface CampaignConfig {
   hasFinalEscape: boolean;
   accentColor: number;
   accentHex: string;
+  musicTrack: MusicTrackId;
 }

@@ -41,6 +41,12 @@ import {
 } from '../systems/SynergySystem';
 import { AtmosphereManager } from '../systems/AtmosphereManager';
 import { CustodianSystem } from '../systems/CustodianSystem';
+import { RegretSystem } from '../systems/RegretSystem';
+import { GravemindSystem } from '../systems/GravemindSystem';
+import { TartarusSystem } from '../systems/TartarusSystem';
+import { ScarabSystem } from '../systems/ScarabSystem';
+import { CairoBombSystem } from '../systems/CairoBombSystem';
+import { FactionSystem } from '../systems/FactionSystem';
 import { EscapeSystem } from '../systems/EscapeSystem';
 import type { HudScene } from './HudScene';
 
@@ -117,6 +123,11 @@ const FLOOR_TEXTURES: Record<FloorKey, { small: string; big: string }> = {
   deck: { small: 'tile', big: 'tileBig' },
   deckFlood: { small: 'floorDeckFlood', big: 'floorDeckFloodBig' },
   autumn: { small: 'floorAutumn', big: 'floorAutumnBig' },
+  cairo: { small: 'floorCairo', big: 'floorCairoBig' },
+  city: { small: 'floorCity', big: 'floorCityBig' },
+  ruins: { small: 'floorRuins', big: 'floorRuinsBig' },
+  chamber: { small: 'floorChamber', big: 'floorChamberBig' },
+  citadel: { small: 'floorCitadel', big: 'floorCitadelBig' },
 };
 
 const SHIELD_DELAY = BALANCE.player.shieldDelayMs;
@@ -153,6 +164,12 @@ export class GameScene extends Phaser.Scene {
   arsenal!: ArsenalWeapons;
   atmosphere!: AtmosphereManager;
   custodian!: CustodianSystem;
+  regret!: RegretSystem;
+  gravemind!: GravemindSystem;
+  tartarus!: TartarusSystem;
+  scarab!: ScarabSystem;
+  cairoBomb!: CairoBombSystem;
+  factions!: FactionSystem;
   escape!: EscapeSystem;
   private miniBossHpGfx!: Phaser.GameObjects.Graphics;
   supernovaRing?: Phaser.GameObjects.Graphics;
@@ -186,6 +203,8 @@ export class GameScene extends Phaser.Scene {
   shieldDelayMs: number = SHIELD_DELAY;
   lastDamageAt = 0;
   elapsed = 0;
+  /** Orologio di missione (fasi ed eventi): come `elapsed`, ma si ferma nelle fasi `untilBoss`. */
+  missionMs = 0;
   xp = 0;
   xpToNext = 0;
   level = 1;
@@ -279,6 +298,7 @@ export class GameScene extends Phaser.Scene {
     this.camoCooldownMs = 0;
     this.playerHitFlashUntil = 0;
     this.elapsed = 0;
+    this.missionMs = 0;
     this.xp = 0;
     this.level = 1;
     this.xpToNext = this.xpForLevel(1);
@@ -443,6 +463,12 @@ export class GameScene extends Phaser.Scene {
     this.arsenal = new ArsenalWeapons(this);
     this.atmosphere = new AtmosphereManager(this);
     this.custodian = new CustodianSystem(this);
+    this.regret = new RegretSystem(this);
+    this.gravemind = new GravemindSystem(this);
+    this.tartarus = new TartarusSystem(this);
+    this.scarab = new ScarabSystem(this);
+    this.cairoBomb = new CairoBombSystem(this);
+    this.factions = new FactionSystem(this);
     this.escape = new EscapeSystem(this);
     this.miniBossHpGfx = this.add.graphics().setDepth(15);
     if (this.activePresetId !== 'normal') {
@@ -472,21 +498,21 @@ export class GameScene extends Phaser.Scene {
       music.play({ track: 'home' });
       this.scene.pause();
     } else if (this.activePresetId !== 'normal') {
-      music.play({ restart: true });
+      music.play({ restart: true, track: this.campaign.musicTrack });
       const p = getTestPreset(this.activePresetId);
       if (p) {
         const label = getLang() === 'it' ? p.labelIt : p.labelEn;
         this.time.delayedCall(250, () => this.hud().showMessage(`TEST: ${label}`, p.color));
       }
     } else {
-      music.play({ restart: true });
+      music.play({ restart: true, track: this.campaign.musicTrack });
       this.time.delayedCall(300, () => this.hud().showMessage(t().messages.survive));
     }
   }
 
   beginMission(opts?: { presetId?: TestPresetId; campaignId?: CampaignId; characterId?: CharacterId }): void {
     GameScene.deployedOnce = true;
-    const nextCampaignId = opts?.campaignId ?? this.activeCampaignId;
+    const nextCampaignId = this.presetCampaign(opts?.presetId) ?? opts?.campaignId ?? this.activeCampaignId;
     const nextCharReq = opts?.characterId ?? this.activeCharacterId;
     const nextCharId: CharacterId = isCharacterUnlocked(nextCharReq) ? nextCharReq : 'chief';
     const nextPreset = opts?.presetId ?? this.activePresetId;
@@ -509,7 +535,7 @@ export class GameScene extends Phaser.Scene {
       // init() è girato prima del menu: rileggi i potenziamenti comprati nel frattempo
       this.resetBaseStats();
     }
-    music.play({ restart: true });
+    music.play({ restart: true, track: this.campaign.musicTrack });
     this.scene.resume();
     if (this.activePresetId !== 'normal') {
       const p = getTestPreset(this.activePresetId);
@@ -543,6 +569,7 @@ export class GameScene extends Phaser.Scene {
     const preset = getTestPreset(id);
     if (!preset) return;
     this.elapsed = preset.startSec * 1000;
+    this.missionMs = this.elapsed;
     this.freezeTimer = Boolean(preset.freezeTimer);
 
     // Activate matching phase & atmosphere immediately
@@ -560,7 +587,9 @@ export class GameScene extends Phaser.Scene {
     this.triggeredEvents.clear();
     for (const ph of this.campaign.phases) {
       for (const ev of ph.events) {
-        if (ev.atSec < preset.startSec) this.triggeredEvents.add(ev.id);
+        if (ev.atSec >= preset.startSec) continue;
+        this.triggeredEvents.add(ev.id);
+        if (ev.type === 'rebelsArrive') this.factions.start();
       }
     }
 
@@ -608,7 +637,7 @@ export class GameScene extends Phaser.Scene {
     this.inventoryVersion++;
 
     // Spawn Custodian as ally immediately if preset starts during Phase 3 (before 8:30 betrayal)
-    if (preset.startSec >= BALANCE.custodian.allyArriveSec && preset.startSec < BALANCE.custodian.betrayalSec) {
+    if (this.campaign.hasCustodian && preset.startSec >= BALANCE.custodian.allyArriveSec && preset.startSec < BALANCE.custodian.betrayalSec) {
       this.custodian.spawnAsAlly(true);
     }
 
@@ -627,12 +656,18 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Campagna richiesta da un preset di test; `undefined` per la partita normale. */
+  private presetCampaign(id?: TestPresetId): CampaignId | undefined {
+    if (!id || id === 'normal') return undefined;
+    return getTestPreset(id)?.campaignId ?? 'halo1';
+  }
+
   startPreset(presetId: TestPresetId): void {
     GameScene.deployedOnce = true;
     this.scene.restart({
       presetId,
       godMode: this.godMode,
-      campaignId: this.activeCampaignId,
+      campaignId: this.presetCampaign(presetId) ?? this.activeCampaignId,
       characterId: this.activeCharacterId,
       showStart: false,
     });
@@ -640,6 +675,7 @@ export class GameScene extends Phaser.Scene {
 
   devSkipTime(seconds: number): void {
     this.elapsed += seconds * 1000;
+    this.advanceMission(seconds * 1000);
     this.nextWave = (Math.floor(this.elapsed / BALANCE.spawning.waveIntervalMs) + 1) * BALANCE.spawning.waveIntervalMs;
     this.updatePhases(0);
   }
@@ -679,6 +715,19 @@ export class GameScene extends Phaser.Scene {
     this.bgBig.setTexture(big);
   }
 
+  /** Vita del boss in corso, con il nome da mostrare nella barra in alto. */
+  getBossHealth(): { hp: number; maxHp: number; name: string; shielded?: boolean } | null {
+    const custodian = this.custodian?.getBossHealth();
+    if (custodian) return { ...custodian, name: t().hud.custodianBossName };
+    const cairoObj = this.cairoBomb?.getObjectiveBar();
+    if (cairoObj) return cairoObj;
+    const regret = this.regret?.getBossHealth();
+    if (regret) return { ...regret, name: this.regret.getName() };
+    const gravemind = this.gravemind?.getBossHealth();
+    if (gravemind) return { ...gravemind, name: this.gravemind.getName() };
+    return this.tartarus?.getBossHealth() ?? null;
+  }
+
   private syncBackground(): void {
     const cam = this.cameras.main;
     this.bg.tilePositionX = cam.scrollX;
@@ -693,6 +742,7 @@ export class GameScene extends Phaser.Scene {
     const dms = dt * 1000;
     if (!this.freezeTimer) {
       this.elapsed += dms;
+      this.advanceMission(dms);
     }
     if (this.camoRemainingMs > 0) this.camoRemainingMs = Math.max(0, this.camoRemainingMs - dms);
     if (this.camoCooldownMs > 0) this.camoCooldownMs = Math.max(0, this.camoCooldownMs - dms);
@@ -712,6 +762,12 @@ export class GameScene extends Phaser.Scene {
     this.arsenal.update(dt, dms);
     this.weaponFx.update(dt);
     this.custodian.update(dt, dms);
+    this.regret.update(dt, dms);
+    this.gravemind.update(dt, dms);
+    this.tartarus.update(dt, dms);
+    this.scarab.update(dt, dms);
+    this.cairoBomb.update(dt, dms);
+    this.factions.update(dt, dms);
     this.escape.update(dt, dms);
     this.updateBullets(dms);
     this.updateGems(dt);
@@ -898,7 +954,7 @@ export class GameScene extends Phaser.Scene {
     e.setDepth(def.isMiniBoss ? 8 : def.radius >= 24 ? 6 : 5);
     const sec = this.elapsed / 1000;
     const hpScale = 1 + sec / BALANCE.enemies.hpScaleSeconds;
-    const maxHp = def.hp * hpScale;
+    const maxHp = def.hp * hpScale * (this.getCurrentPhase().hpMul ?? 1);
     const shieldHp = (def.shieldHp ?? 0) * hpScale;
     e.setData({
       def,
@@ -969,7 +1025,12 @@ export class GameScene extends Phaser.Scene {
       const slowUntil = (e.getData('slowUntil') as number) ?? 0;
       const slowMul = this.elapsed < slowUntil ? ((e.getData('slowFactor') as number) ?? 1) : 1;
       const sp = baseSp * slowMul;
-      e.setVelocity((dx / d) * sp, (dy / d) * sp);
+      if (def.weave) {
+        const side = Math.sin(this.elapsed * 0.004 + (e.getData('wobblePhase') as number)) * def.weave;
+        e.setVelocity(((dx - dy * side) / d) * sp, ((dy + dx * side) / d) * sp);
+      } else {
+        e.setVelocity((dx / d) * sp, (dy / d) * sp);
+      }
       if (dx < -4) e.setFlipX(!def.facesLeft);
       else if (dx > 4) e.setFlipX(Boolean(def.facesLeft));
       const wobbleFreq = def.isMiniBoss ? 0.005 : def.radius >= 24 ? 0.0065 : 0.012;
@@ -1017,6 +1078,14 @@ export class GameScene extends Phaser.Scene {
    */
   private triggerBossPhase(): void {
     this.bossPhaseTriggered = true;
+    this.clearHordeWithShockwave();
+    this.refillShieldFull();
+    this.preBossPauseRemaining = BALANCE.custodian.preBossPauseMs;
+    this.custodian.beginBetrayalPause();
+  }
+
+  /** Onda d'urto che elimina tutti i nemici in campo. */
+  private clearHordeWithShockwave(): void {
     sfx.playExplosion();
     sfx.playLaserBeam();
     this.cameras.main.flash(320, 140, 220, 255);
@@ -1067,10 +1136,47 @@ export class GameScene extends Phaser.Scene {
       this.kills++;
       e.destroy();
     });
+  }
 
-    this.refillShieldFull();
-    this.preBossPauseRemaining = BALANCE.custodian.preBossPauseMs;
-    this.custodian.beginBetrayalPause();
+  /** Chiamato da `CairoBombSystem` dopo l'espulsione e l'esplosione orbitale della bomba Covenant. */
+  onCairoBombDetonated(): void {
+    this.clearHordeWithShockwave();
+    this.worldDrops.spawnSupplyChest(this.player.x + 64, this.player.y, false);
+    this.openMissionGate();
+  }
+
+  /** Chiamato da `RegretSystem`: libera l'arena e fa ripartire l'orologio dalla fase successiva. */
+  onRegretDefeated(): void {
+    this.clearHordeWithShockwave();
+    this.hud().showRadioMessage('ai', t().radio.lines.regretDefeated, 3200, false);
+    this.openMissionGate();
+  }
+
+  /** Chiamato da `GravemindSystem` quando i nodi di tentacoli sono distrutti o il tempo della prova è scaduto. */
+  onGravemindFinished(broken: boolean): void {
+    this.clearHordeWithShockwave();
+    if (broken) this.worldDrops.spawnSupplyChest(this.player.x + 70, this.player.y, true);
+    this.hud().showRadioMessage('ai', broken ? t().radio.lines.gravemindBroken : t().radio.lines.gravemindSurvived, 3200, false);
+    this.openMissionGate();
+  }
+
+  /** L'orologio è fermo alla fine di una fase `untilBoss`. */
+  isMissionGateReached(): boolean {
+    const phase = this.getCurrentPhase();
+    return Boolean(phase.untilBoss) && this.missionMs >= phase.endSec * 1000 - 1;
+  }
+
+  /** Chiude la fase `untilBoss` in corso e passa subito alla successiva, prima che l'orologio si blocchi di nuovo. */
+  private openMissionGate(): void {
+    this.missionMs = this.getCurrentPhase().endSec * 1000;
+    this.updatePhases(0);
+  }
+
+  /** Chiamato da `TartarusSystem` alla sconfitta del boss finale di Halo 2. */
+  onTartarusDefeated(): void {
+    this.clearHordeWithShockwave();
+    this.hud().showRadioMessage('johnson', t().radio.lines.tartarusDefeated, 4500, false);
+    this.time.delayedCall(2200, () => this.triggerVictory());
   }
 
   /** Chiamato da `CustodianSystem` alla morte del boss: avvia subito i 45s di Fuga ed Estrazione. */
@@ -1100,11 +1206,17 @@ export class GameScene extends Phaser.Scene {
     this.arsenal.hideOnGameOver();
     this.weaponFx.clear();
     this.custodian.hideOnGameOver();
+    this.regret.hideOnGameOver();
+    this.gravemind.hideOnEnd();
+    this.tartarus.hideOnEnd();
+    this.scarab.hideOnEnd();
+    this.cairoBomb.hideOnEnd();
+    this.factions.hideOnEnd();
     const saveRes = recordMatchEnd({
       kills: this.kills,
       survivalMs: this.elapsed,
       victory: true,
-      campaignId: this.activeCampaignId,
+      campaignId: this.campaign.status === 'playable' ? this.activeCampaignId : undefined,
     });
     this.time.delayedCall(700, () =>
       this.hud().showVictory({
@@ -1130,12 +1242,18 @@ export class GameScene extends Phaser.Scene {
     return this.campaign.phases[this.currentPhaseIndex] ?? this.campaign.phases[0];
   }
 
+  /** Fa avanzare l'orologio di missione senza superare la fine di una fase `untilBoss` ancora aperta. */
+  private advanceMission(ms: number): void {
+    const gate = this.campaign.phases.find((p, i) => i >= this.currentPhaseIndex && p.untilBoss);
+    this.missionMs = Math.min(this.missionMs + ms, gate ? gate.endSec * 1000 - 1 : Infinity);
+  }
+
   /**
-   * Gestisce il passaggio tra le 4 fasi temporali (`campaign.phases`) e l'esecuzione
+   * Gestisce il passaggio tra le fasi temporali (`campaign.phases`) e l'esecuzione
    * degli eventi scriptati (messaggi radio, mini-boss Hunter, arrivo Custode, tradimento e pausa pre-boss).
    */
   private updatePhases(dms: number): void {
-    const sec = this.elapsed / 1000;
+    const sec = this.missionMs / 1000;
     while (
       this.currentPhaseIndex + 1 < this.campaign.phases.length &&
       sec >= this.campaign.phases[this.currentPhaseIndex + 1].startSec
@@ -1161,6 +1279,26 @@ export class GameScene extends Phaser.Scene {
         this.cameras.main.shake(180, 0.005);
       } else if (ev.type === 'custodianArrive') {
         this.custodian.spawnAsAlly();
+      } else if (ev.type === 'regretArrive') {
+        this.regret.spawn();
+      } else if (ev.type === 'gravemindArrive') {
+        this.gravemind.start();
+      } else if (ev.type === 'rebelsArrive') {
+        this.factions.start();
+      } else if (ev.type === 'rebelsStop') {
+        this.factions.stopReinforcements();
+      } else if (ev.type === 'cairoBombArrive') {
+        this.cairoBomb.start();
+      } else if (ev.type === 'scarabPass') {
+        this.scarab.start();
+      } else if (ev.type === 'tartarusArrive') {
+        this.bossPhaseTriggered = true;
+        this.factions.clearAllies();
+        this.clearHordeWithShockwave();
+        this.shield = this.maxShield;
+        this.tartarus.spawn();
+        this.hud().showRadioMessage('johnson', t().radio.lines.tartarusArrive, 5200, false);
+        return;
       } else if (ev.type === 'betrayalTwist' && !this.bossPhaseTriggered) {
         this.triggerBossPhase();
       } else if (ev.type === 'radio' && ev.speaker && ev.radioKey) {
@@ -1223,7 +1361,7 @@ export class GameScene extends Phaser.Scene {
     const sp = phase.spawning;
     if (sp.batchEnd <= 0 || phase.enemies.length === 0) return;
 
-    const sec = this.elapsed / 1000;
+    const sec = this.missionMs / 1000;
     const span = Math.max(1, (Number.isFinite(phase.endSec) ? phase.endSec : phase.startSec + 180) - phase.startSec);
     const prog = Phaser.Math.Clamp((sec - phase.startSec) / span, 0, 1);
 
@@ -1233,7 +1371,13 @@ export class GameScene extends Phaser.Scene {
       const batch = Math.max(1, Math.round(Phaser.Math.Linear(sp.batchStart, sp.batchEnd, prog)));
       for (let i = 0; i < batch; i++) {
         const kind = this.samplePhaseEnemy(phase, sec);
-        if (kind) this.spawnEnemy(kind);
+        if (!kind) continue;
+        const swarm = ENEMY_DEFS[kind].swarmCount ?? 1;
+        const p = this.ringPoint();
+        for (let k = 0; k < swarm; k++) {
+          const off = swarm > 1 ? 46 : 0;
+          this.spawnEnemy(kind, p.x + Phaser.Math.FloatBetween(-off, off), p.y + Phaser.Math.FloatBetween(-off, off));
+        }
       }
     }
 
@@ -1259,8 +1403,32 @@ export class GameScene extends Phaser.Scene {
             ? t().messages.waveJackal
             : phase.key === 'resistance'
               ? t().messages.waveElite
-              : t().messages.waveIncoming;
-      this.hud().showMessage(msg, phase.key === 'flood' ? 0xc8f05a : 0xff6a5a);
+              : phase.key === 'cairo'
+                ? t().messages.waveCairo
+                : phase.key === 'newMombasa'
+                  ? t().messages.waveNewMombasa
+                  : phase.key === 'deltaHalo'
+                    ? t().messages.waveDeltaHalo
+                    : phase.key === 'regret'
+                      ? t().messages.waveRegret
+                      : phase.key === 'highCharity'
+                        ? t().messages.waveBrute
+                        : phase.key === 'highCharityFlood'
+                          ? t().messages.waveHighCharityFlood
+                          : t().messages.waveIncoming;
+      const msgColor =
+        phase.key === 'flood' || phase.key === 'highCharityFlood'
+          ? 0xc8f05a
+          : phase.key === 'cairo'
+            ? 0x7ce6ff
+            : phase.key === 'newMombasa'
+            ? 0xffb46b
+            : phase.key === 'deltaHalo'
+              ? 0x8ff0c8
+              : phase.key === 'regret'
+                ? 0xffcc4d
+                : 0xff6a5a;
+      this.hud().showMessage(msg, msgColor);
     }
   }
 
@@ -1297,7 +1465,19 @@ export class GameScene extends Phaser.Scene {
   applyEnemySlow(e: Sprite, factor: number, durationMs: number): void {
     if (!e.active) return;
     const def = e.getData('def') as EnemyDef;
-    const clampedFactor = def.kind === 'custodian' ? Math.max(0.8, factor) : Phaser.Math.Clamp(factor, 0.35, 1);
+    if (e.getData('invulnerable')) {
+      const fxUntil = (e.getData('invulnFxUntil') as number) ?? 0;
+      if (this.elapsed >= fxUntil) {
+        e.setData('invulnFxUntil', this.elapsed + 160);
+        e.setTintFill(0x4fd8ff);
+        e.setData('flashUntil', this.elapsed + 65);
+        this.shardFx.setParticleTint([0x4fd8ff, 0xffffff]);
+        this.shardFx.explode(2, e.x, e.y);
+        this.spawnShieldDeflectText(e.x, e.y - def.displayH * 0.45);
+      }
+      return;
+    }
+    const clampedFactor = def.isCustomBoss ? Math.max(0.8, factor) : Phaser.Math.Clamp(factor, 0.35, 1);
     const curUntil = (e.getData('slowUntil') as number) ?? 0;
     const curFactor = this.elapsed < curUntil ? ((e.getData('slowFactor') as number) ?? 1) : 1;
     e.setData('slowFactor', Math.min(curFactor, clampedFactor));
@@ -1307,7 +1487,19 @@ export class GameScene extends Phaser.Scene {
   knockbackEnemy(e: Sprite, dirX: number, dirY: number, force: number): void {
     if (!e.active) return;
     const def = e.getData('def') as EnemyDef;
-    if (def.kind === 'custodian') return;
+    if (e.getData('invulnerable')) {
+      const fxUntil = (e.getData('invulnFxUntil') as number) ?? 0;
+      if (this.elapsed >= fxUntil) {
+        e.setData('invulnFxUntil', this.elapsed + 160);
+        e.setTintFill(0x4fd8ff);
+        e.setData('flashUntil', this.elapsed + 65);
+        this.shardFx.setParticleTint([0x4fd8ff, 0xffffff]);
+        this.shardFx.explode(2, e.x, e.y);
+        this.spawnShieldDeflectText(e.x, e.y - def.displayH * 0.45);
+      }
+      return;
+    }
+    if (def.isCustomBoss) return;
     const resist = def.isMiniBoss ? 0.35 : def.radius >= 24 ? 0.6 : 1;
     const len = Math.hypot(dirX, dirY);
     if (len < 0.001) return;
@@ -1334,6 +1526,18 @@ export class GameScene extends Phaser.Scene {
   damageEnemy(e: Sprite, dmg: number, source: DamageSource = 'bullet', opts?: DamageOptions): void {
     if (!e.active) return;
     const def = e.getData('def') as EnemyDef;
+    if (e.getData('invulnerable')) {
+      const fxUntil = (e.getData('invulnFxUntil') as number) ?? 0;
+      if (this.elapsed >= fxUntil) {
+        e.setData('invulnFxUntil', this.elapsed + 160);
+        e.setTintFill(0x4fd8ff);
+        e.setData('flashUntil', this.elapsed + 65);
+        this.shardFx.setParticleTint([0x4fd8ff, 0xffffff]);
+        this.shardFx.explode(2, e.x, e.y);
+        this.spawnShieldDeflectText(e.x, e.y - def.displayH * 0.45);
+      }
+      return;
+    }
     const vulnUntil = (e.getData('vulnerableUntil') as number) ?? 0;
     const vulnMul = this.elapsed < vulnUntil ? BALANCE.archetypes.plasma.tier2VulnerableMul : 1;
 
@@ -1419,12 +1623,20 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private killEnemy(e: Sprite): void {
+  /** Danno inflitto da un'altra fazione o da un alleato Separatista: niente critici, numeri né uccisioni per il giocatore. */
+  damageEnemyByFaction(e: Sprite, dmg: number): void {
+    if (!e.active || e.getData('invulnerable')) return;
+    const hp = (e.getData('hp') as number) - dmg;
+    e.setData('hp', hp);
+    if (hp <= 0) this.killEnemy(e, false);
+  }
+
+  private killEnemy(e: Sprite, creditPlayer = true): void {
     const def = e.getData('def') as EnemyDef;
     const ex = e.x;
     const ey = e.y;
-    const isFlood = def.kind.startsWith('flood');
-    // Sui Flood evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga
+    const isFlood = def.kind.startsWith('flood') || def.faction === 'flood';
+    // Sui Flood evitiamo particellari e cerchio esplosivo per non appesantire le GPU mobile in Fase 3/Fuga/Alta Opera
     if (!isFlood) {
       this.deathFx.setParticleTint(def.color);
       const hexCount = def.isMiniBoss ? 34 : def.radius >= 24 ? 22 : def.radius >= 17 ? 14 : 10;
@@ -1479,10 +1691,25 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (def.kind === 'regret') {
+      this.kills++;
+      e.destroy();
+      this.regret.onDefeated(ex, ey);
+      return;
+    }
+
+    if (def.kind === 'gravemindTendril') this.gravemind.onTendrilBroken(e, ex, ey);
+    if (def.kind === 'tartarus') {
+      this.kills++;
+      e.destroy();
+      this.tartarus.onDefeated(ex, ey);
+      return;
+    }
+
     const gemChance = BALANCE.enemies.types[def.kind].gemDropChance;
     if (Math.random() < gemChance) this.spawnGem(ex, ey, def.xp);
     this.worldDrops.maybeDropFromEnemy(ex, ey, def.kind);
-    this.kills++;
+    if (creditPlayer) this.kills++;
     e.destroy();
   }
 
@@ -1835,6 +2062,32 @@ export class GameScene extends Phaser.Scene {
         .setActive(false);
       this.damagePopups.push({ text, vx: 0, vy: 0, age: 0, life: 0.52, peakScale: 1.05, active: false });
     }
+  }
+
+  private spawnShieldDeflectText(x: number, y: number): void {
+    if (!this.damagePopups.length) return;
+    if (this.damageNumbersThisFrame >= BALANCE.display.maxDamageNumbersPerFrame) return;
+    if (!this.cameras.main.worldView.contains(x, y)) return;
+    this.damageNumbersThisFrame++;
+    let slot = this.damagePopups.find((p) => !p.active);
+    if (!slot) {
+      slot = this.damagePopups[this.damagePopupCursor];
+      this.damagePopupCursor = (this.damagePopupCursor + 1) % this.damagePopups.length;
+    }
+    slot.vx = Phaser.Math.FloatBetween(-18, 18);
+    slot.vy = -68;
+    slot.age = 0;
+    slot.life = 0.48;
+    slot.peakScale = 1.05;
+    slot.active = true;
+    slot.text
+      .setText(t().hud.shieldDeflectFloat)
+      .setTint(0x4fd8ff)
+      .setPosition(x + Phaser.Math.FloatBetween(-14, 14), y)
+      .setAlpha(1)
+      .setScale(0.6)
+      .setVisible(true)
+      .setActive(true);
   }
 
   private spawnDamageNumber(
@@ -2408,6 +2661,12 @@ export class GameScene extends Phaser.Scene {
     this.arsenal.hideOnGameOver();
     this.weaponFx.clear();
     this.custodian.hideOnGameOver();
+    this.regret.hideOnGameOver();
+    this.gravemind.hideOnEnd();
+    this.tartarus.hideOnEnd();
+    this.scarab.hideOnEnd();
+    this.cairoBomb.hideOnEnd();
+    this.factions.hideOnEnd();
     this.deathFx.setParticleTint(0x9dff6a);
     this.deathFx.explode(40, this.player.x, this.player.y);
     this.cameras.main.shake(300, 0.012);

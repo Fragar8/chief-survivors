@@ -67,6 +67,7 @@ export interface Strings {
     campaignsHint: string;
     campaignsSubtitle: string;
     playableBadge: string;
+    previewBadge: string;
     completedBadge: string;
     comingSoonToast: (name: string) => string;
     backBtn: string;
@@ -109,9 +110,11 @@ export interface Strings {
     perkLabel: string;
     requirementPrefix: string;
     unlockReqHalo1: string;
+    unlockReqHalo2: string;
     backBtn: string;
     deployBtn: string;
     lockedToast: string;
+    lockedToastHalo2: string;
     unlockedVictoryBanner: (name: string) => string;
   };
   characters: Record<CharacterId, { name: string; title: string; perk: string }>;
@@ -154,6 +157,18 @@ export interface Strings {
     exitFullscreen: string;
     autoMedkitOn: string;
     custodianBossName: string;
+    regretBossName: string;
+    gravemindName: string;
+    tartarusShieldedName: string;
+    tartarusVulnerableName: (sec: number) => string;
+    johnsonZoneWorld: string;
+    scarabWarningWorld: string;
+    cairoBombWorld: string;
+    cairoAirlockWorld: string;
+    cairoObjPickup: string;
+    cairoObjEscort: string;
+    cairoObjLaunching: string;
+    shieldDeflectFloat: string;
     extractionPhaseBadge: string;
     extractionArrowLabel: (meters: number) => string;
     extractionHoldHud: (pct: number) => string;
@@ -206,6 +221,12 @@ export interface Strings {
     waveJackal: string;
     waveFlood: string;
     waveIncoming: string;
+    waveCairo: string;
+    waveNewMombasa: string;
+    waveDeltaHalo: string;
+    waveRegret: string;
+    waveBrute: string;
+    waveHighCharityFlood: string;
     hunterIncoming: string;
     chestEvo: (name: string) => string;
     chestUpgrade: (name: string, lv: number) => string;
@@ -262,6 +283,7 @@ export interface Strings {
   victory: {
     title: string;
     subtitle: string;
+    previewSubtitle: string;
     stats: (time: string, level: number, kills: number) => string;
     replay: string;
     menuBtn: string;
@@ -284,6 +306,7 @@ const STRINGS: Record<Lang, Strings> = {
       campaignsHint: 'HALO 1 · HALO 2 · HALO 3',
       campaignsSubtitle: 'Scegli la campagna da affrontare',
       playableBadge: 'GIOCA',
+      previewBadge: 'IN PROVA',
       completedBadge: '★ COMPLETATA',
       comingSoonToast: (name) => `${name} è in arrivo: per ora puoi giocare Halo 1.`,
       backBtn: '← INDIETRO',
@@ -346,9 +369,11 @@ const STRINGS: Record<Lang, Strings> = {
       perkLabel: 'TRATTO',
       requirementPrefix: 'REQUISITO',
       unlockReqHalo1: 'Finisci il primo livello (Halo 1)',
+      unlockReqHalo2: 'Finisci Halo 2 (Nuova Mombasa)',
       backBtn: '← INDIETRO',
       deployBtn: 'INIZIA MISSIONE',
       lockedToast: 'Personaggio bloccato: finisci il primo livello (Halo 1)!',
+      lockedToastHalo2: 'Personaggio bloccato: finisci Halo 2!',
       unlockedVictoryBanner: (name) => `★ PERSONAGGIO SBLOCCATO: ${name} ★`,
     },
     characters: {
@@ -361,6 +386,11 @@ const STRINGS: Record<Lang, Strings> = {
         name: 'ARBITER',
         title: "THEL 'VADAM",
         perk: 'Mimetizzazione Attiva: 2.5s invisibile (+25% vel., immune ai contatti) alla rottura scudo (CD 14s).',
+      },
+      johnson: {
+        name: 'SERG. JOHNSON',
+        title: 'AVERY JOHNSON',
+        perk: 'Tiratore scelto: inizia col Cecchino SRS99 (+20% critico, +5% danno, meno scudo).',
       },
     },
     saveModal: {
@@ -402,6 +432,18 @@ const STRINGS: Record<Lang, Strings> = {
       exitFullscreen: '⛶ ESCI',
       autoMedkitOn: 'AUTO KIT MEDICO: ON',
       custodianBossName: '343 GUILTY SPARK — PROTOCOLLO DI ELIMINAZIONE',
+      regretBossName: 'PROFETA DEL RIMPIANTO',
+      gravemindName: 'GRAVEMIND — NODI DI TENTACOLI',
+      tartarusShieldedName: 'TARTARUS — SCUDO ATTIVO (ATTIRALO DA JOHNSON)',
+      tartarusVulnerableName: (sec) => `TARTARUS — VULNERABILE (${sec}s)`,
+      johnsonZoneWorld: 'ZONA TIRO JOHNSON',
+      scarabWarningWorld: '⚠ SCARAB IN ARRIVO — LIBERA LA CORSIA ⚠',
+      cairoBombWorld: 'BOMBA ANTIMATERIA',
+      cairoAirlockWorld: 'PORTELLONE APERTO — ESPULSIONE',
+      cairoObjPickup: 'STAZIONE CAIRO — RECUPERA LA BOMBA COVENANT',
+      cairoObjEscort: 'STAZIONE CAIRO — PORTA LA BOMBA AL PORTELLONE',
+      cairoObjLaunching: 'STAZIONE CAIRO — ESPULSIONE IN CORSO!',
+      shieldDeflectFloat: 'SCUDO',
       extractionPhaseBadge: 'FASE 4 · FUGA ED ESTRAZIONE',
       extractionArrowLabel: (m) => `ESTRAZIONE · ${m}m`,
       extractionHoldHud: (pct) => `ESTRAZIONE IN CORSO... ${pct}%`,
@@ -511,6 +553,12 @@ const STRINGS: Record<Lang, Strings> = {
       waveJackal: '⚠ ONDATA COVENANT — JACKAL CON SCUDO ⚠',
       waveFlood: '⚠ ORDA FLOOD IN ARRIVO ⚠',
       waveIncoming: '⚠ ONDATA COVENANT IN ARRIVO ⚠',
+      waveCairo: '⚠ STAZIONE CAIRO — ABBORDAGGIO COVENANT ⚠',
+      waveNewMombasa: '⚠ NUOVA MOMBASA — ONDATA IN ARRIVO ⚠',
+      waveDeltaHalo: '⚠ DELTA HALO — ONDATA IN ARRIVO ⚠',
+      waveRegret: '⚠ GUARDIE DEL RIMPIANTO IN ARRIVO ⚠',
+      waveBrute: '⚠ SCHIERA BRUTE IN ARRIVO ⚠',
+      waveHighCharityFlood: '⚠ FLOOD SU ALTA OPERA ⚠',
       hunterIncoming: '⚠ MINI-BOSS IN ARRIVO: HUNTER COVENANT ⚠',
       chestEvo: (name) => `★ CASSA RIFORNIMENTI: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CASSA: ${name} LV${lv} ★`,
@@ -557,12 +605,26 @@ const STRINGS: Record<Lang, Strings> = {
       resistance: { badge: 'FASE 2 · RESISTENZA', banner: 'FASE 2 — STRUTTURA FORERUNNER' },
       flood: { badge: 'FASE 3 · LA BIBLIOTECA · FLOOD', banner: '⚠ LA BIBLIOTECA — ARRIVANO I FLOOD ⚠' },
       betrayal: { badge: 'FASE 4 · PILLAR OF AUTUMN', banner: '⚠ TRADIMENTO — FUGA DALLA AUTUMN ⚠' },
+      cairo: { badge: 'FASE 1 · STAZIONE CAIRO', banner: 'FASE 1 — STAZIONE CAIRO' },
+      newMombasa: { badge: 'FASE 2 · NUOVA MOMBASA', banner: 'FASE 2 — NUOVA MOMBASA' },
+      deltaHalo: { badge: 'FASE 3 · DELTA HALO', banner: 'FASE 3 — DELTA HALO' },
+      regret: { badge: 'FASE 4 · RIMPIANTO', banner: '⚠ IL PROFETA DEL RIMPIANTO ⚠' },
+      gravemind: { badge: 'FASE 5 · GRAVEMIND', banner: '⚠ FASE 5 — LA GRAVEMIND ⚠' },
+      highCharity: { badge: 'FASE 6 · ALTA OPERA', banner: 'FASE 6 — ALTA OPERA · GRANDE SCISMA' },
+      highCharityFlood: { badge: 'FASE 7 · FLOOD SU ALTA OPERA', banner: '⚠ FASE 7 — I FLOOD INVADONO ALTA OPERA ⚠' },
+      tartarus: { badge: 'FASE 8 · TARTARUS', banner: '⚠ SCONTRO FINALE — TARTARUS ⚠' },
     },
     radio: {
       speakers: {
         ai: 'IA',
         custodian: '343 GUILTY SPARK',
         alarm: 'ALLARME',
+        regret: 'RIMPIANTO',
+        rebel: 'SEPARATISTI',
+        gravemind: 'GRAVEMIND',
+        johnson: 'JOHNSON',
+        hood: 'LORD HOOD',
+        chief: 'MASTER CHIEF',
       },
       lines: {
         landingPatrols: "Rilevate pattuglie ostili. Resisti fino al punto d'incontro.",
@@ -572,6 +634,27 @@ const STRINGS: Record<Lang, Strings> = {
         betrayalAi: 'Aspetta! Non vuole fermare i parassiti, vuole distruggere tutto!',
         betrayalCustodian: 'Protocollo violato. Eliminazione minaccia in corso.',
         reactorCritical: "Reattore critico! Raggiungi il punto d'estrazione!",
+        cairoIntro: 'Abbordaggio Covenant sulla Stazione Cairo! Difendi il ponte.',
+        cairoBombAlert: 'Bomba antimateria Covenant sul ponte! Recuperala e portala al portellone!',
+        cairoHoodAsk: 'Master Chief, mi spieghi cosa ci fa su quella nave?',
+        cairoChiefBomb: 'Signore, rimando ai Covenant la loro bomba.',
+        newMombasaIntro: 'Nuova Mombasa è sotto attacco. Libera le strade!',
+        newMombasaSwarm: "Sciami di Yanme'e in volo! Non farti circondare.",
+        scarabIncoming: 'Allarme! Uno Scarab sta attraversando la strada: libera la corsia!',
+        deltaHaloIntro: "Siamo su Delta Halo, l'Installazione 05. Il Profeta del Rimpianto è qui.",
+        regretArrive: 'Il Grande Viaggio non attenderà nessuno, Demone!',
+        regretDefeated: 'Rimpianti eliminato! Qualcosa mi afferra da sotto... il pavimento cede!',
+        gravemindArrive: 'Io sono un monumento a tutti i vostri peccati.',
+        gravemindHint: 'Non puoi abbatterla! Recidi i nodi di tentacoli, oppure resisti.',
+        gravemindBroken: 'Tentacoli recisi! Teletrasporto attivo verso Alta Opera.',
+        gravemindSurvived: 'La presa si allenta! Verso Alta Opera!',
+        rebelsArrive: 'I Profeti ci hanno traditi! Gli Elite combatteranno al tuo fianco.',
+        highCharityFloodArrive: 'In Amber Clad è precipitata su Alta Opera... i Flood dilagano ovunque!',
+        rebelsLost: 'Lottate fino alla fine, fratelli...',
+        highCharityCleared: 'Alta Opera è nel caos. Tartarus è ancora in fuga con l’Indice!',
+        tartarusArrive: 'Attira quel bestione nel cerchio verde: ci penso io al suo scudo!',
+        tartarusShieldDown: 'Scudo abbattuto! Adesso, fagli vedere chi comanda!',
+        tartarusDefeated: 'Gran bel colpo! Delta Halo è al sicuro... per ora.',
       },
     },
     levelUp: {
@@ -610,6 +693,7 @@ const STRINGS: Record<Lang, Strings> = {
     victory: {
       title: 'MISSIONE COMPLETATA',
       subtitle: 'ESTRAZIONE RIUSCITA — SPARTAN AL SICURO',
+      previewSubtitle: 'CAMPAGNA HALO 2 COMPLETATA (MODALITÀ PROVA)',
       stats: (time, level, kills) =>
         `TEMPO DI MISSIONE     ${time}\nLIVELLO RAGGIUNTO     ${level}\nNEMICI ELIMINATI      ${kills}`,
       replay: 'RIGIOCA  [R]',
@@ -822,6 +906,7 @@ const STRINGS: Record<Lang, Strings> = {
       campaignsHint: 'HALO 1 · HALO 2 · HALO 3',
       campaignsSubtitle: 'Choose the campaign to play',
       playableBadge: 'PLAY',
+      previewBadge: 'PREVIEW',
       completedBadge: '★ COMPLETED',
       comingSoonToast: (name) => `${name} is coming soon: only Halo 1 is playable for now.`,
       backBtn: '← BACK',
@@ -884,9 +969,11 @@ const STRINGS: Record<Lang, Strings> = {
       perkLabel: 'TRAIT',
       requirementPrefix: 'REQUIREMENT',
       unlockReqHalo1: 'Finish the first level (Halo 1)',
+      unlockReqHalo2: 'Finish Halo 2 (New Mombasa)',
       backBtn: '← BACK',
       deployBtn: 'DEPLOY MISSION',
       lockedToast: 'Character locked: finish the first level (Halo 1)!',
+      lockedToastHalo2: 'Character locked: finish Halo 2!',
       unlockedVictoryBanner: (name) => `★ CHARACTER UNLOCKED: ${name} ★`,
     },
     characters: {
@@ -899,6 +986,11 @@ const STRINGS: Record<Lang, Strings> = {
         name: 'ARBITER',
         title: "THEL 'VADAM",
         perk: 'Active Camo: 2.5s cloak (+25% speed, contact immunity) on shield break (CD 14s).',
+      },
+      johnson: {
+        name: 'SGT. JOHNSON',
+        title: 'AVERY JOHNSON',
+        perk: 'Sharpshooter: starts with SRS99 Sniper (+20% crit, +5% dmg, lower shield).',
       },
     },
     saveModal: {
@@ -940,6 +1032,18 @@ const STRINGS: Record<Lang, Strings> = {
       exitFullscreen: '⛶ EXIT',
       autoMedkitOn: 'AUTO MEDKIT: ON',
       custodianBossName: '343 GUILTY SPARK — ELIMINATION PROTOCOL',
+      regretBossName: 'PROPHET OF REGRET',
+      gravemindName: 'GRAVEMIND — TENDRIL NODES',
+      tartarusShieldedName: "TARTARUS — SHIELD UP (LURE INTO JOHNSON'S ZONE)",
+      tartarusVulnerableName: (sec) => `TARTARUS — VULNERABLE (${sec}s)`,
+      johnsonZoneWorld: 'JOHNSON TARGET ZONE',
+      scarabWarningWorld: '⚠ SCARAB INCOMING — CLEAR THE LANE ⚠',
+      cairoBombWorld: 'ANTIMATTER BOMB',
+      cairoAirlockWorld: 'OPEN AIRLOCK — EJECT BOMB',
+      cairoObjPickup: 'CAIRO STATION — RETRIEVE THE COVENANT BOMB',
+      cairoObjEscort: 'CAIRO STATION — BRING THE BOMB TO THE AIRLOCK',
+      cairoObjLaunching: 'CAIRO STATION — EJECTING BOMB!',
+      shieldDeflectFloat: 'SHIELD',
       extractionPhaseBadge: 'PHASE 4 · ESCAPE & EXTRACTION',
       extractionArrowLabel: (m) => `EXTRACTION · ${m}m`,
       extractionHoldHud: (pct) => `EXTRACTING... ${pct}%`,
@@ -1049,6 +1153,12 @@ const STRINGS: Record<Lang, Strings> = {
       waveJackal: '⚠ COVENANT WAVE — SHIELDED JACKALS ⚠',
       waveFlood: '⚠ FLOOD HORDE INCOMING ⚠',
       waveIncoming: '⚠ COVENANT WAVE INCOMING ⚠',
+      waveCairo: '⚠ CAIRO STATION — COVENANT BOARDERS ⚠',
+      waveNewMombasa: '⚠ NEW MOMBASA — WAVE INCOMING ⚠',
+      waveDeltaHalo: '⚠ DELTA HALO — WAVE INCOMING ⚠',
+      waveRegret: '⚠ REGRET HONOR GUARD INCOMING ⚠',
+      waveBrute: '⚠ BRUTE PACK INCOMING ⚠',
+      waveHighCharityFlood: '⚠ FLOOD IN HIGH CHARITY ⚠',
       hunterIncoming: '⚠ MINI-BOSS INCOMING: COVENANT HUNTER ⚠',
       chestEvo: (name) => `★ SUPPLY CHEST: ${name} ★`,
       chestUpgrade: (name, lv) => `★ CHEST: ${name} LV${lv} ★`,
@@ -1095,12 +1205,26 @@ const STRINGS: Record<Lang, Strings> = {
       resistance: { badge: 'PHASE 2 · RESISTANCE', banner: 'PHASE 2 — FORERUNNER STRUCTURE' },
       flood: { badge: 'PHASE 3 · THE LIBRARY · FLOOD', banner: '⚠ THE LIBRARY — THE FLOOD ⚠' },
       betrayal: { badge: 'PHASE 4 · PILLAR OF AUTUMN', banner: '⚠ BETRAYAL — ESCAPE THE AUTUMN ⚠' },
+      cairo: { badge: 'PHASE 1 · CAIRO STATION', banner: 'PHASE 1 — CAIRO STATION' },
+      newMombasa: { badge: 'PHASE 2 · NEW MOMBASA', banner: 'PHASE 2 — NEW MOMBASA' },
+      deltaHalo: { badge: 'PHASE 3 · DELTA HALO', banner: 'PHASE 3 — DELTA HALO' },
+      regret: { badge: 'PHASE 4 · REGRET', banner: '⚠ PROPHET OF REGRET ⚠' },
+      gravemind: { badge: 'PHASE 5 · GRAVEMIND', banner: '⚠ PHASE 5 — THE GRAVEMIND ⚠' },
+      highCharity: { badge: 'PHASE 6 · HIGH CHARITY', banner: 'PHASE 6 — HIGH CHARITY · GREAT SCHISM' },
+      highCharityFlood: { badge: 'PHASE 7 · HIGH CHARITY FLOOD', banner: '⚠ PHASE 7 — FLOOD INVADE HIGH CHARITY ⚠' },
+      tartarus: { badge: 'PHASE 8 · TARTARUS', banner: '⚠ FINAL BOSS — TARTARUS ⚠' },
     },
     radio: {
       speakers: {
         ai: 'AI',
         custodian: '343 GUILTY SPARK',
         alarm: 'ALERT',
+        regret: 'REGRET',
+        rebel: 'SEPARATISTS',
+        gravemind: 'GRAVEMIND',
+        johnson: 'JOHNSON',
+        hood: 'LORD HOOD',
+        chief: 'MASTER CHIEF',
       },
       lines: {
         landingPatrols: 'Hostile patrols detected. Hold out until the rally point.',
@@ -1110,6 +1234,27 @@ const STRINGS: Record<Lang, Strings> = {
         betrayalAi: "Wait! It doesn't want to stop the parasites, it wants to destroy everything!",
         betrayalCustodian: 'Protocol breached. Threat elimination in progress.',
         reactorCritical: 'Reactor critical! Reach the extraction point!',
+        cairoIntro: 'Covenant boarding parties on Cairo Station! Defend the deck.',
+        cairoBombAlert: 'Covenant antimatter bomb on deck! Grab it and get it to the airlock!',
+        cairoHoodAsk: "Master Chief, you mind telling me what you're doing on that ship?",
+        cairoChiefBomb: 'Sir, giving the Covenant back their bomb.',
+        newMombasaIntro: 'New Mombasa is under attack. Clear the streets!',
+        newMombasaSwarm: "Yanme'e swarms inbound! Don't get surrounded.",
+        scarabIncoming: 'Alert! A Scarab is crossing the street — clear the lane!',
+        deltaHaloIntro: 'We are on Delta Halo, Installation 05. The Prophet of Regret is here.',
+        regretArrive: 'The Great Journey waits for no one, Demon!',
+        regretDefeated: 'Regret is down! Something is dragging me under... the floor is giving way!',
+        gravemindArrive: 'I am a monument to all your sins.',
+        gravemindHint: 'You cannot kill it! Sever the tendril nodes, or hold out.',
+        gravemindBroken: 'Tendrils severed! Teleporting out to High Charity.',
+        gravemindSurvived: 'Its grip is slipping! Break out to High Charity!',
+        rebelsArrive: 'The Prophets betrayed us! The Elites stand with you.',
+        highCharityFloodArrive: 'In Amber Clad just crashed into High Charity... Flood are everywhere!',
+        rebelsLost: 'Fight to the end, brothers...',
+        highCharityCleared: 'High Charity is falling. Tartarus still has the Index!',
+        tartarusArrive: "Lure that big ugly into the green zone — I'll crack his shield!",
+        tartarusShieldDown: "Shield's down! Light him up!",
+        tartarusDefeated: 'Outstanding! Delta Halo is safe... for now.',
       },
     },
     levelUp: {
@@ -1148,6 +1293,7 @@ const STRINGS: Record<Lang, Strings> = {
     victory: {
       title: 'MISSION COMPLETE',
       subtitle: 'EXTRACTION SUCCESSFUL — SPARTAN SECURED',
+      previewSubtitle: 'HALO 2 CAMPAIGN COMPLETED (PREVIEW MODE)',
       stats: (time, level, kills) =>
         `MISSION TIME    ${time}\nLEVEL REACHED   ${level}\nENEMIES KILLED  ${kills}`,
       replay: 'PLAY AGAIN  [R]',

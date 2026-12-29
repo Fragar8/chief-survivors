@@ -10,4 +10,5 @@ export const HALO1_CAMPAIGN: CampaignConfig = {
   hasFinalEscape: true,
   accentColor: 0x4fd8ff,
   accentHex: '#4fd8ff',
+  musicTrack: 'battle',
 };
